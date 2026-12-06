@@ -4,16 +4,18 @@ import type { Allocation, EquipmentListItem, PrestationDetail } from "@/lib/type
 import { Button } from "@/shared/Button";
 import { EquipmentSearch } from "@/shared/EquipmentSearch";
 import { Icon } from "@/shared/Icon";
-import { Repliable } from "@/shared/Repliable";
 import { EquipmentForm } from "@/features/equipment/EquipmentForm";
 import { LocationsRendues } from "./LocationsRendues";
 import { TotauxCard } from "./TotauxCard";
 import { formatPrix } from "@/features/specs/format";
 import { ModeleSearch } from "./ModeleSearch";
 import { ecrireModeRecherche, lireModeRecherche, type ModeRecherche } from "./modeRecherche";
-import { buildAllocTree, fournisseurChips, grouperParModele } from "./prestationTree";
+import { ArbrePresta } from "./ArbrePresta";
+import { arbrePresta } from "./arbrePresta";
+import { FiltresPresta } from "./FiltresPresta";
+import { filtrerPresta, optionsFiltre } from "./filtrePresta";
 import { useToast } from "@/shared/Toast";
-import { STATUT_ALLOC_LABEL, STATUT_BLOQUANT } from "./presta";
+import { estHs, STATUT_ALLOC_LABEL, STATUT_BLOQUANT } from "./presta";
 
 // --- Vue détail + gestion des allocations (en ligne) ---------------------
 
@@ -105,33 +107,9 @@ export function DetailView({
   // non un statut intermédiaire, qui sert de garde-fou si on a oublié un item.
   const editable = canManage && detail.statut !== "Terminee";
 
-  const hasInterne = allocs.some((a) => !a.equipment_externe);
-  const chips = fournisseurChips(allocs);
-  const filterGroups: [string, string][] = [["tous", "Tous"]];
-  if (hasInterne) filterGroups.push(["interne", "Matériel BPM"]);
-  for (const c of chips) filterGroups.push([String(c.id), c.nom]);
-  const visibleAllocs = allocs.filter((a) => {
-    if (filter === "tous") return true;
-    if (filter === "interne") return !a.equipment_externe;
-    return a.equipment_externe && String(a.fournisseur_id) === filter;
-  });
-
-  // Arbre des contenants : les items d'un flight sont affichés imbriqués sous
-  // leur caisse (style timeline), pas en vrac dans la liste plate.
-  const { topLevel, descendantsOf } = buildAllocTree(visibleAllocs);
-  // Unités d'un même modèle regroupées (dès 2) : chacune n'apparaît qu'une fois,
-  // sous son modèle, même rangée dans un flight — étiquetée alors avec son flight,
-  // et le flight renvoie au groupe plutôt que de la lister une seconde fois.
-  const groupes = grouperParModele(visibleAllocs);
-  const groupees = new Set(groupes.flatMap((g) => g.unites.map((u) => u.id)));
-  const nomAlloc = (a: Allocation) =>
-    a.equipment_nom ?? a.equipment_barcode ?? `#${a.equipment_id}`;
-  const nomParEquipement = new Map(visibleAllocs.map((a) => [a.equipment_id, nomAlloc(a)]));
-  const flightDe = (a: Allocation) =>
-    a.equipment_contenant_id != null ? nomParEquipement.get(a.equipment_contenant_id) : undefined;
-
-  const nbFlights = (unites: Allocation[]) =>
-    new Set(unites.map((u) => u.equipment_contenant_id).filter((x) => x != null)).size;
+  const options = optionsFiltre(allocs);
+  const { visibles } = filtrerPresta(allocs, { filtre: filter, q: "" });
+  const noeuds = arbrePresta(visibles);
 
   // Une unité (quantité 1) affiche son état ; un lot, ses compteurs.
   const metaLine = (a: Allocation) => (
@@ -142,24 +120,7 @@ export function DetailView({
       {a.prix_unitaire != null && ` · ${formatPrix(a.prix_unitaire)}/u`}
     </p>
   );
-  // Unité tombée en panne (ou perdue) depuis son allocation : à remplacer à la main.
-  const estHs = (a: Allocation) =>
-    a.statut !== "Retourne" && !!a.equipment_statut && !!STATUT_BLOQUANT[a.equipment_statut];
   const nbHs = allocs.filter(estHs).length;
-  const badges = (a: Allocation) => (
-    <>
-      {estHs(a) && (
-        <span className="flex-none rounded-full bg-danger/15 px-1.5 py-0.5 text-[10px] font-semibold text-danger">
-          {STATUT_BLOQUANT[a.equipment_statut!]}
-        </span>
-      )}
-      {a.equipment_externe && (
-        <span className="flex-none rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning">
-          Location
-        </span>
-      )}
-    </>
-  );
   const deleteBtn = (a: Allocation) =>
     editable && a.id > 0 ? (
       <button
@@ -170,33 +131,6 @@ export function DetailView({
         <Icon name="delete" className="text-lg" />
       </button>
     ) : null;
-
-  // Ligne d'une timeline (contenu de flight ou unités d'un modèle).
-  const ligneTimeline = (c: Allocation, isLast: boolean, flight?: string) => (
-    <li key={c.id} className="relative flex gap-3 pb-3 last:pb-0">
-      {!isLast && <span className="absolute left-[7px] top-4 h-full w-px bg-line" />}
-      <span className="relative z-10 mt-1 flex h-4 w-4 flex-none items-center justify-center">
-        <span className="h-2.5 w-2.5 rounded-full border-2 border-line bg-bg" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 truncate text-sm font-medium">
-          {descendantsOf(c).length > 0 && (
-            <Icon name="inventory_2" className="flex-none text-sm text-fg-muted" />
-          )}
-          <span className="truncate">{nomAlloc(c)}</span>
-          {flight && (
-            <span className="inline-flex flex-none items-center gap-0.5 rounded-full bg-bg-elev px-1.5 py-0.5 text-[10px] font-semibold text-fg-muted">
-              <Icon name="inventory_2" className="text-[11px]" />
-              {flight}
-            </span>
-          )}
-          {badges(c)}
-        </p>
-        {metaLine(c)}
-      </div>
-      {deleteBtn(c)}
-    </li>
-  );
 
   return (
     <div className="space-y-4">
@@ -287,122 +221,15 @@ export function DetailView({
           </p>
         </div>
 
-        {filterGroups.length > 2 && (
-          <div className="flex flex-wrap gap-1.5">
-            {filterGroups.map(([f, label]) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFilter(f)}
-                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                  filter === f
-                    ? "border-fg bg-fg text-bg"
-                    : "border-line bg-bg-soft text-fg-muted"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
+        <FiltresPresta options={options} valeur={filter} onChange={setFilter} />
 
-        <ul className="divide-y divide-line">
-          {groupes.map((g) => (
-            <li key={`modele-${g.modeleId}`} data-testid={`groupe-${g.nom}`}>
-              <Repliable
-                enteteClassName="py-3"
-                entete={
-                  <span className="block">
-                    <span className="flex items-center gap-1.5 text-sm font-semibold">
-                      <Icon name="category" className="flex-none text-base text-fg-muted" />
-                      <span className="truncate">{g.nom}</span>
-                      {g.marque && (
-                        <span className="truncate font-normal text-fg-muted">· {g.marque}</span>
-                      )}
-                    </span>
-                    <span className="block pl-[26px] text-xs text-fg-muted">
-                      {g.unites.length} unités
-                      {nbFlights(g.unites) > 0 &&
-                        ` · dans ${nbFlights(g.unites)} flight${nbFlights(g.unites) > 1 ? "s" : ""}`}
-                    </span>
-                  </span>
-                }
-              >
-                <ol className="relative ml-2 mt-1 pb-3">
-                  {g.unites.map((u, i) =>
-                    ligneTimeline(u, i === g.unites.length - 1, flightDe(u)),
-                  )}
-                </ol>
-              </Repliable>
-            </li>
-          ))}
-          {topLevel
-            .filter((a) => !groupees.has(a.id))
-            .map((a) => {
-              const contenu = descendantsOf(a);
-
-              // Article simple (hors flight) : ligne plate classique.
-              if (contenu.length === 0) {
-                return (
-                  <li
-                    key={a.id}
-                    className="flex items-center justify-between gap-3 py-4"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{nomAlloc(a)}</p>
-                      {metaLine(a)}
-                    </div>
-                    {badges(a)}
-                    {deleteBtn(a)}
-                  </li>
-                );
-              }
-
-              // Flight : en-tête caisse + ses items en timeline (clairement dedans).
-              // Les unités déjà listées sous leur modèle sont résumées en fin de liste.
-              const children = contenu.filter((c) => !groupees.has(c.id));
-              const renvois = new Map<string, number>();
-              for (const c of contenu) {
-                if (!groupees.has(c.id)) continue;
-                const nom = c.equipment_modele_nom ?? "unités";
-                renvois.set(nom, (renvois.get(nom) ?? 0) + 1);
-              }
-              return (
-                <li key={`flight-${a.id}`}>
-                  <Repliable
-                    enteteClassName="py-3"
-                    entete={
-                      <span className="block">
-                        <span className="flex items-center gap-1.5 text-sm font-semibold">
-                          <Icon name="inventory_2" className="flex-none text-base text-fg-muted" />
-                          <span className="truncate">{nomAlloc(a)}</span>
-                          {badges(a)}
-                        </span>
-                        <span className="block pl-[26px] text-xs text-fg-muted">
-                          {contenu.length} article{contenu.length > 1 ? "s" : ""}
-                        </span>
-                      </span>
-                    }
-                    actions={deleteBtn(a)}
-                  >
-                    <div className="pb-3">
-                      {children.length > 0 && (
-                        <ol className="relative ml-2 mt-1">
-                          {children.map((c, i) => ligneTimeline(c, i === children.length - 1))}
-                        </ol>
-                      )}
-                      {[...renvois].map(([nom, n]) => (
-                        <p key={nom} className="mt-1 pl-[26px] text-xs italic text-fg-muted">
-                          + {n} {nom}, voir plus haut
-                        </p>
-                      ))}
-                    </div>
-                  </Repliable>
-                </li>
-              );
-            })}
-        </ul>
-        {visibleAllocs.length === 0 && (
+        <ArbrePresta
+          noeuds={noeuds}
+          complementLigne={metaLine}
+          droiteLigne={deleteBtn}
+          actionsFlight={(f) => deleteBtn(f.alloc)}
+        />
+        {visibles.length === 0 && (
           <p className="py-8 text-center text-sm text-fg-muted">
             Aucun matériel alloué.
           </p>

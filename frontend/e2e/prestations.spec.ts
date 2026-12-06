@@ -108,7 +108,7 @@ test("ajout par modèle désactivé hors ligne", async ({ page, context, api }) 
   await expect(champ).toBeEnabled();
 });
 
-test("détail : unités regroupées par modèle, celles d'un flight étiquetées", async ({
+test("détail : une pile par modèle et loueur, à la racine comme dans un flight", async ({
   page,
   api,
 }) => {
@@ -117,9 +117,16 @@ test("détail : unités regroupées par modèle, celles d'un flight étiquetées
   const b = await creerEquipement(api, "MH", { modele_id: modele.id });
   const flight = await creerEquipement(api, "Flight MH", { est_contenant: true });
   const c = await creerEquipement(api, "MH", { modele_id: modele.id, contenant_id: flight.id });
+  const d = await creerEquipement(api, "MH", { modele_id: modele.id, contenant_id: flight.id });
   const cable = await creerEquipement(api, "Câble DMX", { contenant_id: flight.id });
+  const loueur = `Loueur ${randomUUID().slice(0, 6)}`;
+  const loue = await creerEquipement(api, "MH loué", {
+    externe: true,
+    fournisseur_nom: loueur,
+    modele_id: modele.id,
+  });
   const presta = await creerPresta(api);
-  for (const eq of [a, b]) {
+  for (const eq of [a, b, loue]) {
     await api.post(`prestations/${presta.id}/allocations`, { data: { equipment_id: eq.id } });
   }
   await api.post(`prestations/${presta.id}/allocations`, {
@@ -127,25 +134,33 @@ test("détail : unités regroupées par modèle, celles d'un flight étiquetées
   });
 
   await page.goto(`/prestations/${presta.id}`);
-  const groupe = page.getByTestId(`groupe-${modele.nom}`);
-  await expect(groupe).toContainText("3 unités");
-  await expect(groupe).toContainText("dans 1 flight");
-  // Replié par défaut : les unités ne sont pas visibles tant qu'on ne déplie pas.
-  const entete = groupe.getByRole("button", { name: new RegExp(modele.nom) });
+
+  // Racine : 2 unités BPM du modèle = une pile repliée ; la louée reste une ligne à part.
+  const piles = page.getByTestId(`pile-${modele.nom}`);
+  const racine = piles.first();
+  await expect(racine).toContainText("2 unités");
+  const entete = racine.getByRole("button", { name: new RegExp(modele.nom) });
   await expect(entete).toHaveAttribute("aria-expanded", "false");
-  await expect(groupe.getByText(a.nom, { exact: true })).toBeHidden();
+  await expect(page.getByText(a.nom, { exact: true })).toBeHidden();
   await entete.click();
   await expect(entete).toHaveAttribute("aria-expanded", "true");
-  for (const eq of [a, b, c]) await expect(groupe).toContainText(eq.nom);
-  // L'unité rangée dans le flight porte son flight, et n'est listée qu'une fois.
-  await expect(groupe.getByText(flight.nom)).toBeVisible();
-  await expect(page.getByText(c.nom, { exact: true })).toHaveCount(1);
-  // Le flight est replié lui aussi : on le déplie pour voir son contenu.
+  for (const eq of [a, b]) await expect(racine.getByText(eq.nom, { exact: true })).toBeVisible();
+  const ligneLouee = page.getByTestId(`ligne-${loue.nom}`);
+  await expect(ligneLouee).toContainText("Location");
+
+  // Flight : replié, son contenu suit la même règle (pile + ligne).
+  const caisse = page.getByTestId(`flight-${flight.nom}`);
+  await expect(caisse).toContainText("3 articles");
   await expect(page.getByText(cable.nom, { exact: true })).toBeHidden();
-  await page.getByRole("button", { name: new RegExp(flight.nom) }).last().click();
-  // Le flight garde le reste de son contenu et renvoie au groupe.
+  await caisse.getByRole("button", { name: new RegExp(flight.nom) }).click();
   await expect(page.getByText(cable.nom, { exact: true })).toBeVisible();
-  await expect(page.getByText(`+ 1 ${modele.nom}, voir plus haut`)).toBeVisible();
+  const pileFlight = caisse.getByTestId(`pile-${modele.nom}`);
+  await expect(pileFlight).toContainText("2 unités");
+  await expect(caisse.getByText(c.nom, { exact: true })).toBeHidden();
+  await pileFlight.getByRole("button", { name: new RegExp(modele.nom) }).click();
+  for (const eq of [c, d]) await expect(caisse.getByText(eq.nom, { exact: true })).toBeVisible();
+  // Deux piles distinctes : racine et flight.
+  await expect(piles).toHaveCount(2);
 });
 
 test("ajout par modèle : « − » retire aussi une unité déjà sortie, après confirmation", async ({
