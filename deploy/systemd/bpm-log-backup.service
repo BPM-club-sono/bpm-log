@@ -1,0 +1,12 @@
+# Sauvegarde quotidienne de la base BPM Log (voir scripts/backup.sh).
+# Installé par scripts/deploy-prod.sh dans /etc/systemd/system/.
+[Unit]
+Description=Sauvegarde PostgreSQL BPM Log
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=BACKUP_DIR=/var/backups/bpm-log
+Environment=RETENTION_DAYS=30
+ExecStart=/opt/bpm-log/scripts/backup.sh
