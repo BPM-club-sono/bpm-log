@@ -99,6 +99,28 @@ async def test_apply_oui(jeton, db_session, staff_import, tmp_path):
     assert await _nb_modeles(db_session, nom) == 1
 
 
+async def test_nom_court_complete_les_donnees_existantes(
+    jeton, capsys, db_session, staff_import, tmp_path
+):
+    """CSV sans colonne, importé ; puis CSV avec « Nom court » : la simulation liste les
+    compléments, --apply les écrit."""
+    dossier, nom = _dossier(tmp_path)
+    with surcharger_app(db_session, staff_import):
+        await principal(_argv(dossier, "--apply", "--yes"), transport=ASGITransport(app=app))
+        capsys.readouterr()
+        (tmp_path / "Inventaire BPM - Lights.csv").write_text(
+            "Nom court," + ENTETE + f"CLI court,Stobe,{nom},,,,,,,Bon,\n", encoding="utf-8"
+        )
+        code = await principal(_argv(dossier), transport=ASGITransport(app=app))
+        assert code == 0
+        assert f"{nom} : nom court « CLI court » ajouté" in capsys.readouterr().out
+        await principal(_argv(dossier, "--apply", "--yes"), transport=ASGITransport(app=app))
+    court = (
+        await db_session.execute(select(Modele.nom_court).where(Modele.nom == nom))
+    ).scalar_one()
+    assert court == "CLI court"
+
+
 async def test_401_message_reprise(jeton, capsys, db_session, staff_import, tmp_path):
     async def _refus():
         raise HTTPException(401, "Token invalide ou expiré.")
@@ -141,9 +163,7 @@ async def test_jeton_bientot_expire_apres_oui(
     monkeypatch.setenv("BPM_TOKEN", _jeton(exp=int(time.time()) + 30))
     dossier, nom = _dossier(tmp_path)
     with surcharger_app(db_session, staff_import):
-        code = await principal(
-            _argv(dossier, "--apply", "--yes"), transport=ASGITransport(app=app)
-        )
+        code = await principal(_argv(dossier, "--apply", "--yes"), transport=ASGITransport(app=app))
     assert code == 1
     assert "Jeton bientôt expiré : ré-exporte BPM_TOKEN et relance" in capsys.readouterr().out
     assert await _nb_modeles(db_session, nom) == 0

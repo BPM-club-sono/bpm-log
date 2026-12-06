@@ -27,7 +27,7 @@ def _ecrire(dossier, lights: list[str], son: list[str] | None = None) -> None:
 
 def _lights(s: str, n: int = 2) -> list[str]:
     lignes = [f'Stobe,Eurolite led {s},"PowerCon, DMX 3p Male",,,,,,Bon,\n']
-    lignes += [f"Stobe,Eurolite led {s},\"PowerCon, DMX 3p Male\",,,,,,Cassé,ne s'allume pas\n"]
+    lignes += [f'Stobe,Eurolite led {s},"PowerCon, DMX 3p Male",,,,,,Cassé,ne s\'allume pas\n']
     return (lignes + [lignes[0]] * (n - 2))[:n]
 
 
@@ -67,12 +67,8 @@ async def test_import_complet(api_import, tmp_path):
     mes = [t for t in tickets if t["equipment_id"] in ids]
     assert len(mes) == 2
     descriptions = {t["description_panne"] for t in mes}
-    assert (
-        "ne s'allume pas\n\nImporté depuis l'inventaire CSV (État : Cassé)." in descriptions
-    )
-    assert any(
-        t["avancement"] == "En_cours" for t in mes if t["equipment_id"] == sub_unite["id"]
-    )
+    assert "ne s'allume pas\n\nImporté depuis l'inventaire CSV (État : Cassé)." in descriptions
+    assert any(t["avancement"] == "En_cours" for t in mes if t["equipment_id"] == sub_unite["id"])
 
     champs = (await api.get("champs-specification")).json()
     cats = {c["id"]: c["chemin"] for c in (await api.get("categories")).json()}
@@ -83,6 +79,83 @@ async def test_import_complet(api_import, tmp_path):
     # Le modèle, rangé dans Lights › Strobe, hérite des champs de Lights.
     assert any(v["nom"] == "Puissance" and v["categorie_nom"] == "Lights" for v in specs["valeurs"])
     assert r.crees["unites"] == 3 and r.crees["tickets"] == 2
+
+
+ENTETE_COURT = "Nom court," + ENTETE
+
+
+def _ecrire_courts(dossier, s: str, n: int, court: str | None) -> None:
+    lignes = "".join(f"{court or ''},Stobe,Eurolite led {s},,,,,,,Bon,\n" for _ in range(n))
+    (dossier / "Inventaire BPM - Lights.csv").write_text(ENTETE_COURT + lignes, encoding="utf-8")
+
+
+async def _unites_du_modele(api, s: str) -> dict[str, str | None]:
+    modele = (await _modeles(api, s))[f"Eurolite led {s}"]
+    unites = (await api.get("equipments", params={"modele_id": modele["id"]})).json()
+    return {u["nom"]: u["nom_court"] for u in unites}
+
+
+async def test_creation_avec_nom_court(api_import, tmp_path):
+    api, s = api_import, _suffixe()
+    _ecrire_courts(tmp_path, s, 3, "EL led")
+    await importer(api, lire_dossier(tmp_path), appliquer=True)
+    modele = (await _modeles(api, s))[f"Eurolite led {s}"]
+    assert modele["nom_court"] == "EL led"
+    assert await _unites_du_modele(api, s) == {
+        f"Eurolite led {s} {i}": f"EL led {i}" for i in (1, 2, 3)
+    }
+
+
+async def test_complete_noms_courts_existants(api_import, tmp_path):
+    """Données importées sans nom court : complétées ; simulation les liste, sans écrire."""
+    api, s = api_import, _suffixe()
+    _ecrire_courts(tmp_path, s, 2, None)
+    await importer(api, lire_dossier(tmp_path), appliquer=True)
+    assert set((await _unites_du_modele(api, s)).values()) == {None}
+
+    _ecrire_courts(tmp_path, s, 2, "EL led")
+    plan = lire_dossier(tmp_path)
+    simule = await importer(api, plan, appliquer=False)
+    assert any("nom court « EL led » ajouté" in r for r in simule.reprises)
+    assert any("nom court « EL led 2 » ajouté" in r for r in simule.reprises)
+    assert set((await _unites_du_modele(api, s)).values()) == {None}
+
+    await importer(api, plan, appliquer=True)
+    assert (await _modeles(api, s))[f"Eurolite led {s}"]["nom_court"] == "EL led"
+    assert await _unites_du_modele(api, s) == {
+        f"Eurolite led {s} 1": "EL led 1",
+        f"Eurolite led {s} 2": "EL led 2",
+    }
+    # Rejeu : plus rien à compléter.
+    rejeu = await importer(api, plan, appliquer=True)
+    assert not [r for r in rejeu.reprises if "nom court" in r]
+
+
+async def test_nom_court_saisi_jamais_ecrase(api_import, tmp_path):
+    api, s = api_import, _suffixe()
+    _ecrire_courts(tmp_path, s, 2, "Saisi")
+    await importer(api, lire_dossier(tmp_path), appliquer=True)
+    modele = (await _modeles(api, s))[f"Eurolite led {s}"]
+    unites = (await api.get("equipments", params={"modele_id": modele["id"]})).json()
+    assert (
+        await api.patch(f"modeles/{modele['id']}", json={"nom_court": "Perso"})
+    ).status_code == 200
+    r = await api.patch(f"equipments/{unites[0]['id']}", json={"nom_court": "Mon 1"})
+    assert r.status_code == 200
+
+    _ecrire_courts(tmp_path, s, 2, "Autre")
+    rep = await importer(api, lire_dossier(tmp_path), appliquer=True)
+    assert not [r for r in rep.reprises if "nom court" in r]
+    assert (await _modeles(api, s))[f"Eurolite led {s}"]["nom_court"] == "Perso"
+    courts = set((await _unites_du_modele(api, s)).values())
+    assert "Mon 1" in courts and "Autre 1" not in courts and "Autre 2" not in courts
+
+
+async def test_ancien_csv_sans_colonne_s_importe(api_import, tmp_path):
+    api, s = api_import, _suffixe()
+    _ecrire(tmp_path, _lights(s))
+    await importer(api, lire_dossier(tmp_path), appliquer=True)
+    assert set((await _unites_du_modele(api, s)).values()) == {None}
 
 
 async def test_reimport_ne_cree_rien(api_import, tmp_path):

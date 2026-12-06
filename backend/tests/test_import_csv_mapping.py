@@ -210,3 +210,34 @@ def test_donnees_reelles_si_presentes():
         "Lights", "Son", "Structure", "Câbles", "Accroche", "Mapping", "Autre",
     }  # fmt: skip
     assert {m.categorie for m in plan.modeles} == set(plan.sous_categories)
+
+
+def test_nom_court_lu_et_facultatif(tmp_path):
+    entetes = ["Nom court", *ENTETES["Lights"]]
+    with (tmp_path / "Inventaire BPM - Lights.csv").open("w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(entetes)
+        for court, nom in [("UR4D", "Shure UR4D"), ("UR4D", "Shure UR4D"), ("", "Beam 2R")]:
+            w.writerow([court, "Beam", nom, "", "", "", "", "", "Bon", ""])
+    # Colonne en tête de CSV : lue par son nom, les autres colonnes ne bougent pas.
+    ecrire(tmp_path, "Son", [ligne("Sub", "Sub X")])  # ancien CSV, sans colonne
+    modeles = par_nom(lire_dossier(tmp_path))
+    assert modeles["Shure UR4D"].nom_court == "UR4D"
+    assert len(modeles["Shure UR4D"].unites) == 2
+    assert modeles["Beam 2R"].nom_court is None
+    assert modeles["Sub X"].nom_court is None
+
+
+def test_nom_court_trop_long_ou_divergent(tmp_path):
+    entetes = ["Nom court", *ENTETES["Son"]]
+    with (tmp_path / "Inventaire BPM - Son.csv").open("w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(entetes)
+        for court, nom in [("A" * 21, "Long"), ("X1", "Div"), ("X2", "Div"), ("X1", "Div")]:
+            w.writerow([court, "Sub", nom, "", "", "", "", "", "Bon"])
+    plan = lire_dossier(tmp_path)
+    modeles = par_nom(plan)
+    assert modeles["Long"].nom_court is None
+    assert modeles["Div"].nom_court == "X1"
+    assert any("plus de 20 caractères" in a for a in plan.anomalies)
+    assert any("nom court divergent" in a for a in plan.anomalies)
