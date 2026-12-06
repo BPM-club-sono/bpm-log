@@ -39,6 +39,8 @@ interface EquipmentFormProps {
   modeleDefault?: Modele | null;
   /** Contexte prestation : crée et alloue directement à cette prestation. */
   prestaId?: number;
+  /** Nom pré-rempli (ex. texte tapé dans la barre d'ajout d'une prestation). */
+  nomDefault?: string;
   submitLabel?: string;
   /** Appelé après création réussie de la série (photo comprise). */
   onCreated: (res: SerieCreee) => void | Promise<void>;
@@ -53,10 +55,11 @@ export function EquipmentForm({
   externeDefault = false,
   modeleDefault = null,
   prestaId,
+  nomDefault = "",
   submitLabel = "Créer l'équipement",
   onCreated,
 }: EquipmentFormProps) {
-  const [nom, setNom] = useState(modeleDefault?.nom ?? "");
+  const [nom, setNom] = useState(modeleDefault?.nom ?? nomDefault);
   const [type, setType] = useState<FormType>("standard");
   const [categorieId, setCategorieId] = useState<number | "">("");
   const [modele, setModele] = useState<Modele | null>(modeleDefault);

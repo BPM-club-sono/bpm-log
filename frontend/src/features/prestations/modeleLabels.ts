@@ -15,3 +15,7 @@ export function titrePlus(r: Pick<ModeleDispo, "dispo">): string {
     ? "Plus d'unité disponible (déjà prises, hors service ou sur une autre prestation)"
     : "Ajouter une unité à la prestation";
 }
+
+/** Clé d'une ligne : un modèle par loueur (null = matériel BPM). */
+export const cleModele = (r: { modele_id: number; fournisseur_id: number | null }) =>
+  `${r.modele_id}:${r.fournisseur_id ?? "bpm"}`;

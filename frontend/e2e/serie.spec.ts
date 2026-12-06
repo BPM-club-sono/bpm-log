@@ -55,8 +55,10 @@ test("Prestation : créer et allouer 2 locations", async ({ page, api }) => {
   const base = `Lyre loc ${randomUUID().slice(0, 6)}`;
 
   await page.goto(`/prestations/${presta.id}`);
-  await page.getByRole("button", { name: "Ajouter du matériel (créer une fiche)" }).click();
-  await page.getByPlaceholder("Lyre Beam 7R…").fill(base);
+  await page.getByPlaceholder("Ajouter : modèle, nom ou code…").fill(base);
+  await page.getByRole("button", { name: /Créer « .* » comme nouvelle fiche/ }).click();
+  // Le nom tapé dans la barre est repris par le formulaire.
+  await expect(page.getByPlaceholder("Lyre Beam 7R…")).toHaveValue(base);
   await page.getByLabel("Nombre d'exemplaires").fill("2");
   await page.locator("select").filter({ hasText: "— choisir —" }).selectOption({
     label: fournisseur.nom,

@@ -1,21 +1,19 @@
 import { useMemo, useState } from "react";
-import { api, ApiError } from "@/lib/api";
-import type { Allocation, EquipmentListItem, PrestationDetail } from "@/lib/types";
+import { api } from "@/lib/api";
+import type { Allocation, PrestationDetail } from "@/lib/types";
 import { Button } from "@/shared/Button";
-import { EquipmentSearch } from "@/shared/EquipmentSearch";
 import { Icon } from "@/shared/Icon";
 import { EquipmentForm } from "@/features/equipment/EquipmentForm";
 import { LocationsRendues } from "./LocationsRendues";
 import { TotauxCard } from "./TotauxCard";
 import { formatPrix } from "@/features/specs/format";
-import { ModeleSearch } from "./ModeleSearch";
-import { ecrireModeRecherche, lireModeRecherche, type ModeRecherche } from "./modeRecherche";
+import { BarreAjout } from "./BarreAjout";
 import { ArbrePresta } from "./ArbrePresta";
 import { arbrePresta } from "./arbrePresta";
 import { FiltresPresta } from "./FiltresPresta";
 import { filtrerPresta, optionsFiltre } from "./filtrePresta";
 import { useToast } from "@/shared/Toast";
-import { estHs, STATUT_ALLOC_LABEL, STATUT_BLOQUANT } from "./presta";
+import { estHs, STATUT_ALLOC_LABEL } from "./presta";
 
 // --- Vue détail + gestion des allocations (en ligne) ---------------------
 
@@ -32,47 +30,15 @@ export function DetailView({
 }) {
   const { toast } = useToast();
   const [search, setSearch] = useState("");
-  const [adding, setAdding] = useState(false);
   const [showModal, setShowModal] = useState(false);
+  const [nomCreation, setNomCreation] = useState("");
   const [reopening, setReopening] = useState(false);
   // "tous" | "interne" | String(fournisseur_id) — un loueur précis.
   const [filter, setFilter] = useState<string>("tous");
-  const [modeRecherche, setModeRecherche] = useState<ModeRecherche>(lireModeRecherche);
   const allocatedIds = useMemo(
     () => new Set(allocs.map((a) => a.equipment_id)),
     [allocs],
   );
-
-  function basculerRecherche() {
-    const next = modeRecherche === "modele" ? "nom" : "modele";
-    ecrireModeRecherche(next);
-    setModeRecherche(next);
-    setSearch("");
-  }
-
-  async function addEquipment(eq: EquipmentListItem) {
-    setAdding(true);
-    try {
-      const res = await api<Allocation>(`/prestations/${detail.id}/allocations`, {
-        method: "POST",
-        // Un contenant entraîne son contenu (les items suivent la caisse).
-        body: { equipment_id: eq.id, quantite: 1, inclure_contenu: !!eq.est_contenant },
-      });
-      setSearch("");
-      await onReload();
-      const ignores = res.contenu_ignore ?? 0;
-      if (ignores > 0) {
-        toast(
-          `${ignores} objet${ignores > 1 ? "s" : ""} du flight non ajouté${ignores > 1 ? "s" : ""} (HS ou déjà pris).`,
-          "info",
-        );
-      }
-    } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Ajout impossible.", "error");
-    } finally {
-      setAdding(false);
-    }
-  }
 
   async function removeAllocation(alloc: Allocation) {
     if (
@@ -166,50 +132,18 @@ export function DetailView({
       )}
       {editable && (
         <div className="space-y-2">
-          {modeRecherche === "modele" ? (
-            <ModeleSearch
-              prestaId={detail.id}
-              value={search}
-              onChange={setSearch}
-              version={allocs.map((a) => a.id).join(",")}
-              onChanged={onReload}
-              onToggleMode={basculerRecherche}
-            />
-          ) : (
-            <EquipmentSearch
-              value={search}
-              onChange={setSearch}
-              onSelect={addEquipment}
-              excludeIds={allocatedIds}
-              disabled={adding}
-              placeholder="Nom ou code-barres…"
-              extraQuery={`pour_presta=${detail.id}`}
-              indisponible={(e) =>
-                STATUT_BLOQUANT[e.statut_actuel] ??
-                (e.occupe_par ? `Pris · ${e.occupe_par.presta_nom}` : null)
-              }
-              renderMeta={(e) =>
-                [e.modele_nom, e.est_contenant ? "contenu inclus" : null]
-                  .filter(Boolean)
-                  .join(" · ") || null
-              }
-              renderTrailing={() => (
-                <Icon name="add_circle" className="text-xl text-fg-muted" />
-              )}
-              icon="search"
-              onIconClick={basculerRecherche}
-              iconLabel="Passer à la recherche par modèle"
-            />
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowModal(true)}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line text-sm font-medium text-fg-muted transition-colors hover:bg-bg-elev"
-          >
-            <Icon name="add" className="text-lg" />
-            Ajouter du matériel (créer une fiche)
-          </button>
+          <BarreAjout
+            prestaId={detail.id}
+            value={search}
+            onChange={setSearch}
+            version={allocs.map((a) => a.id).join(",")}
+            allocatedIds={allocatedIds}
+            onChanged={onReload}
+            onCreer={(nom) => {
+              setNomCreation(nom);
+              setShowModal(true);
+            }}
+          />
         </div>
       )}
 
@@ -256,6 +190,7 @@ export function DetailView({
             </p>
             <EquipmentForm
               externeDefault
+              nomDefault={nomCreation}
               prestaId={detail.id}
               submitLabel="Créer et allouer"
               onCreated={async () => {

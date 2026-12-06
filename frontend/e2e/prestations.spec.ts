@@ -29,8 +29,7 @@ test("ajout par modèle : stepper −/+, unités HS exclues", async ({ page, api
   const presta = await creerPresta(api);
 
   await page.goto(`/prestations/${presta.id}`);
-  // Mode par modèle par défaut.
-  await page.getByPlaceholder("Modèle… (MH-100)").fill(modele.nom);
+  await page.getByPlaceholder("Ajouter : modèle, nom ou code…").fill(modele.nom);
   const ligne = page.getByTestId(`modele-${modele.nom}`);
   await expect(ligne).toContainText("2 dispo sur 3");
 
@@ -47,16 +46,19 @@ test("ajout par modèle : stepper −/+, unités HS exclues", async ({ page, api
   await expect(ligne).toContainText("1 dans la presta · 1 dispo en plus");
   await expect.poll(() => nbAllocations(api, presta.id)).toBe(1);
 
-  // Recherche par nom : l'unité HS est listée mais grisée.
-  await page.getByRole("button", { name: "Passer à la recherche par nom" }).click();
-  await page.getByPlaceholder("Nom ou code-barres…").fill(hs.nom);
-  const resultat = page.getByRole("button", { name: new RegExp(hs.nom) });
+  // Une unité (même HS) ne figure jamais dans « Flights et objets » : le stepper gère les unités.
+  await page.getByPlaceholder("Ajouter : modèle, nom ou code…").fill(hs.nom);
+  await expect(page.getByText("Flights et objets")).toHaveCount(0);
+
+  // Un flight HS est listé mais grisé.
+  const flightHs = await creerEquipement(api, "Flight HS", {
+    est_contenant: true,
+    statut_actuel: "En_Panne",
+  });
+  await page.getByPlaceholder("Ajouter : modèle, nom ou code…").fill(flightHs.nom);
+  const resultat = page.getByRole("button", { name: new RegExp(`^${flightHs.nom}`) });
   await expect(resultat).toContainText("HS");
   await expect(resultat).toBeDisabled();
-
-  // Le mode choisi est mémorisé.
-  await page.reload();
-  await expect(page.getByPlaceholder("Nom ou code-barres…")).toBeVisible();
 });
 
 test("unité déjà prise sur une prestation aux dates qui chevauchent", async ({ page, api }) => {
@@ -70,13 +72,20 @@ test("unité déjà prise sur une prestation aux dates qui chevauchent", async (
   const b = await creerPresta(api, { date_debut: "2031-03-02" });
 
   await page.goto(`/prestations/${b.id}`);
-  await page.getByPlaceholder("Modèle… (MH-100)").fill(modele.nom);
+  await page.getByPlaceholder("Ajouter : modèle, nom ou code…").fill(modele.nom);
   const ligne = page.getByTestId(`modele-${modele.nom}`);
   await expect(ligne).toContainText("0 dispo sur 1");
 
-  await page.getByRole("button", { name: "Passer à la recherche par nom" }).click();
-  await page.getByPlaceholder("Nom ou code-barres…").fill(eq.nom);
-  const resultat = page.getByRole("button", { name: new RegExp(eq.nom) });
+  await expect(ligne.getByRole("button", { name: `Ajouter un ${modele.nom}` })).toBeDisabled();
+
+  // Un flight pris par la même prestation est signalé, non sélectionnable.
+  const flight = await creerEquipement(api, "Caisse", { est_contenant: true });
+  const r2 = await api.post(`prestations/${a.id}/allocations`, {
+    data: { equipment_id: flight.id },
+  });
+  expect(r2.status()).toBe(201);
+  await page.getByPlaceholder("Ajouter : modèle, nom ou code…").fill(flight.nom);
+  const resultat = page.getByRole("button", { name: new RegExp(`^${flight.nom}`) });
   await expect(resultat).toContainText(`Pris · ${a.nom}`);
   await expect(resultat).toBeDisabled();
 });
@@ -97,11 +106,11 @@ test("unité tombée en panne après allocation : signalée sur la prestation", 
 test("ajout par modèle désactivé hors ligne", async ({ page, context, api }) => {
   const presta = await creerPresta(api);
   await page.goto(`/prestations/${presta.id}`);
-  const champ = page.getByPlaceholder("Modèle… (MH-100)");
+  const champ = page.getByPlaceholder("Ajouter : modèle, nom ou code…");
   await expect(champ).toBeEnabled();
 
   await context.setOffline(true);
-  await expect(page.getByText("Ajout par modèle disponible en ligne.")).toBeVisible();
+  await expect(page.getByText("Ajout de matériel disponible en ligne.")).toBeVisible();
   await expect(champ).toBeDisabled();
 
   await context.setOffline(false);
@@ -152,7 +161,7 @@ test("détail : une pile par modèle et loueur, à la racine comme dans un fligh
   const caisse = page.getByTestId(`flight-${flight.nom}`);
   await expect(caisse).toContainText("3 articles");
   await expect(page.getByText(cable.nom, { exact: true })).toBeHidden();
-  await caisse.getByRole("button", { name: new RegExp(flight.nom) }).click();
+  await caisse.getByRole("button", { name: new RegExp(`^${flight.nom}`) }).click();
   await expect(page.getByText(cable.nom, { exact: true })).toBeVisible();
   const pileFlight = caisse.getByTestId(`pile-${modele.nom}`);
   await expect(pileFlight).toContainText("2 unités");
@@ -192,7 +201,7 @@ test("ajout par modèle : « − » retire aussi une unité déjà sortie, aprè
   expect(sync.ok()).toBeTruthy();
 
   await page.goto(`/prestations/${presta.id}`);
-  await page.getByPlaceholder("Modèle… (MH-100)").fill(modele.nom);
+  await page.getByPlaceholder("Ajouter : modèle, nom ou code…").fill(modele.nom);
   const ligne = page.getByTestId(`modele-${modele.nom}`);
   await expect(ligne).toContainText("2 dans la presta · 0 dispo en plus");
   const moins = ligne.getByRole("button", { name: `Retirer un ${modele.nom}` });
@@ -239,4 +248,60 @@ test("clôture : un écart tranché « Perdu » apparaît au rapport", async ({ 
   await page.getByRole("button", { name: "Clôturer la prestation" }).click();
   await expect(page.getByText("Perdus (1)")).toBeVisible();
   await expect(page.getByTestId(`ligne-${eq.nom}`)).toBeVisible();
+});
+
+test("barre unique : un flight s'ajoute avec son contenu", async ({ page, api }) => {
+  const caisse = await creerEquipement(api, "Caisse lyres", { est_contenant: true });
+  const dedans = await creerEquipement(api, "Lyre", { contenant_id: caisse.id });
+  const presta = await creerPresta(api);
+
+  await page.goto(`/prestations/${presta.id}`);
+  await page.getByPlaceholder("Ajouter : modèle, nom ou code…").fill(caisse.nom);
+  await expect(page.getByText("Flights et objets")).toBeVisible();
+  await page.getByRole("button", { name: new RegExp(`${caisse.nom}.*contenu inclus`) }).click();
+  await expect.poll(() => nbAllocations(api, presta.id)).toBe(2);
+  // Barre vidée : plus aucun résultat.
+  await expect(page.getByPlaceholder("Ajouter : modèle, nom ou code…")).toHaveValue("");
+  const res = await api.get(`prestations/${presta.id}`);
+  const ids = ((await res.json()) as { allocations: { equipment_id: number }[] }).allocations.map(
+    (x) => x.equipment_id,
+  );
+  expect(ids).toContain(dedans.id);
+});
+
+test("barre unique : Entrée sur le code-barres exact d'une unité l'ajoute", async ({
+  page,
+  api,
+}) => {
+  const modele = await creerModele(api, "MH-300");
+  const u = await creerEquipement(api, "MH", { modele_id: modele.id });
+  const presta = await creerPresta(api);
+
+  await page.goto(`/prestations/${presta.id}`);
+  const champ = page.getByPlaceholder("Ajouter : modèle, nom ou code…");
+  await champ.fill(u.barcode_uid);
+  await champ.press("Enter");
+  await expect(page.getByText(`« ${u.nom} » ajouté.`)).toBeVisible();
+  await expect(champ).toHaveValue("");
+  await expect.poll(() => nbAllocations(api, presta.id)).toBe(1);
+
+  // Rescanné : déjà dans la prestation.
+  await champ.fill(u.barcode_uid);
+  await champ.press("Enter");
+  await expect(page.getByText("est déjà dans la prestation.")).toBeVisible();
+  expect(await nbAllocations(api, presta.id)).toBe(1);
+});
+
+test("barre unique : « Créer « … » » ouvre la modale avec le nom pré-rempli", async ({
+  page,
+  api,
+}) => {
+  const presta = await creerPresta(api);
+  await page.goto(`/prestations/${presta.id}`);
+  const champ = page.getByPlaceholder("Ajouter : modèle, nom ou code…");
+  await expect(page.getByText(/Créer «/)).toHaveCount(0);
+  await champ.fill("Projecteur inconnu");
+  await page.getByRole("button", { name: /Créer « Projecteur inconnu » comme nouvelle fiche/ }).click();
+  await expect(page.getByRole("heading", { name: "Ajouter du matériel" })).toBeVisible();
+  await expect(page.locator(".fixed input[value='Projecteur inconnu']")).toHaveCount(1);
 });

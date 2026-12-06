@@ -233,7 +233,9 @@ export function PrestationDetailPage() {
     }
   }
 
-  if (loading) {
+  // Rechargement de la même presta (après un ajout…) : on garde l'écran affiché, sinon
+  // la barre d'ajout perdrait sa saisie à chaque « + ». Autre presta : écran de chargement.
+  if (loading && detail?.id !== prestaId) {
     return <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>;
   }
   if (error && !detail) {
