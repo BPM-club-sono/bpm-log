@@ -31,6 +31,8 @@ function newUuid(): string {
 class SyncEngine {
   private listeners = new Set<Listener>();
   private flushing = false;
+  /** Flush demandé pendant un flush en cours (ex. enqueue) : à relancer juste après. */
+  private relance = false;
   private timer: ReturnType<typeof setInterval> | null = null;
   private backoff = 0;
   private started = false;
@@ -91,10 +93,16 @@ class SyncEngine {
 
   /** Vide la file vers /sync/batch. Tri chronologique, batch, backoff. */
   async flush(): Promise<void> {
-    if (this.flushing) return;
+    if (this.flushing) {
+      // Un item ajouté pendant l'envoi ne doit pas attendre le prochain poll (30 s).
+      this.relance = true;
+      return;
+    }
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
 
     this.flushing = true;
+    this.relance = false;
+    let echec = false;
     await this.emit(true);
     try {
       // Toujours par ordre de création offline, jamais l'ordre d'insertion.
@@ -141,6 +149,7 @@ class SyncEngine {
       this.backoff = 0;
     } catch (err) {
       // Erreur réseau / 500 : on ne perd RIEN, on réessaiera avec backoff.
+      echec = true;
       const reason = err instanceof ApiError ? `HTTP ${err.status}` : "réseau";
       this.backoff = Math.min(
         this.backoff ? this.backoff * 2 : 5_000,
@@ -151,6 +160,11 @@ class SyncEngine {
     } finally {
       this.flushing = false;
       await this.emit(false);
+    }
+    // En échec, le backoff s'en charge ; sinon on envoie ce qui est arrivé entre-temps.
+    if (this.relance && !echec) {
+      this.relance = false;
+      void this.flush();
     }
   }
 
