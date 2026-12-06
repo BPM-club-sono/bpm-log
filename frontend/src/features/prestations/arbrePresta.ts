@@ -12,9 +12,12 @@ export type Noeud =
       cle: string;
       modeleId: number;
       nom: string;
+      /** Nom court du modèle (listes) ; `nom` reste le libellé complet. */
+      nomCourt: string | null;
       marque: string | null;
       fournisseurId: number | null;
       fournisseurNom: string | null;
+      fournisseurCode: string | null;
       unites: Allocation[];
     }
   | { kind: "flight"; alloc: Allocation; enfants: Noeud[] };
@@ -105,9 +108,11 @@ export function arbrePresta(allocations: Allocation[]): Noeud[] {
         cle: `pile-${modeleId}-${loueurDe(premiere)}-${contenantId ?? "racine"}`,
         modeleId,
         nom: premiere.equipment_modele_nom ?? "Modèle",
+        nomCourt: premiere.equipment_modele_nom_court ?? null,
         marque: premiere.equipment_modele_marque ?? null,
         fournisseurId: premiere.equipment_externe ? (premiere.fournisseur_id ?? null) : null,
         fournisseurNom: premiere.equipment_externe ? (premiere.fournisseur_nom ?? null) : null,
+        fournisseurCode: premiere.equipment_externe ? (premiere.fournisseur_code ?? null) : null,
         unites: [...unites].sort((x, y) => comparer(libelleAlloc(x), libelleAlloc(y))),
       });
     }

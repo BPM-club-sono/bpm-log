@@ -100,11 +100,14 @@ class AllocationRead(BaseModel):
     decision_cloture: DecisionCloture | None = None
     # Champs dénormalisés pour l'affichage offline de la checklist.
     equipment_nom: str | None = None
+    equipment_nom_court: str | None = None
     equipment_barcode: str | None = None
     equipment_externe: bool = False
     # Prestataire de location (matériel loué) — pour grouper par loueur côté UI.
     fournisseur_id: int | None = None
     fournisseur_nom: str | None = None
+    # Trigramme du loueur (badge des lignes) ; null si le fournisseur n'en a pas.
+    fournisseur_code: str | None = None
     # Contenant de l'équipement (pour grouper la checklist sous son flight).
     equipment_contenant_id: int | None = None
     # Statut actuel de l'unité : une unité tombée en panne après son allocation
@@ -113,6 +116,7 @@ class AllocationRead(BaseModel):
     # Modèle de l'unité : la vue détail regroupe les unités d'un même modèle.
     equipment_modele_id: int | None = None
     equipment_modele_nom: str | None = None
+    equipment_modele_nom_court: str | None = None
     equipment_modele_marque: str | None = None
     # Prix (au tarif du type de la presta) et poids d'une unité de la ligne : ceux
     # du modèle s'il y en a un, figés à la clôture. None = non renseigné.
@@ -128,10 +132,12 @@ class ModeleDispo(BaseModel):
 
     modele_id: int
     nom: str
+    nom_court: str | None = None
     marque: str | None
     # Null = matériel BPM ; sinon une ligne par prestataire de location.
     fournisseur_id: int | None = None
     fournisseur_nom: str | None = None
+    fournisseur_code: str | None = None
     # Unités ajoutables maintenant (en état, libres sur la période, pas déjà là).
     dispo: int
     # Unités du parc (hors archivées, perdues, réformées).
@@ -198,6 +204,7 @@ class LocationRendue(BaseModel):
 
     equipment_id: int
     nom: str
+    nom_court: str | None = None
     fournisseur_nom: str | None
     raison: str | None  # None = archivable ; sinon pourquoi elle est gardée
 

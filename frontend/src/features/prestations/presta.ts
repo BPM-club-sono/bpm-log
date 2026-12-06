@@ -27,6 +27,9 @@ export function estHs(a: Allocation): boolean {
 export const nomAlloc = (a: Allocation) =>
   a.equipment_nom ?? a.equipment_barcode ?? `#${a.equipment_id}`;
 
+/** Libellé d'une allocation dans les listes : nom court s'il existe, sinon `nomAlloc`. */
+export const nomAllocAffiche = (a: Allocation) => a.equipment_nom_court ?? nomAlloc(a);
+
 export type ChecklistSens = "sortie" | "retour";
 
 /** Valeur courante d'une ligne selon le sens (sortie ou retour). */

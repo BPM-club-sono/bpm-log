@@ -88,7 +88,7 @@ export function CatalogPage() {
     return equipments.filter((e) => {
       if (filtre === "externe" && !e.externe) return false;
       if (filtre !== "tous" && filtre !== "externe" && e.type !== filtre) return false;
-      if (!correspond(query, e.nom, e.barcode_uid, e.modele_nom)) return false;
+      if (!correspond(query, e.nom, e.nom_court, e.barcode_uid, e.modele_nom)) return false;
       return true;
     });
   }, [equipments, query, filtre]);

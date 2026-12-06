@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { nomAffiche } from "@/lib/nomAffiche";
 import type { EquipmentListItem } from "@/lib/types";
 import { Icon } from "@/shared/Icon";
 import { StatusBadge } from "@/shared/StatusBadge";
@@ -24,7 +25,7 @@ export function EquipmentRow({ item: e }: { item: EquipmentListItem }) {
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <p className="truncate font-medium">{e.nom}</p>
+            <p className="truncate font-medium">{nomAffiche(e)}</p>
             <StatusBadge statut={e.statut_actuel} />
           </div>
           <p className="font-mono text-xs text-fg-muted">{e.barcode_uid}</p>

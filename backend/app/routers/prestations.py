@@ -60,11 +60,12 @@ router = APIRouter(prefix="/prestations", tags=["prestations"])
 
 def _allocation_read(
     alloc: AllocationPresta,
-    loc: tuple[int, str] | None = None,
+    loc: tuple[int, str, str | None] | None = None,
     modele: Modele | None = None,
     unitaires: tuple[float | None, float | None] = (None, None),
 ) -> AllocationRead:
-    """`loc` = (fournisseur_id, fournisseur_nom) si l'équipement est loué, sinon None ;
+    """`loc` = (fournisseur_id, fournisseur_nom, trigramme) si l'équipement est loué,
+    sinon None ;
     `modele` = le modèle de l'équipement, pour regrouper les unités à l'affichage ;
     `unitaires` = (prix_unitaire, poids_unitaire) calculés par `calculer_totaux`."""
     eq = alloc.equipment if "equipment" in alloc.__dict__ else None
@@ -78,14 +79,17 @@ def _allocation_read(
         statut=alloc.statut,
         decision_cloture=alloc.decision_cloture,
         equipment_nom=eq.nom if eq is not None else None,
+        equipment_nom_court=eq.nom_court if eq is not None else None,
         equipment_barcode=eq.barcode_uid if eq is not None else None,
         equipment_externe=loc is not None,
         fournisseur_id=loc[0] if loc is not None else None,
         fournisseur_nom=loc[1] if loc is not None else None,
+        fournisseur_code=loc[2] if loc is not None else None,
         equipment_contenant_id=eq.contenant_id if eq is not None else None,
         equipment_statut=eq.statut_actuel if eq is not None else None,
         equipment_modele_id=modele.id if modele is not None else None,
         equipment_modele_nom=modele.nom if modele is not None else None,
+        equipment_modele_nom_court=modele.nom_court if modele is not None else None,
         equipment_modele_marque=modele.marque if modele is not None else None,
         prix_unitaire=unitaires[0],
         poids_unitaire=unitaires[1],
@@ -141,17 +145,17 @@ async def _standard_descendant_ids(db: DbSession, root_id: int) -> list[int]:
     return collected
 
 
-async def _location_map(db: DbSession) -> dict[int, tuple[int, str]]:
-    """equipment_id → (fournisseur_id, fournisseur_nom) pour le matériel loué.
+async def _location_map(db: DbSession) -> dict[int, tuple[int, str, str | None]]:
+    """equipment_id → (fournisseur_id, fournisseur_nom, trigramme) pour le matériel loué.
 
     Sert au filtre interne/location et au regroupement par prestataire côté UI.
     """
     rows = await db.execute(
-        select(EquipmentLocation.equipment_id, Fournisseur.id, Fournisseur.nom).join(
-            Fournisseur, Fournisseur.id == EquipmentLocation.fournisseur_id
-        )
+        select(
+            EquipmentLocation.equipment_id, Fournisseur.id, Fournisseur.nom, Fournisseur.code
+        ).join(Fournisseur, Fournisseur.id == EquipmentLocation.fournisseur_id)
     )
-    return {eid: (fid, fnom) for eid, fid, fnom in rows.all()}
+    return {eid: (fid, fnom, code) for eid, fid, fnom, code in rows.all()}
 
 
 async def _get_presta_or_404(db: DbSession, presta_id: int) -> Prestation:
@@ -437,12 +441,17 @@ async def add_allocation(
     await db.refresh(alloc, attribute_names=["equipment"])
     loc_row = (
         await db.execute(
-            select(EquipmentLocation.equipment_id, Fournisseur.id, Fournisseur.nom)
+            select(
+                EquipmentLocation.equipment_id,
+                Fournisseur.id,
+                Fournisseur.nom,
+                Fournisseur.code,
+            )
             .join(Fournisseur, Fournisseur.id == EquipmentLocation.fournisseur_id)
             .where(EquipmentLocation.equipment_id == alloc.equipment_id)
         )
     ).first()
-    loc = (loc_row[1], loc_row[2]) if loc_row is not None else None
+    loc = (loc_row[1], loc_row[2], loc_row[3]) if loc_row is not None else None
     return _allocation_read(alloc, loc).model_copy(update={"contenu_ignore": contenu_ignore})
 
 
@@ -553,7 +562,7 @@ class _UnitesModele:
     def __init__(
         self,
         unites: list[Equipment],
-        loc_map: dict[int, tuple[int, str]],
+        loc_map: dict[int, tuple[int, str, str | None]],
         allocs: dict[int, AllocationPresta],
         occ: dict[int, tuple[int, str]],
     ) -> None:
@@ -631,15 +640,19 @@ async def _lignes_modeles(
     vue = await _unites_modele(db, presta, [m.id for m in modeles])
     lignes: dict[tuple[int, int | None], ModeleDispo] = {}
 
-    def ligne(modele: Modele, fid: int | None, fnom: str | None) -> ModeleDispo:
+    def ligne(
+        modele: Modele, fid: int | None, fnom: str | None, fcode: str | None
+    ) -> ModeleDispo:
         key = (modele.id, fid)
         if key not in lignes:
             lignes[key] = ModeleDispo(
                 modele_id=modele.id,
                 nom=modele.nom,
+                nom_court=modele.nom_court,
                 marque=modele.marque,
                 fournisseur_id=fid,
                 fournisseur_nom=fnom,
+                fournisseur_code=fcode,
                 dispo=0,
                 total=0,
                 alloues=0,
@@ -651,7 +664,7 @@ async def _lignes_modeles(
     par_id = {m.id: m for m in modeles}
     for eq in vue.unites:
         loc = vue.loc_map.get(eq.id)
-        row = ligne(par_id[eq.modele_id], *(loc or (None, None)))
+        row = ligne(par_id[eq.modele_id], *(loc or (None, None, None)))
         if eq.statut_actuel not in disponibilite.STATUTS_HORS_PARC:
             row.total += 1
         if eq.id in vue.allocs:
@@ -666,7 +679,7 @@ async def _lignes_modeles(
     # Un modèle sans unité reste listé (0/0) : on voit qu'il existe.
     for m in modeles:
         if not any(k[0] == m.id for k in lignes):
-            ligne(m, None, None)
+            ligne(m, None, None, None)
     return sorted(
         lignes.values(),
         key=lambda r: (r.nom.lower(), r.fournisseur_id is not None, r.fournisseur_nom or ""),
@@ -689,6 +702,7 @@ async def _ligne(
     return ModeleDispo(
         modele_id=modele.id,
         nom=modele.nom,
+        nom_court=modele.nom_court,
         marque=modele.marque,
         fournisseur_id=fournisseur_id,
         dispo=0,
@@ -711,7 +725,7 @@ async def list_modeles_presta(
 ) -> list[ModeleDispo]:
     presta = await _get_presta_or_404(db, presta_id)
     stmt = select(Modele).order_by(Modele.nom)
-    if (cond := filtre_recherche(q, Modele.nom, Modele.marque)) is not None:
+    if (cond := filtre_recherche(q, Modele.nom, Modele.nom_court, Modele.marque)) is not None:
         stmt = stmt.where(cond).limit(20)
     else:
         stmt = stmt.where(
@@ -932,6 +946,7 @@ async def _locations_rendues(db: DbSession, tri: TriLocations) -> LocationsRendu
         return LocationRendue(
             equipment_id=eq.id,
             nom=eq.nom,
+            nom_court=eq.nom_court,
             fournisseur_nom=fournisseur[1] if fournisseur else None,
             raison=raison,
         )

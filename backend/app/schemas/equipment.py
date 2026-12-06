@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
 
 from app.models.enums import AvancementTicket, StatutEquipment, TypeActionScan
 from app.schemas.inventory import InventaireEntry, VracLock
@@ -37,9 +37,31 @@ NomModele = Annotated[
 ]
 
 
+def _nom_court_vide(v):
+    if isinstance(v, str):
+        return v.strip() or None
+    return v
+
+
+def _nom_court_longueur(v: str | None) -> str | None:
+    if v is not None and len(v) > 24:
+        raise ValueError("Le nom court tient en 24 caractères maximum.")
+    return v
+
+
+#: Libellé court facultatif (listes sur téléphone) : espaces de bord retirés,
+#: vide = absent. 24 caractères max, comme la colonne.
+NomCourt = Annotated[
+    str | None,
+    BeforeValidator(_nom_court_vide),
+    AfterValidator(_nom_court_longueur),
+]
+
+
 class ModeleRead(BaseModel):
     id: int
     nom: str
+    nom_court: str | None = None
     marque: str | None
     categorie_id: int | None
     categorie_nom: str | None = None
@@ -49,6 +71,7 @@ class ModeleRead(BaseModel):
 
 class ModeleCreate(BaseModel):
     nom: NomModele
+    nom_court: NomCourt = None
     marque: str | None = None
     categorie_id: int | None = None
 
@@ -57,6 +80,7 @@ class ModeleUpdate(BaseModel):
     """Champs absents = inchangés ; `marque`/`categorie_id` à null = effacés."""
 
     nom: NomModele | None = None
+    nom_court: NomCourt = None
     marque: str | None = None
     categorie_id: int | None = None
 
@@ -131,6 +155,7 @@ class EquipmentRead(BaseModel):
     id: int
     barcode_uid: str
     nom: str
+    nom_court: str | None = None
     categorie_id: int | None
     emplacement_id: int | None
     statut_actuel: StatutEquipment
@@ -166,6 +191,7 @@ class EquipmentListItem(BaseModel):
     id: int
     barcode_uid: str
     nom: str
+    nom_court: str | None = None
     categorie_id: int | None
     categorie_nom: str | None
     modele_id: int | None = None
@@ -235,6 +261,7 @@ class ContenuChild(BaseModel):
 
     id: int
     nom: str
+    nom_court: str | None = None
     barcode_uid: str
     type: EquipmentType
     statut_actuel: StatutEquipment
@@ -246,6 +273,7 @@ class EquipmentDetail(BaseModel):
     id: int
     barcode_uid: str
     nom: str
+    nom_court: str | None = None
     categorie_id: int | None
     categorie_nom: str | None
     modele_id: int | None = None
@@ -276,6 +304,7 @@ class EquipmentDetail(BaseModel):
 # --------------------------------------------------------------------------- #
 class EquipmentCreate(BaseModel):
     nom: str
+    nom_court: NomCourt = None
     type: EquipmentType = "standard"
     categorie_id: int | None = None
     # Obligatoire pour un item unitaire (standard, hors flight et location).
@@ -314,6 +343,8 @@ class SerieCreee(BaseModel):
 
 class EquipmentUpdate(BaseModel):
     nom: str | None = None
+    # Fourni (même null/vide) : remplace ; absent = inchangé.
+    nom_court: NomCourt = None
     categorie_id: int | None = None
     modele_id: int | None = None
     emplacement_id: int | None = None

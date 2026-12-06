@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { NomCourtField } from "@/shared/NomCourtField";
 import { api, ApiError } from "@/lib/api";
 import { compressImage } from "@/lib/image";
 import type {
@@ -60,6 +61,7 @@ export function EquipmentForm({
   onCreated,
 }: EquipmentFormProps) {
   const [nom, setNom] = useState(modeleDefault?.nom ?? nomDefault);
+  const [nomCourt, setNomCourt] = useState("");
   const [type, setType] = useState<FormType>("standard");
   const [categorieId, setCategorieId] = useState<number | "">("");
   const [modele, setModele] = useState<Modele | null>(modeleDefault);
@@ -170,6 +172,7 @@ export function EquipmentForm({
     try {
       const body: Record<string, unknown> = {
         nom: nom.trim(),
+        nom_court: nomCourt.trim() || null,
         // « Flight » = équipement standard marqué contenant.
         type: type === "flight" ? "standard" : type,
         est_contenant: type === "flight",
@@ -256,6 +259,12 @@ export function EquipmentForm({
             className={inputCls}
           />
         </Field>
+        <NomCourtField
+          value={nomCourt}
+          onChange={setNomCourt}
+          className={inputCls}
+          hint={serie ? "Numéroté comme le nom (« Xc 1 », « Xc 2 »…)." : undefined}
+        />
         {serie && apercu.length > 0 && (
           <p className="text-xs text-fg-muted">
             {apercu.length <= 3

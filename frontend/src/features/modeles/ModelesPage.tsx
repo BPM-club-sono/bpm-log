@@ -83,7 +83,7 @@ export function ModelesPage() {
     return items.filter((m) => {
       if (filtre === "aucune" && m.categorie_id != null) return false;
       if (dans && (m.categorie_id == null || !dans.has(m.categorie_id))) return false;
-      if (!correspond(query, m.nom, m.marque, m.categorie_chemin)) return false;
+      if (!correspond(query, m.nom, m.nom_court, m.marque, m.categorie_chemin)) return false;
       return true;
     });
   }, [items, categories, query, filtre]);

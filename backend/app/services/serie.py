@@ -43,3 +43,28 @@ async def noms_serie(db: DbSession, base: str, nombre: int) -> list[str]:
     ).all()
     debut = prochain_numero(noms, base)
     return [f"{base} {k}" for k in range(debut, debut + nombre)]
+
+
+#: Longueur max d'un nom court (colonne `nom_court`).
+LONGUEUR_NOM_COURT = 24
+
+
+def noms_courts_serie(base: str, noms: list[str], nom_court: str | None) -> list[str | None]:
+    """Nom court de chaque fiche d'une série, numéroté exactement comme son nom.
+
+    « MH 7 » → « MHc 7 » : le suffixe du nom (après `base`) est recopié. Fiche seule
+    (`noms == [base]`) : le nom court tel quel. Lève `ValueError` s'il dépasse 24.
+    """
+    if not nom_court:
+        return [None] * len(noms)
+    base = base.strip()
+    resultat = []
+    for nom in noms:
+        court = nom_court + nom[len(base) :] if nom.startswith(base) else nom_court
+        if len(court) > LONGUEUR_NOM_COURT:
+            raise ValueError(
+                f"Le nom court « {court} » dépasse {LONGUEUR_NOM_COURT} caractères "
+                "une fois numéroté : raccourcis-le."
+            )
+        resultat.append(court)
+    return resultat

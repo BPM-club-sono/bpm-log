@@ -180,6 +180,7 @@ Table connectiques {
 Table modeles {
   id integer [primary key, increment]
   nom varchar [unique, not null, note: 'Unicité exacte, sans normalisation : on veut des noms propres']
+  nom_court varchar(24) [null, note: 'Libellé court facultatif des listes (téléphone) ; affiché à la place du nom, jamais calculé']
   marque varchar // ex: 'Robe', 'Yamaha'
   categorie_id integer [note: 'Catégorie la plus précise (feuille ou non). Fait foi pour la catégorie des unités : la changer la répercute sur toutes']
   poids numeric(8,2) [null, note: 'kg']
@@ -201,6 +202,7 @@ Table equipments {
   id integer [primary key, increment]
   barcode_uid varchar(10) [unique, not null, note: 'Contenu du QR Code, format PPP-NNNNNN (CHECK ^[A-Z]{3}-[0-9]{6}$) : trigramme du propriétaire puis id sur 6 chiffres. 10 caractères majuscules — la limite exacte d\'un QR version 1 en correction H, qui est ce qui rend l\'étiquette résistante à l\'usure sans grossir. Stable et réimprimable à l\'identique.']
   nom varchar // ex: 'Lyre Beam 7R', 'Ampli Crown XTi'
+  nom_court varchar(24) [null, note: 'Libellé court facultatif des listes (téléphone) ; affiché à la place du nom, jamais calculé. Saisi (pas hérité du modèle) ; numéroté comme le nom en création en série']
   categorie_id integer [note: 'Recopiée du modèle quand modele_id est renseigné']
   modele_id integer [note: 'Obligatoire à la création d\'un item unitaire (hors vrac, consommable, flight et location). Nullable pour l\'existant']
   emplacement_id integer

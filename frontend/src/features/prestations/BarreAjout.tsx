@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { nomAffiche } from "@/lib/nomAffiche";
 import { api, ApiError } from "@/lib/api";
 import { normaliser } from "@/lib/barcode";
 import type { Allocation, EquipmentListItem, ModeleDispo } from "@/lib/types";
@@ -222,7 +223,7 @@ export function BarreAjout({
                         {e.est_contenant && (
                           <Icon name="inventory_2" className="text-sm text-fg-muted" />
                         )}
-                        {e.nom}
+                        {nomAffiche(e)}
                       </p>
                       <p className="font-mono text-xs text-fg-muted">
                         {e.barcode_uid}

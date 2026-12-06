@@ -74,9 +74,34 @@ describe("ArbrePresta", () => {
     expect(screen.getByText("droite-1")).toBeInTheDocument();
   });
 
-  it("badge loueur sur une pile louée", () => {
-    const louee = (id: number) => kara(id, { equipment_externe: true, fournisseur_id: 3, fournisseur_nom: "Dushow" });
-    render(<ArbrePresta noeuds={arbrePresta([louee(1), louee(2)])} />);
-    expect(screen.getByTestId("pile-Kara")).toHaveTextContent("Location · Dushow");
+  it("badge loueur = trigramme à largeur fixe, « Loc. » sans code", () => {
+    const louee = (id: number, code: string | null) =>
+      kara(id, {
+        equipment_externe: true,
+        fournisseur_id: 3,
+        fournisseur_nom: "Dushow",
+        fournisseur_code: code,
+      });
+    const { unmount } = render(
+      <ArbrePresta noeuds={arbrePresta([louee(1, "DSH"), louee(2, "DSH")])} />,
+    );
+    const badge = screen.getByTestId("badge-location");
+    expect(badge).toHaveTextContent("DSH");
+    expect(badge).not.toHaveTextContent("Location");
+    expect(badge.className).toContain("w-10");
+    unmount();
+    render(<ArbrePresta noeuds={arbrePresta([louee(1, null), louee(2, null)])} />);
+    expect(screen.getByTestId("badge-location")).toHaveTextContent("Loc.");
+  });
+
+  it("affiche les noms courts, garde les testid sur le nom complet", () => {
+    const court = (id: number) =>
+      kara(id, { equipment_nom_court: `K${id}`, equipment_modele_nom_court: "KR" });
+    render(<ArbrePresta noeuds={arbrePresta([court(1), court(2)])} />);
+    const pile = screen.getByTestId("pile-Kara");
+    expect(pile).toHaveTextContent("KR");
+    fireEvent.click(screen.getByRole("button", { name: /^KR/ }));
+    expect(screen.getByTestId("ligne-Kara 1")).toHaveTextContent("K1");
+    expect(screen.getByTestId("ligne-Kara 1")).not.toHaveTextContent("Kara 1");
   });
 });

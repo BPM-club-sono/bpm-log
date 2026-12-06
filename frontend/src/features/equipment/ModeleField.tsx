@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { nomAffiche } from "@/lib/nomAffiche";
 import { api, ApiError } from "@/lib/api";
 import type { Categorie, Modele } from "@/lib/types";
 import { Button } from "@/shared/Button";
@@ -124,7 +125,7 @@ export function ModeleField({ value, onChange, categories, required }: ModeleFie
                 className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:opacity-70"
               >
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                  {m.nom}
+                  {nomAffiche(m)}
                   {m.marque && <span className="text-fg-muted"> · {m.marque}</span>}
                 </span>
                 <span className="text-xs text-fg-muted">{m.categorie_nom}</span>

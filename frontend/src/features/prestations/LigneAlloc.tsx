@@ -2,13 +2,17 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "@/shared/Icon";
 import type { Allocation } from "@/lib/types";
-import { estHs, nomAlloc, STATUT_BLOQUANT } from "./presta";
+import { estHs, nomAlloc, nomAllocAffiche, STATUT_BLOQUANT } from "./presta";
 
-/** Badge « Location » (+ nom du loueur quand on le connaît). */
-export function BadgeLocation({ loueur }: { loueur?: string | null }) {
+/** Badge loueur : trigramme du fournisseur (« Loc. » sans code), à largeur fixe
+ *  pour que les badges s'alignent d'une ligne à l'autre. */
+export function BadgeLocation({ code }: { code?: string | null }) {
   return (
-    <span className="flex-none rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning">
-      Location{loueur ? ` · ${loueur}` : ""}
+    <span
+      data-testid="badge-location"
+      className="inline-block w-10 flex-none rounded-full bg-warning/15 px-1 py-0.5 text-center text-[10px] font-semibold text-warning"
+    >
+      {code || "Loc."}
     </span>
   );
 }
@@ -22,7 +26,7 @@ export function BadgesAlloc({ alloc }: { alloc: Allocation }) {
           {STATUT_BLOQUANT[alloc.equipment_statut!]}
         </span>
       )}
-      {alloc.equipment_externe && <BadgeLocation />}
+      {alloc.equipment_externe && <BadgeLocation code={alloc.fournisseur_code} />}
     </>
   );
 }
@@ -47,7 +51,7 @@ export function LigneAlloc({
   const texte = (
     <div className="min-w-0 flex-1">
       <p className="flex items-center gap-1.5 text-sm font-medium">
-        <span className="truncate">{nomAlloc(alloc)}</span>
+        <span className="min-w-0 flex-1 truncate">{nomAllocAffiche(alloc)}</span>
         <BadgesAlloc alloc={alloc} />
       </p>
       {complement}

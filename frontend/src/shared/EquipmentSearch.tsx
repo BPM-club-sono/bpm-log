@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { nomAffiche } from "@/lib/nomAffiche";
 import { api } from "@/lib/api";
 import type { EquipmentListItem } from "@/lib/types";
 import { Icon } from "./Icon";
@@ -115,7 +116,7 @@ export function EquipmentSearch({
                       {e.est_contenant && (
                         <Icon name="inventory_2" className="text-sm text-fg-muted" />
                       )}
-                      {e.nom}
+                      {nomAffiche(e)}
                     </p>
                     <p className="font-mono text-xs text-fg-muted">
                       {e.barcode_uid}

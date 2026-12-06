@@ -66,6 +66,7 @@ class ActiviteItem(BaseModel):
     titre: str
     equipment_id: int
     equipment_nom: str
+    equipment_nom_court: str | None = None
     membre_nom: str | None
     contexte: str | None
     date: datetime

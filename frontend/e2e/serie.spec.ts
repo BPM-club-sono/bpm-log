@@ -69,7 +69,8 @@ test("Prestation : créer et allouer 2 locations", async ({ page, api }) => {
     const ligne = page.getByText(`${base} ${k}`, { exact: true });
     await expect(ligne).toBeVisible();
   }
-  await expect(page.getByText("Location", { exact: true })).toHaveCount(2);
+  // Loueur sans trigramme : badge de repli « Loc. ».
+  await expect(page.getByTestId("badge-location")).toHaveText(["Loc.", "Loc."]);
   await expect(page.getByText("Planifié", { exact: true })).toHaveCount(2);
 
   const detail = await (await api.get(`prestations/${presta.id}`)).json();

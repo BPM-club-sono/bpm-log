@@ -42,6 +42,7 @@ async def _read(db: DbSession, modele: Modele) -> ModeleRead:
     return ModeleRead(
         id=modele.id,
         nom=modele.nom,
+        nom_court=modele.nom_court,
         marque=modele.marque,
         categorie_id=modele.categorie_id,
         categorie_nom=categorie.nom if categorie else None,
@@ -63,7 +64,7 @@ async def list_modeles(
         .group_by(Modele.id, Categorie.nom)
         .order_by(Modele.nom)
     )
-    if (cond := filtre_recherche(q, Modele.nom, Modele.marque)) is not None:
+    if (cond := filtre_recherche(q, Modele.nom, Modele.nom_court, Modele.marque)) is not None:
         stmt = stmt.where(cond)
     rows = await db.execute(stmt)
     tous_chemins = await chemins(db)
@@ -71,6 +72,7 @@ async def list_modeles(
         ModeleRead(
             id=m.id,
             nom=m.nom,
+            nom_court=m.nom_court,
             marque=m.marque,
             categorie_id=m.categorie_id,
             categorie_nom=cat_nom,
@@ -92,6 +94,7 @@ async def create_modele(payload: ModeleCreate, _user: RequireStaff, db: DbSessio
     await _verifier_categorie(db, payload.categorie_id)
     modele = Modele(
         nom=payload.nom,
+        nom_court=payload.nom_court,
         marque=(payload.marque or "").strip() or None,
         categorie_id=payload.categorie_id,
     )
@@ -110,6 +113,8 @@ async def update_modele(
     if payload.nom is not None:
         await _verifier_nom(db, payload.nom, modele.id)
         modele.nom = payload.nom
+    if "nom_court" in champs:
+        modele.nom_court = payload.nom_court
     if "marque" in champs:
         modele.marque = (payload.marque or "").strip() or None
     if "categorie_id" in champs and payload.categorie_id != modele.categorie_id:

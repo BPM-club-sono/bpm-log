@@ -74,7 +74,9 @@ export function filtrerPresta(
     correspond(
       q,
       a.equipment_nom,
+      a.equipment_nom_court,
       a.equipment_modele_nom,
+      a.equipment_modele_nom_court,
       a.equipment_modele_marque,
       a.equipment_barcode,
       a.fournisseur_nom,

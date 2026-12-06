@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { nomAffiche } from "@/lib/nomAffiche";
 import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
 import type { ContenuChild, Emplacement, EquipmentListItem } from "@/lib/types";
@@ -219,7 +220,7 @@ export function ExplorerPage() {
                   <Tile photo={eq.photo_url} icon="inventory_2" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="truncate font-medium">{eq.nom}</p>
+                      <p className="truncate font-medium">{nomAffiche(eq)}</p>
                       <StatusBadge statut={eq.statut_actuel} />
                     </div>
                     <p className="truncate font-mono text-xs text-fg-muted">
@@ -245,7 +246,7 @@ export function ExplorerPage() {
                 <Tile photo={eq.photo_url} icon="label" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="truncate font-medium">{eq.nom}</p>
+                    <p className="truncate font-medium">{nomAffiche(eq)}</p>
                     <StatusBadge statut={eq.statut_actuel} />
                   </div>
                   <p className="truncate font-mono text-xs text-fg-muted">

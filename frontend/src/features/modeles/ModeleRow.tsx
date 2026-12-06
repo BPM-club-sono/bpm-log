@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { nomAffiche } from "@/lib/nomAffiche";
 import type { Modele } from "@/lib/types";
 import { Icon } from "@/shared/Icon";
 
@@ -16,7 +17,7 @@ export function ModeleRow({ modele: m }: { modele: Modele }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <p className="truncate font-medium">
-              {m.nom}
+              {nomAffiche(m)}
               {m.marque && <span className="text-fg-muted"> · {m.marque}</span>}
             </p>
             <span className="shrink-0 text-xs tabular-nums text-fg-muted">

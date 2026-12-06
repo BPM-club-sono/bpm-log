@@ -4,7 +4,7 @@ import { Icon } from "@/shared/Icon";
 import { Repliable } from "@/shared/Repliable";
 import { allocsDe, cleNoeud, type Noeud } from "./arbrePresta";
 import { BadgeLocation, BadgesAlloc, LigneAlloc } from "./LigneAlloc";
-import { nomAlloc } from "./presta";
+import { nomAlloc, nomAllocAffiche } from "./presta";
 
 type Flight = Extract<Noeud, { kind: "flight" }>;
 type Pile = Extract<Noeud, { kind: "pile" }>;
@@ -85,11 +85,11 @@ function Niveau({ noeuds, forces, manuel, basculer, rendus }: NiveauProps) {
                   <span className="block">
                     <span className="flex items-center gap-1.5 text-sm font-semibold">
                       <Icon name="category" className="flex-none text-base text-fg-muted" />
-                      <span className="truncate">{n.nom}</span>
+                      <span className="truncate">{n.nomCourt ?? n.nom}</span>
                       {n.marque && (
                         <span className="truncate font-normal text-fg-muted">· {n.marque}</span>
                       )}
-                      {n.unites[0].equipment_externe && <BadgeLocation loueur={n.fournisseurNom} />}
+                      {n.unites[0].equipment_externe && <BadgeLocation code={n.fournisseurCode} />}
                     </span>
                     <span className="block pl-[26px] text-xs text-fg-muted">
                       {rendus.resumePile ? rendus.resumePile(n) : `${n.unites.length} unités`}
@@ -131,7 +131,7 @@ function Niveau({ noeuds, forces, manuel, basculer, rendus }: NiveauProps) {
                         filled={!ouvert}
                         className="flex-none text-base text-fg-muted"
                       />
-                      <span className="truncate">{nomAlloc(n.alloc)}</span>
+                      <span className="min-w-0 flex-1 truncate">{nomAllocAffiche(n.alloc)}</span>
                       <BadgesAlloc alloc={n.alloc} />
                     </span>
                     <span className="block pl-[26px] text-xs text-fg-muted">

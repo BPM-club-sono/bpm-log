@@ -635,8 +635,8 @@ function ActivityItem({
         : undefined;
 
   const sub = item.contexte
-    ? `${item.equipment_nom} · ${item.contexte}`
-    : item.equipment_nom;
+    ? `${item.equipment_nom_court ?? item.equipment_nom} · ${item.contexte}`
+    : (item.equipment_nom_court ?? item.equipment_nom);
 
   const content = (
     <>

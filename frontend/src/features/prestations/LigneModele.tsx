@@ -1,5 +1,7 @@
 import type { ModeleDispo } from "@/lib/types";
 import { Icon } from "@/shared/Icon";
+import { nomAffiche } from "@/lib/nomAffiche";
+import { BadgeLocation } from "./LigneAlloc";
 import { libelleDispo, titreMoins, titrePlus } from "./modeleLabels";
 
 /** Ligne d'un modèle : « MH-100 · 4/6 dispo · [−] 2 [+] ». */
@@ -20,12 +22,8 @@ export function LigneModele({
     >
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 truncate text-sm font-medium">
-          {r.nom}
-          {r.fournisseur_nom && (
-            <span className="flex-none rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning">
-              {r.fournisseur_nom}
-            </span>
-          )}
+          {nomAffiche(r)}
+          {r.fournisseur_nom && <BadgeLocation code={r.fournisseur_code} />}
         </p>
         <p className="text-xs text-fg-muted">
           {r.marque ? `${r.marque} · ` : ""}

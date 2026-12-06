@@ -155,7 +155,7 @@ test("détail : une pile par modèle et loueur, à la racine comme dans un fligh
   await expect(entete).toHaveAttribute("aria-expanded", "true");
   for (const eq of [a, b]) await expect(racine.getByText(eq.nom, { exact: true })).toBeVisible();
   const ligneLouee = page.getByTestId(`ligne-${loue.nom}`);
-  await expect(ligneLouee).toContainText("Location");
+  await expect(ligneLouee.getByTestId("badge-location")).toBeVisible();
 
   // Flight : replié, son contenu suit la même règle (pile + ligne).
   const caisse = page.getByTestId(`flight-${flight.nom}`);
@@ -309,4 +309,69 @@ test("barre unique : « Créer « … » » ouvre la modale avec le nom pré-rem
   await page.getByRole("button", { name: /Créer « Projecteur inconnu » comme nouvelle fiche/ }).click();
   await expect(page.getByRole("heading", { name: "Ajouter du matériel" })).toBeVisible();
   await expect(page.locator(".fixed input[value='Projecteur inconnu']")).toHaveCount(1);
+});
+
+test("noms courts : listes de prestation en nom court, fiches en nom complet, modifiable", async ({
+  page,
+  api,
+}) => {
+  const modeleRes = await api.post("modeles", {
+    data: { nom: `Armoire 3206 32A tétra ${randomUUID().slice(0, 8)}`, nom_court: "Arm 32A" },
+  });
+  const modele = (await modeleRes.json()) as { id: number; nom: string };
+  const solo = await creerEquipement(api, "Console lumière grandMA DMX", {
+    nom_court: "grandMA",
+  });
+  const unite = await creerEquipement(api, "Armoire unité", {
+    modele_id: modele.id,
+    nom_court: "Arm 1",
+  });
+  const unite2 = await creerEquipement(api, "Armoire unité", {
+    modele_id: modele.id,
+    nom_court: "Arm 2",
+  });
+  const presta = await creerPresta(api);
+  for (const eq of [solo, unite, unite2]) {
+    await api.post(`prestations/${presta.id}/allocations`, { data: { equipment_id: eq.id } });
+  }
+
+  await page.goto(`/prestations/${presta.id}`);
+  // Ligne seule : nom court ; la pile du modèle : nom court du modèle.
+  const ligne = page.getByTestId(`ligne-${solo.nom}`);
+  await expect(ligne).toContainText("grandMA");
+  await expect(ligne).not.toContainText("Console lumière");
+  const pile = page.getByTestId(`pile-${modele.nom}`);
+  await expect(pile).toContainText("Arm 32A");
+  await expect(pile).not.toContainText("Armoire 3206");
+  await pile.getByRole("button").first().click();
+  await expect(page.getByTestId(`ligne-${unite.nom}`)).toContainText("Arm 1");
+
+  // La fiche garde le nom complet en titre et montre le nom court.
+  await page.goto(`/inventaire/${solo.id}`);
+  await expect(page.getByRole("heading", { name: solo.nom })).toBeVisible();
+  await expect(page.getByTestId("fiche-nom-court")).toContainText("grandMA");
+  await page.goto(`/modeles/${modele.id}`);
+  await expect(page.getByRole("heading", { name: modele.nom })).toBeVisible();
+  await expect(page.getByTestId("fiche-nom-court")).toContainText("Arm 32A");
+
+  // Modifier le nom court depuis la fiche de l'objet, compteur n/24.
+  await page.goto(`/inventaire/${solo.id}`);
+  await page.getByRole("button", { name: "Modifier" }).click();
+  const champ = page.getByTestId("champ-nom-court");
+  await expect(champ).toHaveValue("grandMA");
+  await champ.fill("MA3");
+  await expect(page.getByTestId("nom-court-compteur")).toHaveText("3/24");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.getByTestId("fiche-nom-court")).toContainText("MA3");
+  await expect
+    .poll(async () => ((await (await api.get(`equipments/${solo.id}`)).json()) as { nom_court: string }).nom_court)
+    .toBe("MA3");
+
+  // Vider le champ = pas de nom court : la liste retombe sur le nom complet.
+  await page.getByRole("button", { name: "Modifier" }).click();
+  await page.getByTestId("champ-nom-court").fill("");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.getByTestId("fiche-nom-court")).toHaveCount(0);
+  await page.goto(`/prestations/${presta.id}`);
+  await expect(page.getByTestId(`ligne-${solo.nom}`)).toContainText("Console lumière");
 });

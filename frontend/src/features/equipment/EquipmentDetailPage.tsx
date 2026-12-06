@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { NomCourtField } from "@/shared/NomCourtField";
+import { nomAffiche } from "@/lib/nomAffiche";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "@/lib/api";
 import { syncEngine } from "@/lib/syncEngine";
@@ -168,6 +170,11 @@ export function EquipmentDetailPage() {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-xl font-bold">{eq.nom}</h1>
+            {eq.nom_court && (
+              <p className="text-sm text-fg-muted" data-testid="fiche-nom-court">
+                Nom court : {eq.nom_court}
+              </p>
+            )}
             <p className="font-mono text-xs text-fg-muted">{eq.barcode_uid}</p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">
@@ -349,7 +356,7 @@ function ContenuBlock({ contenu }: { contenu: ContenuChild[] }) {
                 className="flex-none text-base text-fg-muted"
               />
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{c.nom}</p>
+                <p className="truncate text-sm font-medium">{nomAffiche(c)}</p>
                 <p className="truncate font-mono text-xs text-fg-muted">
                   {c.barcode_uid}
                 </p>
@@ -890,6 +897,7 @@ function EditForm({
 }) {
   const { toast } = useToast();
   const [nom, setNom] = useState(eq.nom);
+  const [nomCourt, setNomCourt] = useState(eq.nom_court ?? "");
   const [barcode, setBarcode] = useState(eq.barcode_uid);
   const [categorieId, setCategorieId] = useState<number | "">(eq.categorie_id ?? "");
   const [modele, setModele] = useState<Modele | null>(
@@ -1033,6 +1041,7 @@ function EditForm({
     try {
       const body: Record<string, unknown> = {
         nom,
+        nom_court: nomCourt.trim() || null,
         barcode_uid: barcode,
         statut_actuel: statut,
         externe,
@@ -1117,6 +1126,7 @@ function EditForm({
           className={inputCls}
         />
       </Field>
+      <NomCourtField value={nomCourt} onChange={setNomCourt} className={inputCls} />
       <Field label="Code-barres">
         {/* Le préfixe reste celui déjà imprimé sur l'étiquette : le changer
             rendrait la ref incohérente avec l'autocollant posé sur le matériel. */}
