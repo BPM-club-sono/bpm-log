@@ -24,6 +24,7 @@ dist-ssr/
 .DS_Store
 .vscode/*
 !.vscode/extensions.json
+.ui-audit/
 
 # Tests e2e Playwright (frontend/)
 dist-e2e/
