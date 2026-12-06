@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Allocation } from "@/lib/types";
-import { ChecklistView } from "./ChecklistView";
+import { PointageView } from "./PointageView";
 
 let seq = 0;
 function alloc(extra: Partial<Allocation>): Allocation {
@@ -21,18 +21,18 @@ function alloc(extra: Partial<Allocation>): Allocation {
   } as Allocation;
 }
 
-function monter(allocations: Allocation[], onScan = vi.fn()) {
+function monter(allocations: Allocation[], onScan = vi.fn(), onDelta = vi.fn()) {
   render(
-    <ChecklistView
+    <PointageView
       sens="sortie"
       prestaType="Externe"
       allocations={allocations}
-      onDelta={vi.fn()}
+      onDelta={onDelta}
       onScan={onScan}
     />,
   );
   const champ = screen.getByRole("textbox", { name: "Scanner ou chercher" });
-  return { champ, onScan };
+  return { champ, onScan, onDelta };
 }
 
 function taper(champ: HTMLElement, texte: string) {
@@ -51,7 +51,7 @@ const adaptateur = () =>
 const cable = () =>
   alloc({ equipment_nom: "Câble XLR", equipment_modele_nom: "XLR 5m", equipment_barcode: "EXT-000102" });
 
-describe("ChecklistView : barre scanner ou chercher", () => {
+describe("PointageView : barre scanner ou chercher", () => {
   it("filtre par modèle sans accent ni majuscules", () => {
     const { champ } = monter([adaptateur(), cable()]);
     taper(champ, "ADAPTATEUR pc16 male");
@@ -63,7 +63,7 @@ describe("ChecklistView : barre scanner ou chercher", () => {
     const { champ } = monter([adaptateur(), cable()]);
     taper(champ, "zzz");
     expect(screen.getByText(/Rien ne correspond à « zzz »/)).toBeInTheDocument();
-    expect(screen.getByText("2 éléments incomplets")).toBeInTheDocument();
+    expect(screen.getByText("2 unités à pointer")).toBeInTheDocument();
   });
 
   it("ouvre un flight quand seul un de ses articles correspond", () => {
@@ -136,5 +136,49 @@ describe("ChecklistView : barre scanner ou chercher", () => {
     taper(champ, "pied a");
     entree(champ);
     expect(onScan).not.toHaveBeenCalled();
+  });
+});
+
+function pile(n: number, fait = 0) {
+  return Array.from({ length: n }, (_, i) =>
+    alloc({
+      equipment_nom: `Lyre ${i + 1}`,
+      equipment_modele_id: 7,
+      equipment_modele_nom: "Lyre LED",
+      fournisseur_id: 1,
+      quantite_sortie: i < fait ? 1 : 0,
+    }),
+  );
+}
+
+describe("PointageView : piles", () => {
+  it("résumé 3/6 et boutons d'en-tête", () => {
+    monter(pile(6, 3));
+    expect(screen.getByText("3/6 reçus")).toBeInTheDocument();
+    expect(screen.getByText("3 unités à pointer")).toBeInTheDocument();
+  });
+
+  it("+ pointe la première unité non pointée, − dépointe la dernière pointée", () => {
+    const unites = pile(4, 2);
+    const { onDelta } = monter(unites);
+    fireEvent.click(screen.getByRole("button", { name: "Pointer un Lyre LED" }));
+    expect(onDelta).toHaveBeenLastCalledWith(expect.objectContaining({ id: unites[2].id }), 1);
+    fireEvent.click(screen.getByRole("button", { name: "Retirer un Lyre LED" }));
+    expect(onDelta).toHaveBeenLastCalledWith(expect.objectContaining({ id: unites[1].id }), -1);
+  });
+
+  it("boutons désactivés au bord", () => {
+    const { unmount } = render(
+      <PointageView sens="sortie" prestaType="Externe" allocations={pile(2, 0)} onDelta={vi.fn()} onScan={vi.fn()} />,
+    );
+    expect(screen.getByRole("button", { name: "Retirer un Lyre LED" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Pointer un Lyre LED" })).toBeEnabled();
+    unmount();
+    render(
+      <PointageView sens="sortie" prestaType="Externe" allocations={pile(2, 2)} onDelta={vi.fn()} onScan={vi.fn()} />,
+    );
+    expect(screen.getByRole("button", { name: "Pointer un Lyre LED" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Retirer un Lyre LED" })).toBeEnabled();
+    expect(screen.getByText("Tout est pointé.")).toBeInTheDocument();
   });
 });

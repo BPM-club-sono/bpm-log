@@ -9,8 +9,8 @@ import { normaliser } from "@/lib/barcode";
 import { findByBarcode, mirrorCount, refreshEquipmentMirror } from "@/lib/equipmentMirror";
 import { messageInconnu, verifierCodeSortie } from "./codeSortie";
 import { Icon } from "@/shared/Icon";
-import { ChecklistView, type ChecklistSens } from "./ChecklistView";
-import { buildAllocTree } from "./prestationTree";
+import { PointageView, type ChecklistSens } from "./PointageView";
+import { deltasScan } from "./pointage";
 import { formatPeriode } from "@/lib/prestationDate";
 import { useToast } from "@/shared/Toast";
 import { STATUT_LABEL, STATUT_STYLE, derivePrestaStatut } from "./statut";
@@ -167,25 +167,13 @@ export function PrestationDetailPage() {
   }, []);
 
   async function handleScan(barcode: string, sens: ChecklistSens) {
-    // Le code arrive déjà normalisé de ChecklistView ; on renormalise les deux
+    // Le code arrive déjà normalisé de PointageView ; on renormalise les deux
     // côtés pour ne pas dépendre de la casse d'un snapshot pris avant la refonte.
     const code = normaliser(barcode);
-    const match = allocs.find(
-      (a) => normaliser(a.equipment_barcode ?? "") === code,
-    );
-    if (match) {
-      // Scanner un flight pointe tout son contenu d'un coup (case + descendants).
-      const { descendantsOf } = buildAllocTree(allocs);
-      const descendants = descendantsOf(match);
-      if (descendants.length > 0) {
-        for (const line of [match, ...descendants]) {
-          const cur = sens === "sortie" ? line.quantite_sortie : line.quantite_retournee;
-          const tgt = sens === "sortie" ? line.quantite : line.quantite_sortie;
-          if (cur < tgt) applyDelta(line, sens, tgt - cur);
-        }
-      } else {
-        applyDelta(match, sens, +1);
-      }
+    const deltas = deltasScan(allocs, code, sens);
+    if (deltas) {
+      // [] = déjà au maximum : rien à faire.
+      for (const d of deltas) applyDelta(d.alloc, sens, d.delta);
       navigator.vibrate?.(40);
       return;
     }
@@ -348,7 +336,7 @@ export function PrestationDetailPage() {
         />
       )}
       {mode === "sortie" && (
-        <ChecklistView
+        <PointageView
           sens="sortie"
           prestaType={detail.type}
           allocations={allocs}
@@ -357,7 +345,7 @@ export function PrestationDetailPage() {
         />
       )}
       {mode === "retour" && (
-        <ChecklistView
+        <PointageView
           sens="retour"
           prestaType={detail.type}
           allocations={allocs}
