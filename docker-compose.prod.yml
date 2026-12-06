@@ -20,8 +20,10 @@
 #   - certbot --nginx -d log.bpmclubsono.com
 #   - Enregistrement DNS A : log.bpmclubsono.com → IP de la VM
 #
-# Lancer :
-#   docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+# Déployer (sur la VM, copie git /opt/bpm-log) : sauvegarde, pull, rebuild, attente healthy.
+#   sudo /opt/bpm-log/scripts/deploy-prod.sh
+# Sauvegarde quotidienne de la base : timer systemd bpm-log-backup (deploy/systemd/),
+# dumps dans /var/backups/bpm-log, 30 jours de rétention.
 
 services:
   db:

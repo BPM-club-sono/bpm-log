@@ -1,0 +1,12 @@
+# Chaque nuit à 3h. Persistent=true : une sauvegarde manquée (VM éteinte) est
+# rattrapée au démarrage suivant.
+[Unit]
+Description=Sauvegarde quotidienne BPM Log
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
