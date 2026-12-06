@@ -29,3 +29,7 @@ dist-ssr/
 dist-e2e/
 test-results/
 playwright-report/
+
+# Fichiers de travail locaux (devis prestataires, CSV/Excel dérivés, exports) :
+# données personnelles (IBAN, contacts). Les fichiers déjà suivis (assets/sheet-log) le restent.
+assets/
