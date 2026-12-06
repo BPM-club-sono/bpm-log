@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
@@ -14,6 +14,8 @@ import type {
 } from "@/lib/types";
 import { useAuth } from "@/app/AuthContext";
 import { normaliser } from "@/lib/barcode";
+import { findByBarcode, mirrorCount, refreshEquipmentMirror } from "@/lib/equipmentMirror";
+import { messageInconnu, verifierCodeSortie } from "./codeSortie";
 import { Button } from "@/shared/Button";
 import { EquipmentSearch } from "@/shared/EquipmentSearch";
 import { Icon } from "@/shared/Icon";
@@ -191,7 +193,15 @@ export function PrestationDetailPage() {
     [persistSnapshot, prestaId],
   );
 
-  function handleScan(barcode: string, sens: ChecklistSens) {
+  // Codes en cours de vérification : évite le double ajout sur deux scans rapprochés.
+  const enVerification = useRef(new Set<string>());
+
+  // Alimente le miroir du parc pour pouvoir valider les codes en Sortie hors ligne.
+  useEffect(() => {
+    void refreshEquipmentMirror();
+  }, []);
+
+  async function handleScan(barcode: string, sens: ChecklistSens) {
     // Le code arrive déjà normalisé de ChecklistView ; on renormalise les deux
     // côtés pour ne pas dépendre de la casse d'un snapshot pris avant la refonte.
     const code = normaliser(barcode);
@@ -218,30 +228,55 @@ export function PrestationDetailPage() {
       setError(`« ${barcode} » n'est pas dans la prestation.`);
       return;
     }
-    // Item non alloué scanné en sortie → ligne ad-hoc (créée serveur à la sync).
-    const adhoc: Allocation = {
-      id: -Date.now(),
-      presta_id: prestaId,
-      equipment_id: 0,
-      quantite: 1,
-      quantite_sortie: 1,
-      quantite_retournee: 0,
-      statut: "Sorti",
-      equipment_nom: null,
-      equipment_barcode: barcode,
-    };
-    setAllocs((prev) => {
-      const next = [...prev, adhoc];
-      void persistSnapshot(next);
-      return next;
-    });
-    void syncEngine.enqueue("presta_check", {
-      presta_id: prestaId,
-      sens: "sortie",
-      delta: 1,
-      barcode_uid: barcode,
-    });
-    navigator.vibrate?.(40);
+    // Item non alloué scanné en sortie → ligne ad-hoc (créée serveur à la sync),
+    // à condition que le code existe dans le parc : sinon le serveur le refuserait.
+    if (enVerification.current.has(code)) return;
+    enVerification.current.add(code);
+    try {
+      const verdict = await verifierCodeSortie(code, {
+        enLigne: () => navigator.onLine,
+        parCodeBarres: async (c) => {
+          try {
+            return await api<{ nom: string }>(`/equipments/by-barcode/${encodeURIComponent(c)}`);
+          } catch (err) {
+            if (err instanceof ApiError && err.status === 404) return null;
+            throw err;
+          }
+        },
+        dansMiroir: findByBarcode,
+        tailleMiroir: mirrorCount,
+      });
+      if (verdict.kind === "inconnu") {
+        setError(messageInconnu(barcode));
+        return;
+      }
+      setError(null);
+      const adhoc: Allocation = {
+        id: -Date.now(),
+        presta_id: prestaId,
+        equipment_id: 0,
+        quantite: 1,
+        quantite_sortie: 1,
+        quantite_retournee: 0,
+        statut: "Sorti",
+        equipment_nom: verdict.kind === "connu" ? verdict.nom : null,
+        equipment_barcode: barcode,
+      };
+      setAllocs((prev) => {
+        const next = [...prev, adhoc];
+        void persistSnapshot(next);
+        return next;
+      });
+      void syncEngine.enqueue("presta_check", {
+        presta_id: prestaId,
+        sens: "sortie",
+        delta: 1,
+        barcode_uid: barcode,
+      });
+      navigator.vibrate?.(40);
+    } finally {
+      enVerification.current.delete(code);
+    }
   }
 
   if (loading) {

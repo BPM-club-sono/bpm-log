@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { creerEquipement, creerModele, expect, test } from "./fixtures";
 
 interface AllocationApi {
@@ -147,4 +147,95 @@ test("hors ligne : recherche et pointage mis en file, rejoués au retour", async
   await context.setOffline(false);
   await expect.poll(() => quantiteSortie(api, presta.id, a.eq.id), { timeout: 45_000 }).toBe(1);
   expect(await quantiteSortie(api, presta.id, b.eq.id)).toBe(0);
+});
+
+/** Nombre d'évènements en attente dans la file de sync (IndexedDB). */
+async function tailleFile(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open("bpm_log");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const idb = open.result;
+          const req = idb.transaction("sync_queue").objectStore("sync_queue").count();
+          req.onsuccess = () => {
+            idb.close();
+            resolve(req.result);
+          };
+          req.onerror = () => reject(req.error);
+        };
+      }),
+  );
+}
+
+test("sortie : code inconnu refusé tout de suite, rien en file ; code du parc ajouté", async ({
+  page,
+  api,
+}) => {
+  const connu = await creerEquipement(api, "Parc sortie");
+  const presta = await creerPresta(api);
+
+  await page.goto(`/prestations/${presta.id}`);
+  await page.getByRole("button", { name: "Réception" }).click();
+  const barre = page.getByRole("textbox", { name: "Scanner ou chercher" });
+
+  await barre.fill("INCONNU-E2E-1");
+  await barre.press("Enter");
+  await expect(page.getByText(/objet inconnu dans le parc, impossible de l'ajouter/)).toBeVisible();
+  expect(await tailleFile(page)).toBe(0);
+
+  await barre.fill(connu.barcode_uid);
+  await barre.press("Enter");
+  await expect(page.getByText(/objet inconnu/)).toBeHidden();
+  await expect.poll(() => quantiteSortie(api, presta.id, connu.id), { timeout: 45_000 }).toBe(1);
+});
+
+test("hors ligne : code inconnu refusé sans rien mettre en file, connu accepté", async ({
+  page,
+  context,
+  api,
+}) => {
+  const connu = await creerEquipement(api, "Parc hors ligne");
+  const presta = await creerPresta(api);
+
+  await page.goto(`/prestations/${presta.id}`);
+  await page.getByRole("button", { name: "Réception" }).click();
+  // Le miroir du parc est alimenté à l'ouverture de la prestation.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const open = indexedDB.open("bpm_log");
+            open.onsuccess = () => {
+              const idb = open.result;
+              const req = idb.transaction("equipments").objectStore("equipments").count();
+              req.onsuccess = () => {
+                idb.close();
+                resolve(req.result);
+              };
+            };
+          }),
+      ),
+    )
+    .toBeGreaterThan(0);
+
+  await context.setOffline(true);
+  const barre = page.getByRole("textbox", { name: "Scanner ou chercher" });
+  await barre.fill("INCONNU-E2E-2");
+  await barre.press("Enter");
+  await expect(page.getByText(/objet inconnu dans le parc, impossible de l'ajouter/)).toBeVisible();
+  expect(await tailleFile(page)).toBe(0);
+
+  await barre.fill(connu.barcode_uid);
+  await barre.press("Enter");
+  await expect(page.getByText(/objet inconnu/)).toBeHidden();
+  expect(await tailleFile(page)).toBe(1);
+
+  await context.setOffline(false);
+  await expect.poll(() => quantiteSortie(api, presta.id, connu.id), { timeout: 45_000 }).toBe(1);
+  await expect.poll(() => tailleFile(page), { timeout: 45_000 }).toBe(0);
+  await page.goto("/conflits");
+  await expect(page.getByText("INCONNU-E2E-2")).toBeHidden();
 });
