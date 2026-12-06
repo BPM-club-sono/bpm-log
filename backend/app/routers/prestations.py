@@ -508,9 +508,18 @@ async def remove_allocation(
             status_code=status.HTTP_404_NOT_FOUND, detail="Allocation introuvable."
         )
 
+    _refuser_si_cloturee(presta)
     await _supprimer_allocation(db, alloc)
     await recalculer_statut(db, presta)
     await db.commit()
+
+
+def _refuser_si_cloturee(presta: Prestation) -> None:
+    if presta.statut == StatutPrestation.TERMINEE:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Prestation clôturée : rouvre-la pour retirer du matériel.",
+        )
 
 
 async def _supprimer_allocation(db: DbSession, alloc: AllocationPresta) -> None:
@@ -565,13 +574,27 @@ class _UnitesModele:
         )
 
     def retirable(self, eq: Equipment) -> bool:
-        """Planifiée et pas venue avec son flight (on retire le flight, pas l'item)."""
+        """Toute allocation du modèle peut sortir de la prestation (non clôturée)."""
+        return eq.id in self.allocs
+
+    def retirable_libre(self, eq: Equipment) -> bool:
+        """Planifiée et pas venue avec son flight : retrait sans risque."""
         alloc = self.allocs.get(eq.id)
         return (
             alloc is not None
             and alloc.statut == StatutAllocation.PLANIFIE
             and eq.contenant_id not in self.allocs
         )
+
+    def rang_retrait(self, eq: Equipment) -> int:
+        """Ordre du retrait forcé : libre, puis planifiée en flight, sortie, retournée."""
+        if self.retirable_libre(eq):
+            return 0
+        return {
+            StatutAllocation.PLANIFIE: 1,
+            StatutAllocation.SORTI: 2,
+            StatutAllocation.RETOURNE: 3,
+        }[self.allocs[eq.id].statut]
 
 
 async def _unites_modele(
@@ -620,7 +643,8 @@ async def _lignes_modeles(
                 dispo=0,
                 total=0,
                 alloues=0,
-                retirable=False,
+                retirables=0,
+                retirables_libres=0,
             )
         return lignes[key]
 
@@ -632,9 +656,13 @@ async def _lignes_modeles(
             row.total += 1
         if eq.id in vue.allocs:
             row.alloues += 1
-            row.retirable = row.retirable or vue.retirable(eq)
+            row.retirables += 1
+            row.retirables_libres += int(vue.retirable_libre(eq))
         elif vue.ajoutable(eq):
             row.dispo += 1
+    if presta.statut == StatutPrestation.TERMINEE:
+        for row in lignes.values():
+            row.retirables = row.retirables_libres = 0
     # Un modèle sans unité reste listé (0/0) : on voit qu'il existe.
     for m in modeles:
         if not any(k[0] == m.id for k in lignes):
@@ -666,7 +694,8 @@ async def _ligne(
         dispo=0,
         total=0,
         alloues=0,
-        retirable=False,
+        retirables=0,
+        retirables_libres=0,
     )
 
 
@@ -752,22 +781,34 @@ async def retirer_unite_modele(
     db: DbSession,
     _user: RequireStaff,
 ) -> ModeleDispo:
-    """« − » : retire la dernière unité ajoutée du modèle, si elle est encore
-    planifiée. Une unité déjà sortie se règle au pointage, pas ici."""
+    """« − » : retire une unité du modèle de la prestation (la fiche reste au parc).
+
+    Sans `force` : une unité libre (planifiée, hors flight alloué), la dernière
+    ajoutée. Avec `force` : libre d'abord, puis planifiée dans un flight, sortie,
+    retournée. Une unité rangée dans un flight alloué reste dans son flight."""
     presta = await _get_presta_or_404(db, presta_id)
     modele = await _modele_or_404(db, modele_id)
+    _refuser_si_cloturee(presta)
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(:k, :m)"), {"k": _VERROU_MODELE, "m": modele.id}
+    )
     vue = await _unites_modele(db, presta, [modele.id])
-    retirables = [
-        vue.allocs[eq.id]
-        for eq in vue.unites
-        if vue.fournisseur(eq) == data.fournisseur_id and vue.retirable(eq)
-    ]
+    du_fournisseur = [eq for eq in vue.unites if vue.fournisseur(eq) == data.fournisseur_id]
+    admis = vue.retirable if data.force else vue.retirable_libre
+    retirables = [eq for eq in du_fournisseur if admis(eq)]
     if not retirables:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Aucun « {modele.nom} » planifié à retirer.",
+            detail=(
+                f"Aucun « {modele.nom} » à retirer."
+                if not any(vue.retirable(eq) for eq in du_fournisseur)
+                else "Les unités restantes sont déjà reçues ou rangées dans un flight."
+            ),
         )
-    await _supprimer_allocation(db, max(retirables, key=lambda a: a.id))
+    choisie = min(
+        retirables, key=lambda eq: (vue.rang_retrait(eq), -vue.allocs[eq.id].id)
+    )
+    await _supprimer_allocation(db, vue.allocs[choisie.id])
     await recalculer_statut(db, presta)
     await db.commit()
     return await _ligne(db, presta, modele, data.fournisseur_id)

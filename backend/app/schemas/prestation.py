@@ -138,12 +138,17 @@ class ModeleDispo(BaseModel):
     total: int
     # Unités de ce modèle déjà allouées ici (y compris dans un flight alloué).
     alloues: int
-    # Une allocation peut être retirée par « − » (planifiée, hors contenu de flight).
-    retirable: bool
+    # Allocations retirables par « − » sans risque (planifiées, hors contenu de flight).
+    retirables_libres: int
+    # Toutes les allocations de la ligne retirables de la prestation (non clôturée) :
+    # y compris reçues/sorties ou rangées dans un flight (retrait avec `force`).
+    retirables: int
 
 
 class ModeleStepIn(BaseModel):
     fournisseur_id: int | None = None
+    # Retrait seulement : accepte d'enlever une unité déjà reçue ou dans un flight.
+    force: bool = False
 
 
 class TotalConnectique(BaseModel):

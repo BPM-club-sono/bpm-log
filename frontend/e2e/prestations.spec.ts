@@ -32,19 +32,19 @@ test("ajout par modèle : stepper −/+, unités HS exclues", async ({ page, api
   // Mode par modèle par défaut.
   await page.getByPlaceholder("Modèle… (MH-100)").fill(modele.nom);
   const ligne = page.getByTestId(`modele-${modele.nom}`);
-  await expect(ligne).toContainText("2/3 dispo");
+  await expect(ligne).toContainText("2 dispo sur 3");
 
   const plus = ligne.getByRole("button", { name: `Ajouter un ${modele.nom}` });
   await plus.click();
-  await expect(ligne).toContainText("1/3 dispo");
+  await expect(ligne).toContainText("1 dans la presta · 1 dispo en plus");
   await plus.click();
-  await expect(ligne).toContainText("0/3 dispo");
+  await expect(ligne).toContainText("2 dans la presta · 0 dispo en plus");
   // L'unité HS n'est jamais proposée.
   await expect(plus).toBeDisabled();
   await expect.poll(() => nbAllocations(api, presta.id)).toBe(2);
 
   await ligne.getByRole("button", { name: `Retirer un ${modele.nom}` }).click();
-  await expect(ligne).toContainText("1/3 dispo");
+  await expect(ligne).toContainText("1 dans la presta · 1 dispo en plus");
   await expect.poll(() => nbAllocations(api, presta.id)).toBe(1);
 
   // Recherche par nom : l'unité HS est listée mais grisée.
@@ -72,7 +72,7 @@ test("unité déjà prise sur une prestation aux dates qui chevauchent", async (
   await page.goto(`/prestations/${b.id}`);
   await page.getByPlaceholder("Modèle… (MH-100)").fill(modele.nom);
   const ligne = page.getByTestId(`modele-${modele.nom}`);
-  await expect(ligne).toContainText("0/1 dispo");
+  await expect(ligne).toContainText("0 dispo sur 1");
 
   await page.getByRole("button", { name: "Passer à la recherche par nom" }).click();
   await page.getByPlaceholder("Nom ou code-barres…").fill(eq.nom);
@@ -146,4 +146,51 @@ test("détail : unités regroupées par modèle, celles d'un flight étiquetées
   // Le flight garde le reste de son contenu et renvoie au groupe.
   await expect(page.getByText(cable.nom, { exact: true })).toBeVisible();
   await expect(page.getByText(`+ 1 ${modele.nom}, voir plus haut`)).toBeVisible();
+});
+
+test("ajout par modèle : « − » retire aussi une unité déjà sortie, après confirmation", async ({
+  page,
+  api,
+}) => {
+  const modele = await creerModele(api, "MH-200");
+  const a = await creerEquipement(api, "MH", { modele_id: modele.id });
+  const b = await creerEquipement(api, "MH", { modele_id: modele.id });
+  const presta = await creerPresta(api);
+  for (const eq of [a, b]) {
+    const res = await api.post(`prestations/${presta.id}/allocations`, {
+      data: { equipment_id: eq.id },
+    });
+    expect(res.status()).toBe(201);
+  }
+  // Les deux unités sortent : plus aucun retrait « libre ».
+  const t0 = Date.now();
+  const sync = await api.post("sync/batch", {
+    data: {
+      items: [a, b].map((eq, i) => ({
+        uuid_client: randomUUID(),
+        type: "presta_check",
+        offline_created_at: new Date(t0 + i * 1000).toISOString(),
+        payload: { presta_id: presta.id, equipment_id: eq.id, sens: "sortie", delta: 1 },
+      })),
+    },
+  });
+  expect(sync.ok()).toBeTruthy();
+
+  await page.goto(`/prestations/${presta.id}`);
+  await page.getByPlaceholder("Modèle… (MH-100)").fill(modele.nom);
+  const ligne = page.getByTestId(`modele-${modele.nom}`);
+  await expect(ligne).toContainText("2 dans la presta · 0 dispo en plus");
+  const moins = ligne.getByRole("button", { name: `Retirer un ${modele.nom}` });
+  await expect(moins).toBeEnabled();
+
+  const dialogue = new Promise<string>((resolve) =>
+    page.once("dialog", (d) => {
+      resolve(d.message());
+      void d.accept();
+    }),
+  );
+  await moins.click();
+  expect(await dialogue).toContain("déjà reçues ou rangées dans un flight");
+  await expect(ligne).toContainText("1 dans la presta · 1 dispo en plus");
+  await expect.poll(() => nbAllocations(api, presta.id)).toBe(1);
 });

@@ -4,6 +4,7 @@ import type { ModeleDispo } from "@/lib/types";
 import { Icon } from "@/shared/Icon";
 import { SearchInput } from "@/shared/SearchInput";
 import { useToast } from "@/shared/Toast";
+import { libelleDispo, titreMoins, titrePlus } from "./modeleLabels";
 
 const DEBOUNCE_MS = 300;
 
@@ -21,6 +22,10 @@ function useOnline(): boolean {
   }, []);
   return online;
 }
+
+const CONFIRM_RETRAIT =
+  "Les unités restantes sont déjà reçues ou rangées dans un flight. En retirer une de la " +
+  "prestation ?\n\nElle reste dans le parc (et dans son flight) ; son tarif sort de la presta.";
 
 const rowKey = (r: ModeleDispo) => `${r.modele_id}:${r.fournisseur_id ?? "bpm"}`;
 
@@ -80,11 +85,17 @@ export function ModeleSearch({
   }, [prestaId, q, online, version]);
 
   async function step(row: ModeleDispo, sens: "ajout" | "retrait") {
+    // Plus d'unité libre : le retrait touche du matériel déjà reçu ou en flight.
+    const force = sens === "retrait" && row.retirables_libres === 0;
+    if (force && !window.confirm(CONFIRM_RETRAIT)) return;
     setBusy(rowKey(row));
     try {
       const updated = await api<ModeleDispo>(
         `/prestations/${prestaId}/modeles/${row.modele_id}/${sens}`,
-        { method: "POST", body: { fournisseur_id: row.fournisseur_id } },
+        {
+          method: "POST",
+          body: { fournisseur_id: row.fournisseur_id, ...(force ? { force: true } : {}) },
+        },
       );
       setRows((prev) => prev.map((r) => (rowKey(r) === rowKey(row) ? updated : r)));
       await onChanged();
@@ -131,14 +142,15 @@ export function ModeleSearch({
                   </p>
                   <p className="text-xs text-fg-muted">
                     {r.marque ? `${r.marque} · ` : ""}
-                    {r.dispo}/{r.total} dispo
+                    {libelleDispo(r)}
                   </p>
                 </div>
                 {r.alloues > 0 && (
                   <button
                     type="button"
                     onClick={() => void step(r, "retrait")}
-                    disabled={pending || !r.retirable}
+                    disabled={pending || r.retirables === 0}
+                    title={titreMoins(r)}
                     aria-label={`Retirer un ${r.nom}`}
                     className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line disabled:opacity-40"
                   >
@@ -154,6 +166,7 @@ export function ModeleSearch({
                   type="button"
                   onClick={() => void step(r, "ajout")}
                   disabled={pending || r.dispo === 0}
+                  title={titrePlus(r)}
                   aria-label={`Ajouter un ${r.nom}`}
                   className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line bg-bg-elev disabled:opacity-40"
                 >

@@ -136,7 +136,10 @@ export interface ModeleDispo {
   dispo: number;
   total: number;
   alloues: number;
-  retirable: boolean;
+  /** Allocations retirables sans risque (planifiées, hors flight alloué). */
+  retirables_libres: number;
+  /** Toutes les allocations retirables (reçues/sorties ou en flight : `force`). */
+  retirables: number;
 }
 
 export interface Emplacement {

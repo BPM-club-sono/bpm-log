@@ -438,6 +438,15 @@ function InfoView({
   }
 
   async function removeAllocation(alloc: Allocation) {
+    if (
+      alloc.statut !== "Planifie" &&
+      !window.confirm(
+        "Cette unité est déjà reçue ou sortie. La retirer de la prestation ? " +
+          "Elle reste dans le parc ; son tarif sort de la presta.",
+      )
+    ) {
+      return;
+    }
     await api(`/prestations/${detail.id}/allocations/${alloc.id}`, {
       method: "DELETE",
     });
