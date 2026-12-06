@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Allocation, TypePrestation } from "@/lib/types";
 import { normaliser } from "@/lib/barcode";
+import { correspond } from "@/lib/recherche";
 import { Icon } from "@/shared/Icon";
 import { Repliable } from "@/shared/Repliable";
 import {
@@ -19,7 +20,10 @@ interface ChecklistViewProps {
   allocations: Allocation[];
   /** Applique un delta unitaire (+1 / -1) sur une ligne. */
   onDelta: (alloc: Allocation, delta: number) => void;
-  /** Scan / saisie d'un code-barres : +1 sur la bonne ligne (ou ad-hoc en sortie). */
+  /**
+   * Entrée dans la barre sur un code exact (ou sans aucun résultat de recherche) :
+   * +1 sur la bonne ligne (ou ad-hoc en sortie).
+   */
   onScan: (barcode: string) => void;
 }
 
@@ -37,6 +41,18 @@ function flightVerb(externe: boolean, sens: ChecklistSens): string {
 
 // "tous" | "interne" (matériel BPM) | String(fournisseur_id) (un loueur précis).
 type Filter = string;
+
+/** Une ligne correspond-elle à la recherche (équipement, modèle, code, loueur) ? */
+function ligneCorrespond(q: string, a: Allocation): boolean {
+  return correspond(
+    q,
+    a.equipment_nom,
+    a.equipment_modele_nom,
+    a.equipment_modele_marque,
+    a.equipment_barcode,
+    a.fournisseur_nom,
+  );
+}
 
 export function ChecklistView({
   sens,
@@ -80,6 +96,37 @@ export function ChecklistView({
     const lines = [a, ...descendantsOf(a)];
     return lines.some((l) => current(l, sens) < target(l, sens));
   }).length;
+
+  // Recherche locale (aucun appel réseau) : un flight reste affiché si lui-même
+  // ou l'un de ses articles correspond ; si seuls des articles correspondent,
+  // le flight s'ouvre de lui-même et ne montre que ceux-là.
+  const recherche = scanInput.trim() !== "";
+  const affiches: { a: Allocation; articles: Allocation[]; forceOuvert: boolean }[] = [];
+  for (const a of topLevel) {
+    const descendants = descendantsOf(a);
+    if (!recherche) {
+      affiches.push({ a, articles: descendants, forceOuvert: false });
+    } else if (descendants.length === 0) {
+      if (ligneCorrespond(scanInput, a)) affiches.push({ a, articles: [], forceOuvert: false });
+    } else if (ligneCorrespond(scanInput, a)) {
+      affiches.push({ a, articles: descendants, forceOuvert: false });
+    } else {
+      const trouves = descendants.filter((d) => ligneCorrespond(scanInput, d));
+      if (trouves.length > 0) affiches.push({ a, articles: trouves, forceOuvert: true });
+    }
+  }
+
+  /** Entrée (aussi envoyée par une douchette après un scan). */
+  function valider() {
+    const code = normaliser(scanInput);
+    if (!code) return;
+    const exact = allocations.some((a) => normaliser(a.equipment_barcode ?? "") === code);
+    // Texte qui correspond à une ligne de la presta (même masquée par un chip) :
+    // on garde le filtre, aucun ajout parasite.
+    if (!exact && base.some((a) => ligneCorrespond(scanInput, a))) return;
+    onScan(code);
+    setScanInput("");
+  }
 
   function basculerOuvert(id: number) {
     setOuverts((prev) => {
@@ -135,6 +182,7 @@ export function ChecklistView({
           <button
             type="button"
             onClick={() => onDelta(a, -1)}
+            aria-label="Retirer un"
             disabled={val <= 0}
             className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-fg disabled:opacity-30"
           >
@@ -146,6 +194,7 @@ export function ChecklistView({
           <button
             type="button"
             onClick={() => onDelta(a, +1)}
+            aria-label="Pointer un"
             disabled={val >= tgt}
             className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-fg disabled:opacity-30"
           >
@@ -156,7 +205,12 @@ export function ChecklistView({
     );
   }
 
-  function renderFlightRow(flight: Allocation, descendants: Allocation[]) {
+  function renderFlightRow(
+    flight: Allocation,
+    descendants: Allocation[],
+    articlesAffiches: Allocation[],
+    forceOuvert: boolean,
+  ) {
     const lines = [flight, ...descendants]; // toggleFlight point/dé-point tout
     const articles = descendants; // les vrais articles, sans le flight
     const articlesTotal = articles.length;
@@ -181,7 +235,7 @@ export function ChecklistView({
     return (
       <li key={`flight-${flight.id}`} className="py-1">
         <Repliable
-          ouvert={ouverts.has(flight.id)}
+          ouvert={forceOuvert || ouverts.has(flight.id)}
           onBasculer={() => basculerOuvert(flight.id)}
           entete={
             <span className="flex items-center gap-3">
@@ -227,7 +281,7 @@ export function ChecklistView({
           }
         >
           <ul className="divide-y divide-line border-t border-line">
-            {descendants.map((c) => renderRow(c, true))}
+            {articlesAffiches.map((c) => renderRow(c, true))}
           </ul>
         </Repliable>
       </li>
@@ -239,9 +293,7 @@ export function ChecklistView({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          const code = normaliser(scanInput);
-          if (code) onScan(code);
-          setScanInput("");
+          valider();
         }}
         className="relative"
       >
@@ -252,9 +304,22 @@ export function ChecklistView({
         <input
           value={scanInput}
           onChange={(e) => setScanInput(e.target.value)}
-          placeholder="Scanner ou saisir un code-barres (+1)"
-          className="h-11 w-full rounded-xl border border-line bg-bg-soft pl-10 pr-3 font-mono text-sm outline-none focus:border-fg"
+          placeholder="Scanner ou chercher (nom, modèle, code)…"
+          aria-label="Scanner ou chercher"
+          autoComplete="off"
+          enterKeyHint="search"
+          className="h-11 w-full rounded-xl border border-line bg-bg-soft pl-10 pr-10 text-sm outline-none focus:border-fg"
         />
+        {scanInput !== "" && (
+          <button
+            type="button"
+            onClick={() => setScanInput("")}
+            aria-label="Effacer la recherche"
+            className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-fg-muted hover:text-fg"
+          >
+            <Icon name="close" className="text-xl" />
+          </button>
+        )}
       </form>
 
       {filterGroups.length > 2 && (
@@ -277,12 +342,18 @@ export function ChecklistView({
       )}
 
       <ul className="divide-y divide-line">
-        {topLevel.map((a) => {
-          const descendants = descendantsOf(a);
-          if (descendants.length === 0) return renderRow(a, false);
-          return renderFlightRow(a, descendants);
-        })}
+        {affiches.map(({ a, articles, forceOuvert }) =>
+          descendantsOf(a).length === 0
+            ? renderRow(a, false)
+            : renderFlightRow(a, descendantsOf(a), articles, forceOuvert),
+        )}
       </ul>
+
+      {recherche && affiches.length === 0 && topLevel.length > 0 && (
+        <p className="py-6 text-center text-sm text-fg-muted">
+          Rien ne correspond à « {scanInput.trim()} » dans cette prestation.
+        </p>
+      )}
 
       {topLevel.length === 0 ? (
         <p className="py-8 text-center text-sm text-fg-muted">
