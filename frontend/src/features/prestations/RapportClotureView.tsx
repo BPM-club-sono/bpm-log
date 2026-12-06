@@ -1,7 +1,7 @@
 import { useMemo } from "react";
-import { Link } from "react-router-dom";
 import type { Allocation } from "@/lib/types";
 import { Icon } from "@/shared/Icon";
+import { LigneAlloc } from "./LigneAlloc";
 import { rapportCloture, type LigneRapport } from "./rapportCloture";
 
 // --- Rapport de clôture -------------------------------------------------
@@ -87,25 +87,22 @@ function RapportSection({
       <p className="text-xs text-fg-muted">{aide}</p>
       <ul className="divide-y divide-line">
         {lignes.map(({ alloc: a, manquant }) => (
-          <li key={a.id}>
-            <Link
-              to={`/inventaire/${a.equipment_id}`}
-              className="flex items-center justify-between gap-3 py-2.5"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">
-                  {a.equipment_nom ?? a.equipment_barcode ?? `#${a.equipment_id}`}
-                </p>
-                <p className="truncate text-xs text-fg-muted">
-                  {[a.equipment_barcode, a.fournisseur_nom].filter(Boolean).join(" · ")}
-                </p>
-              </div>
+          <LigneAlloc
+            key={a.id}
+            alloc={a}
+            complement={
+              <p className="truncate text-xs text-fg-muted">
+                {[a.equipment_barcode, a.fournisseur_nom].filter(Boolean).join(" · ")}
+              </p>
+            }
+            lien={`/inventaire/${a.equipment_id}`}
+            droite={
               <span className="flex shrink-0 items-center gap-1 text-xs text-fg-muted">
                 {manquant > 1 && `×${manquant}`}
                 <Icon name="chevron_right" className="text-base" />
               </span>
-            </Link>
-          </li>
+            }
+          />
         ))}
       </ul>
     </section>

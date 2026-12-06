@@ -1,11 +1,34 @@
 import { normaliser } from "@/lib/barcode";
 import { correspond } from "@/lib/recherche";
 import type { Allocation } from "@/lib/types";
-import { buildAllocTree, fournisseurChips } from "./prestationTree";
+import { indexDescendants } from "./arbrePresta";
 
 export interface OptionFiltre {
   valeur: string;
   libelle: string;
+}
+
+export interface FournisseurChip {
+  id: number;
+  nom: string;
+}
+
+/**
+ * Prestataires de location distincts présents dans les allocations, triés par
+ * nom. Le `fournisseur_nom` peut manquer sur un vieux snapshot offline →
+ * libellé de repli « Location ».
+ */
+export function fournisseurChips(allocations: Allocation[]): FournisseurChip[] {
+  const byId = new Map<number, string>();
+  for (const a of allocations) {
+    if (!a.equipment_externe || a.fournisseur_id == null) continue;
+    if (!byId.has(a.fournisseur_id)) {
+      byId.set(a.fournisseur_id, a.fournisseur_nom ?? "Location");
+    }
+  }
+  return [...byId.entries()]
+    .map(([id, nom]) => ({ id, nom }))
+    .sort((a, b) => a.nom.localeCompare(b.nom));
 }
 
 /**
@@ -43,7 +66,7 @@ export function filtrerPresta(
 
   const parEquip = new Map<number, Allocation>();
   for (const a of base) parEquip.set(a.equipment_id, a);
-  const { descendantsOf } = buildAllocTree(base);
+  const descendantsOf = indexDescendants(base);
 
   const garde = new Set<number>();
   const ouverts = new Set<number>();

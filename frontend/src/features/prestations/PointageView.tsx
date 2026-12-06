@@ -7,9 +7,8 @@ import { arbrePresta, progression, type Noeud } from "./arbrePresta";
 import { FiltresPresta } from "./FiltresPresta";
 import { codeExact, filtrerPresta, optionsFiltre } from "./filtrePresta";
 import { deltaPile, deltasFlight, type Delta } from "./pointage";
-import { current, target, type ChecklistSens } from "./prestationTree";
+import { current, target, type ChecklistSens } from "./presta";
 
-export type { ChecklistSens };
 
 interface PointageViewProps {
   sens: ChecklistSens;

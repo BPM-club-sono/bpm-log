@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Allocation } from "@/lib/types";
 import { alloc } from "./allocFactice";
-import { allocsDe, arbrePresta, cleNoeud, progression } from "./arbrePresta";
+import { allocsDe, arbrePresta, cleNoeud, indexDescendants, progression } from "./arbrePresta";
 
 const kara = (id: number, extra: Partial<Allocation> = {}) =>
   alloc(id, id, {
@@ -132,5 +132,28 @@ describe("arbrePresta", () => {
     expect(cleNoeud(l)).toBe("ligne-5");
     const [f] = arbrePresta([alloc(1, 100), alloc(2, 2, { equipment_contenant_id: 100 })]);
     expect(cleNoeud(f)).toBe("flight-1");
+  });
+});
+
+describe("indexDescendants", () => {
+  const ids = (l: Allocation[]) => l.map((a) => a.id).sort((x, y) => x - y);
+
+  it("liste plate : aucun descendant", () => {
+    const a = alloc(1, 10);
+    expect(indexDescendants([a, alloc(2, 20)])(a)).toEqual([]);
+  });
+
+  it("flight imbriqué : petits-enfants inclus, sous-flight limité à son contenu", () => {
+    const root = alloc(1, 10);
+    const sub = alloc(2, 20, { equipment_contenant_id: 10 });
+    const leaf = alloc(3, 30, { equipment_contenant_id: 20 });
+    const desc = indexDescendants([root, sub, leaf]);
+    expect(ids(desc(root))).toEqual([2, 3]);
+    expect(ids(desc(sub))).toEqual([3]);
+  });
+
+  it("contenant absent : les enfants n'ont pas de descendants", () => {
+    const a = alloc(2, 20, { equipment_contenant_id: 10 });
+    expect(indexDescendants([a, alloc(3, 30, { equipment_contenant_id: 10 })])(a)).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import type { Allocation } from "@/lib/types";
-import { allocsDe, type Noeud } from "./arbrePresta";
+import { allocsDe, indexDescendants, type Noeud } from "./arbrePresta";
 import { codeExact } from "./filtrePresta";
-import { buildAllocTree, current, target, type ChecklistSens } from "./prestationTree";
+import { current, target, type ChecklistSens } from "./presta";
 
 /** Variation de quantité à appliquer à une allocation (un `presta_check` par delta). */
 export interface Delta {
@@ -31,7 +31,7 @@ export function deltasScan(
 ): Delta[] | null {
   const match = codeExact(allocs, code);
   if (!match) return null;
-  const descendants = buildAllocTree(allocs).descendantsOf(match);
+  const descendants = indexDescendants(allocs)(match);
   if (descendants.length > 0) return completer([match, ...descendants], sens);
   return current(match, sens) < target(match, sens) ? [{ alloc: match, delta: 1 }] : [];
 }

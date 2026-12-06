@@ -3,7 +3,9 @@ import { api } from "@/lib/api";
 import type { Allocation, ClotureDecision, StatutPrestation } from "@/lib/types";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
-import { fournisseurChips } from "./prestationTree";
+import { FiltresPresta } from "./FiltresPresta";
+import { filtrerPresta, optionsFiltre } from "./filtrePresta";
+import { LigneAlloc } from "./LigneAlloc";
 import { RapportClotureView } from "./RapportClotureView";
 
 // --- Vue clôture ---------------------------------------------------------
@@ -47,16 +49,11 @@ export function ClotureView({
   // Filtre par loueur : trancher les écarts un prestataire à la fois.
   const [filter, setFilter] = useState<string>("tous");
 
-  const hasInterne = ecarts.some((a) => !a.equipment_externe);
-  const chips = fournisseurChips(ecarts);
-  const filterGroups: [string, string][] = [["tous", "Tous"]];
-  if (hasInterne) filterGroups.push(["interne", "Matériel BPM"]);
-  for (const c of chips) filterGroups.push([String(c.id), c.nom]);
-  const visibleEcarts = ecarts.filter((a) => {
-    if (filter === "tous") return true;
-    if (filter === "interne") return !a.equipment_externe;
-    return a.equipment_externe && String(a.fournisseur_id) === filter;
-  });
+  const options = useMemo(() => optionsFiltre(ecarts), [ecarts]);
+  const visibleEcarts = useMemo(
+    () => filtrerPresta(ecarts, { filtre: filter, q: "" }).visibles,
+    [ecarts, filter],
+  );
 
   async function submit() {
     setSaving(true);
@@ -110,57 +107,38 @@ export function ClotureView({
         {ecarts.length} ligne{ecarts.length > 1 ? "s" : ""} avec un écart. Tranche
         chaque cas :
       </p>
-      {filterGroups.length > 2 && (
-        <div className="flex flex-wrap gap-1.5">
-          {filterGroups.map(([f, label]) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFilter(f)}
-              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                filter === f
-                  ? "border-fg bg-fg text-bg"
-                  : "border-line bg-bg-soft text-fg-muted"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+      <FiltresPresta options={options} valeur={filter} onChange={setFilter} />
       <ul className="divide-y divide-line">
         {visibleEcarts.map((a) => (
-          <li
+          <LigneAlloc
             key={a.id}
-            className="space-y-2 py-3"
-          >
-            <div>
-              <p className="text-sm font-medium">
-                {a.equipment_nom ?? a.equipment_barcode ?? `#${a.equipment_id}`}
-              </p>
-              <p className="text-xs text-fg-muted">
-                Manquant : {a.quantite_sortie - a.quantite_retournee} /{" "}
-                {a.quantite_sortie}
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {DECISIONS.map((d) => (
-                <button
-                  key={d.value}
-                  onClick={() =>
-                    setDecisions((prev) => ({ ...prev, [a.id]: d.value }))
-                  }
-                  className={`h-8 rounded-lg border text-xs font-medium transition-colors ${
-                    (decisions[a.id] ?? "ouvert") === d.value
-                      ? "border-fg bg-fg text-bg"
-                      : "border-line text-fg-muted"
-                  }`}
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-          </li>
+            alloc={a}
+            complement={
+              <>
+                <p className="text-xs text-fg-muted">
+                  Manquant : {a.quantite_sortie - a.quantite_retournee} /{" "}
+                  {a.quantite_sortie}
+                </p>
+                <div className="mt-2 grid grid-cols-2 gap-1.5">
+                  {DECISIONS.map((d) => (
+                    <button
+                      key={d.value}
+                      onClick={() =>
+                        setDecisions((prev) => ({ ...prev, [a.id]: d.value }))
+                      }
+                      className={`h-8 rounded-lg border text-xs font-medium transition-colors ${
+                        (decisions[a.id] ?? "ouvert") === d.value
+                          ? "border-fg bg-fg text-bg"
+                          : "border-line text-fg-muted"
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            }
+          />
         ))}
       </ul>
       <Button className="w-full" loading={saving} onClick={submit}>
@@ -169,4 +147,3 @@ export function ClotureView({
     </div>
   );
 }
-

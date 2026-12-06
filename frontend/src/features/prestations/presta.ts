@@ -26,3 +26,15 @@ export function estHs(a: Allocation): boolean {
 /** Libellé d'une allocation : nom, à défaut code-barres, à défaut identifiant. */
 export const nomAlloc = (a: Allocation) =>
   a.equipment_nom ?? a.equipment_barcode ?? `#${a.equipment_id}`;
+
+export type ChecklistSens = "sortie" | "retour";
+
+/** Valeur courante d'une ligne selon le sens (sortie ou retour). */
+export function current(alloc: Allocation, sens: ChecklistSens): number {
+  return sens === "sortie" ? alloc.quantite_sortie : alloc.quantite_retournee;
+}
+
+/** Objectif d'une ligne : la quantité prévue en sortie, la quantité sortie en retour. */
+export function target(alloc: Allocation, sens: ChecklistSens): number {
+  return sens === "sortie" ? alloc.quantite : alloc.quantite_sortie;
+}

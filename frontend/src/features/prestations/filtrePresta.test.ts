@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codeExact, filtrerPresta, optionsFiltre } from "./filtrePresta";
+import { codeExact, filtrerPresta, fournisseurChips, optionsFiltre } from "./filtrePresta";
 import { alloc } from "./allocFactice";
 
 const jeu = () => [
@@ -69,3 +69,42 @@ describe("codeExact", () => {
     expect(codeExact(jeu(), "")).toBeNull();
   });
 });
+
+describe("fournisseurChips", () => {
+  const externe = (id: number, fid: number, fnom: string | null) =>
+    alloc(id, id * 10, {
+      equipment_externe: true,
+      fournisseur_id: fid,
+      fournisseur_nom: fnom,
+    });
+
+  it("ignore le matériel BPM (non externe)", () => {
+    const chips = fournisseurChips([alloc(1, 10), externe(2, 5, "Trocadéro")]);
+    expect(chips).toEqual([{ id: 5, nom: "Trocadéro" }]);
+  });
+
+  it("dédoublonne par fournisseur_id et trie par nom", () => {
+    const chips = fournisseurChips([
+      externe(1, 7, "SoundLight"),
+      externe(2, 5, "Trocadéro"),
+      externe(3, 5, "Trocadéro"),
+    ]);
+    expect(chips).toEqual([
+      { id: 7, nom: "SoundLight" },
+      { id: 5, nom: "Trocadéro" },
+    ]);
+  });
+
+  it("repli « Location » quand le nom manque", () => {
+    const chips = fournisseurChips([externe(1, 9, null)]);
+    expect(chips).toEqual([{ id: 9, nom: "Location" }]);
+  });
+
+  it("ignore un externe sans fournisseur_id", () => {
+    const chips = fournisseurChips([
+      alloc(1, 10, { equipment_externe: true, fournisseur_id: null }),
+    ]);
+    expect(chips).toEqual([]);
+  });
+});
+

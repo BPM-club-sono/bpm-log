@@ -209,3 +209,34 @@ test("ajout par modèle : « − » retire aussi une unité déjà sortie, aprè
   await expect(ligne).toContainText("1 dans la presta · 1 dispo en plus");
   await expect.poll(() => nbAllocations(api, presta.id)).toBe(1);
 });
+
+test("clôture : un écart tranché « Perdu » apparaît au rapport", async ({ page, api }) => {
+  const eq = await creerEquipement(api, "Enceinte");
+  const presta = await creerPresta(api);
+  const res = await api.post(`prestations/${presta.id}/allocations`, {
+    data: { equipment_id: eq.id },
+  });
+  expect(res.status()).toBe(201);
+  const sync = await api.post("sync/batch", {
+    data: {
+      items: [
+        {
+          uuid_client: randomUUID(),
+          type: "presta_check",
+          offline_created_at: new Date().toISOString(),
+          payload: { presta_id: presta.id, equipment_id: eq.id, sens: "sortie", delta: 1 },
+        },
+      ],
+    },
+  });
+  expect(sync.ok()).toBeTruthy();
+
+  await page.goto(`/prestations/${presta.id}`);
+  await page.getByRole("button", { name: "Clôture" }).click();
+  const ligne = page.getByTestId(`ligne-${eq.nom}`);
+  await expect(ligne).toContainText("Manquant : 1 / 1");
+  await ligne.getByRole("button", { name: "Perdu" }).click();
+  await page.getByRole("button", { name: "Clôturer la prestation" }).click();
+  await expect(page.getByText("Perdus (1)")).toBeVisible();
+  await expect(page.getByTestId(`ligne-${eq.nom}`)).toBeVisible();
+});

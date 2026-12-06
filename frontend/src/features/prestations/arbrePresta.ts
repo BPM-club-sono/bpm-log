@@ -1,5 +1,5 @@
 import type { Allocation } from "@/lib/types";
-import { current, target, type ChecklistSens } from "./prestationTree";
+import { current, target, type ChecklistSens } from "./presta";
 
 /**
  * Arbre d'affichage d'une prestation : une seule règle de regroupement pour
@@ -19,7 +19,7 @@ export type Noeud =
     }
   | { kind: "flight"; alloc: Allocation; enfants: Noeud[] };
 
-/** Garde-fou de profondeur, calé sur `prestationTree` / le backend. */
+/** Garde-fou de profondeur, calé sur le backend (`_DEPTH_GUARD`). */
 const DEPTH_GUARD = 32;
 
 const comparer = (a: string, b: string) => a.localeCompare(b, "fr", { numeric: true });
@@ -125,6 +125,23 @@ export function allocsDe(noeud: Noeud): Allocation[] {
   if (noeud.kind === "ligne") return [noeud.alloc];
   if (noeud.kind === "pile") return noeud.unites;
   return [noeud.alloc, ...noeud.enfants.flatMap(allocsDe)];
+}
+
+/**
+ * Descendants transitifs (hors elle-même) d'une allocation, calculés sur
+ * l'arbre commun : l'index est construit une fois, la fonction rendue est O(1).
+ */
+export function indexDescendants(allocations: Allocation[]): (a: Allocation) => Allocation[] {
+  const parEquip = new Map<number, Allocation[]>();
+  const parcourir = (noeuds: Noeud[]) => {
+    for (const n of noeuds) {
+      if (n.kind !== "flight") continue;
+      parEquip.set(n.alloc.equipment_id, n.enfants.flatMap(allocsDe));
+      parcourir(n.enfants);
+    }
+  };
+  parcourir(arbrePresta(allocations));
+  return (a) => parEquip.get(a.equipment_id) ?? [];
 }
 
 /**

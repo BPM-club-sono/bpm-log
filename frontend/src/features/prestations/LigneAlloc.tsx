@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import type { Allocation } from "@/lib/types";
 import { estHs, nomAlloc, STATUT_BLOQUANT } from "./presta";
 
@@ -33,16 +34,16 @@ export function LigneAlloc({
   alloc,
   complement,
   droite,
+  lien,
 }: {
   alloc: Allocation;
   complement?: ReactNode;
   droite?: ReactNode;
+  /** Rend toute la ligne cliquable (ex. vers la fiche équipement). */
+  lien?: string;
 }) {
-  return (
-    <li
-      data-testid={`ligne-${nomAlloc(alloc)}`}
-      className="flex items-center justify-between gap-3 py-3"
-    >
+  const contenu = (
+    <>
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-sm font-medium">
           <span className="truncate">{nomAlloc(alloc)}</span>
@@ -51,6 +52,18 @@ export function LigneAlloc({
         {complement}
       </div>
       {droite}
+    </>
+  );
+  const classe = "flex items-center justify-between gap-3 py-3";
+  return (
+    <li data-testid={`ligne-${nomAlloc(alloc)}`} className={lien ? undefined : classe}>
+      {lien ? (
+        <Link to={lien} className={classe}>
+          {contenu}
+        </Link>
+      ) : (
+        contenu
+      )}
     </li>
   );
 }
