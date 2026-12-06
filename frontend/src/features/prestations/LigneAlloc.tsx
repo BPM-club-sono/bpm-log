@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Icon } from "@/shared/Icon";
 import type { Allocation } from "@/lib/types";
 import { estHs, nomAlloc, nomAllocAffiche, STATUT_BLOQUANT } from "./presta";
 
@@ -44,8 +43,8 @@ export function LigneAlloc({
   alloc: Allocation;
   complement?: ReactNode;
   droite?: ReactNode;
-  /** Nom et complément deviennent un lien (ex. vers la fiche équipement), avec un
-   *  chevron ; la zone de droite reste à part (un bouton ne va pas dans un lien). */
+  /** Nom et complément deviennent un lien (ex. vers la fiche équipement) ; la zone
+   *  de droite reste à part (un bouton ne va pas dans un lien). */
   lien?: string;
 }) {
   const texte = (
@@ -63,9 +62,8 @@ export function LigneAlloc({
       className="flex items-center justify-between gap-3 py-3"
     >
       {lien ? (
-        <Link to={lien} className="flex min-w-0 flex-1 items-center gap-2">
+        <Link to={lien} className="flex min-w-0 flex-1">
           {texte}
-          <Icon name="chevron_right" className="flex-none text-base text-fg-muted" />
         </Link>
       ) : (
         texte
