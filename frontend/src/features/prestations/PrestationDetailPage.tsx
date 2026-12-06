@@ -17,6 +17,7 @@ import { normaliser } from "@/lib/barcode";
 import { Button } from "@/shared/Button";
 import { EquipmentSearch } from "@/shared/EquipmentSearch";
 import { Icon } from "@/shared/Icon";
+import { Repliable } from "@/shared/Repliable";
 import { EquipmentForm } from "@/features/equipment/EquipmentForm";
 import { ChecklistView, type ChecklistSens } from "./ChecklistView";
 import { LocationsRendues } from "./LocationsRendues";
@@ -485,6 +486,9 @@ function InfoView({
   const flightDe = (a: Allocation) =>
     a.equipment_contenant_id != null ? nomParEquipement.get(a.equipment_contenant_id) : undefined;
 
+  const nbFlights = (unites: Allocation[]) =>
+    new Set(unites.map((u) => u.equipment_contenant_id).filter((x) => x != null)).size;
+
   // Une unité (quantité 1) affiche son état ; un lot, ses compteurs.
   const metaLine = (a: Allocation) => (
     <p className="mt-1 text-xs text-fg-muted">
@@ -660,24 +664,32 @@ function InfoView({
 
         <ul className="divide-y divide-line">
           {groupes.map((g) => (
-            <li key={`modele-${g.modeleId}`} className="py-4" data-testid={`groupe-${g.nom}`}>
-              <div className="flex items-center justify-between gap-3">
-                <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
-                  <Icon name="category" className="flex-none text-base text-fg-muted" />
-                  <span className="truncate">{g.nom}</span>
-                  {g.marque && (
-                    <span className="truncate font-normal text-fg-muted">· {g.marque}</span>
+            <li key={`modele-${g.modeleId}`} data-testid={`groupe-${g.nom}`}>
+              <Repliable
+                enteteClassName="py-3"
+                entete={
+                  <span className="block">
+                    <span className="flex items-center gap-1.5 text-sm font-semibold">
+                      <Icon name="category" className="flex-none text-base text-fg-muted" />
+                      <span className="truncate">{g.nom}</span>
+                      {g.marque && (
+                        <span className="truncate font-normal text-fg-muted">· {g.marque}</span>
+                      )}
+                    </span>
+                    <span className="block pl-[26px] text-xs text-fg-muted">
+                      {g.unites.length} unités
+                      {nbFlights(g.unites) > 0 &&
+                        ` · dans ${nbFlights(g.unites)} flight${nbFlights(g.unites) > 1 ? "s" : ""}`}
+                    </span>
+                  </span>
+                }
+              >
+                <ol className="relative ml-2 mt-1 pb-3">
+                  {g.unites.map((u, i) =>
+                    ligneTimeline(u, i === g.unites.length - 1, flightDe(u)),
                   )}
-                </p>
-                <span className="flex-none text-xs text-fg-muted">
-                  {g.unites.length} unités
-                </span>
-              </div>
-              <ol className="relative ml-2 mt-2">
-                {g.unites.map((u, i) =>
-                  ligneTimeline(u, i === g.unites.length - 1, flightDe(u)),
-                )}
-              </ol>
+                </ol>
+              </Repliable>
             </li>
           ))}
           {topLevel
@@ -712,28 +724,36 @@ function InfoView({
                 renvois.set(nom, (renvois.get(nom) ?? 0) + 1);
               }
               return (
-                <li key={`flight-${a.id}`} className="py-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
-                      <Icon name="inventory_2" className="flex-none text-base text-fg-muted" />
-                      <span className="truncate">{nomAlloc(a)}</span>
-                      {badges(a)}
-                    </p>
-                    {deleteBtn(a)}
-                  </div>
-                  <p className="mt-0.5 pl-[26px] text-xs text-fg-muted">
-                    {contenu.length} article{contenu.length > 1 ? "s" : ""} dans le flight
-                  </p>
-                  {children.length > 0 && (
-                    <ol className="relative ml-2 mt-2">
-                      {children.map((c, i) => ligneTimeline(c, i === children.length - 1))}
-                    </ol>
-                  )}
-                  {[...renvois].map(([nom, n]) => (
-                    <p key={nom} className="mt-1 pl-[26px] text-xs italic text-fg-muted">
-                      + {n} {nom}, voir plus haut
-                    </p>
-                  ))}
+                <li key={`flight-${a.id}`}>
+                  <Repliable
+                    enteteClassName="py-3"
+                    entete={
+                      <span className="block">
+                        <span className="flex items-center gap-1.5 text-sm font-semibold">
+                          <Icon name="inventory_2" className="flex-none text-base text-fg-muted" />
+                          <span className="truncate">{nomAlloc(a)}</span>
+                          {badges(a)}
+                        </span>
+                        <span className="block pl-[26px] text-xs text-fg-muted">
+                          {contenu.length} article{contenu.length > 1 ? "s" : ""}
+                        </span>
+                      </span>
+                    }
+                    actions={deleteBtn(a)}
+                  >
+                    <div className="pb-3">
+                      {children.length > 0 && (
+                        <ol className="relative ml-2 mt-1">
+                          {children.map((c, i) => ligneTimeline(c, i === children.length - 1))}
+                        </ol>
+                      )}
+                      {[...renvois].map(([nom, n]) => (
+                        <p key={nom} className="mt-1 pl-[26px] text-xs italic text-fg-muted">
+                          + {n} {nom}, voir plus haut
+                        </p>
+                      ))}
+                    </div>
+                  </Repliable>
                 </li>
               );
             })}

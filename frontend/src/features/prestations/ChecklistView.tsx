@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Allocation, TypePrestation } from "@/lib/types";
 import { normaliser } from "@/lib/barcode";
 import { Icon } from "@/shared/Icon";
+import { Repliable } from "@/shared/Repliable";
 import {
   buildAllocTree,
   current,
@@ -46,7 +47,8 @@ export function ChecklistView({
 }: ChecklistViewProps) {
   const [scanInput, setScanInput] = useState("");
   const [filter, setFilter] = useState<Filter>("tous");
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  // Flights ouverts (contrôlé : permet de forcer l'ouverture depuis l'extérieur).
+  const [ouverts, setOuverts] = useState<Set<number>>(new Set());
 
   // Presta interne : on ne pointe que le matériel loué (le matériel BPM interne
   // reste listé dans l'onglet Détail, pas dans le flux de réception/rendu).
@@ -79,8 +81,8 @@ export function ChecklistView({
     return lines.some((l) => current(l, sens) < target(l, sens));
   }).length;
 
-  function toggleExpanded(id: number) {
-    setExpanded((prev) => {
+  function basculerOuvert(id: number) {
+    setOuverts((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -163,7 +165,6 @@ export function ChecklistView({
     ).length;
     const allArticlesDone = articlesDone === articlesTotal;
     const flightDone = current(flight, sens) >= target(flight, sens);
-    const isOpen = expanded.has(flight.id);
     const isFull = allArticlesDone && flightDone; // complet = articles + flight
 
     // 4 états : vide / partiel (carré orange) / articles OK mais flight pas
@@ -179,57 +180,56 @@ export function ChecklistView({
 
     return (
       <li key={`flight-${flight.id}`} className="py-1">
-        <div className="flex items-center gap-3 py-2">
-          <Icon
-            name={stateIcon.name}
-            filled={stateIcon.filled}
-            className={`flex-none text-xl ${stateIcon.cls}`}
-          />
-          <button
-            type="button"
-            onClick={() => toggleExpanded(flight.id)}
-            className="flex flex-none items-center justify-center rounded-lg text-fg-muted hover:text-fg"
-            aria-label={isOpen ? "Replier le flight" : "Déplier le flight"}
-          >
-            <Icon name="inventory_2" filled={!isOpen} className="text-xl" />
-          </button>
-          <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
-              <span className="truncate">
-                {flight.equipment_nom ?? flight.equipment_barcode ?? `#${flight.equipment_id}`}
+        <Repliable
+          ouvert={ouverts.has(flight.id)}
+          onBasculer={() => basculerOuvert(flight.id)}
+          entete={
+            <span className="flex items-center gap-3">
+              <Icon
+                name={stateIcon.name}
+                filled={stateIcon.filled}
+                className={`flex-none text-xl ${stateIcon.cls}`}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5 truncate text-sm font-semibold">
+                  <span className="truncate">
+                    {flight.equipment_nom ?? flight.equipment_barcode ?? `#${flight.equipment_id}`}
+                  </span>
+                  {flight.equipment_externe && (
+                    <span className="flex-none rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning">
+                      Location
+                    </span>
+                  )}
+                </span>
+                <span className="block text-xs text-fg-muted">
+                  {articlesTotal} article{articlesTotal > 1 ? "s" : ""}
+                  {articlesDone > 0 && !allArticlesDone && (
+                    <span className="ml-1.5 font-semibold text-warning">
+                      {articlesDone}/{articlesTotal}
+                    </span>
+                  )}
+                </span>
               </span>
-              {flight.equipment_externe && (
-                <span className="flex-none rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning">
-                  Location
-                </span>
-              )}
-            </p>
-            <p className="text-xs text-fg-muted">
-              {articlesTotal} article{articlesTotal > 1 ? "s" : ""}
-              {articlesDone > 0 && !allArticlesDone && (
-                <span className="ml-1.5 font-semibold text-warning">
-                  {articlesDone}/{articlesTotal}
-                </span>
-              )}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => toggleFlight(lines, isFull)}
-            className={`flex-none rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
-              isFull
-                ? "border-line text-fg-muted hover:text-fg"
-                : "border-fg bg-fg text-bg"
-            }`}
-          >
-            {isFull ? "Annuler" : flightVerb(!!flight.equipment_externe, sens)}
-          </button>
-        </div>
-        {isOpen && (
+            </span>
+          }
+          actions={
+            <button
+              type="button"
+              onClick={() => toggleFlight(lines, isFull)}
+              className={`flex-none rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                isFull
+                  ? "border-line text-fg-muted hover:text-fg"
+                  : "border-fg bg-fg text-bg"
+              }`}
+            >
+              {isFull ? "Annuler" : flightVerb(!!flight.equipment_externe, sens)}
+            </button>
+          }
+        >
           <ul className="divide-y divide-line border-t border-line">
             {descendants.map((c) => renderRow(c, true))}
           </ul>
-        )}
+        </Repliable>
       </li>
     );
   }

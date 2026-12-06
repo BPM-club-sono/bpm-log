@@ -129,10 +129,20 @@ test("détail : unités regroupées par modèle, celles d'un flight étiquetées
   await page.goto(`/prestations/${presta.id}`);
   const groupe = page.getByTestId(`groupe-${modele.nom}`);
   await expect(groupe).toContainText("3 unités");
+  await expect(groupe).toContainText("dans 1 flight");
+  // Replié par défaut : les unités ne sont pas visibles tant qu'on ne déplie pas.
+  const entete = groupe.getByRole("button", { name: new RegExp(modele.nom) });
+  await expect(entete).toHaveAttribute("aria-expanded", "false");
+  await expect(groupe.getByText(a.nom, { exact: true })).toBeHidden();
+  await entete.click();
+  await expect(entete).toHaveAttribute("aria-expanded", "true");
   for (const eq of [a, b, c]) await expect(groupe).toContainText(eq.nom);
   // L'unité rangée dans le flight porte son flight, et n'est listée qu'une fois.
   await expect(groupe.getByText(flight.nom)).toBeVisible();
   await expect(page.getByText(c.nom, { exact: true })).toHaveCount(1);
+  // Le flight est replié lui aussi : on le déplie pour voir son contenu.
+  await expect(page.getByText(cable.nom, { exact: true })).toBeHidden();
+  await page.getByRole("button", { name: new RegExp(flight.nom) }).last().click();
   // Le flight garde le reste de son contenu et renvoie au groupe.
   await expect(page.getByText(cable.nom, { exact: true })).toBeVisible();
   await expect(page.getByText(`+ 1 ${modele.nom}, voir plus haut`)).toBeVisible();
