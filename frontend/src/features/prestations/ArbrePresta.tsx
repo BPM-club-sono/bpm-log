@@ -17,6 +17,8 @@ export interface ArbrePrestaProps {
   complementLigne?: (alloc: Allocation) => ReactNode;
   /** Ligne : zone de droite (supprimer, +/−…). */
   droiteLigne?: (alloc: Allocation) => ReactNode;
+  /** Ligne : lien du nom (ex. fiche équipement) ; absent = pas cliquable. */
+  lienLigne?: (alloc: Allocation) => string | undefined;
   /** Pile : résumé sous le titre (défaut « N unités »). */
   resumePile?: (pile: Pile) => ReactNode;
   /** Pile : actions à côté de l'en-tête. */
@@ -69,6 +71,7 @@ function Niveau({ noeuds, forces, manuel, basculer, rendus }: NiveauProps) {
               alloc={n.alloc}
               complement={rendus.complementLigne?.(n.alloc)}
               droite={rendus.droiteLigne?.(n.alloc)}
+              lien={rendus.lienLigne?.(n.alloc)}
             />
           );
         }
@@ -102,6 +105,7 @@ function Niveau({ noeuds, forces, manuel, basculer, rendus }: NiveauProps) {
                       alloc={u}
                       complement={rendus.complementLigne?.(u)}
                       droite={rendus.droiteLigne?.(u)}
+                      lien={rendus.lienLigne?.(u)}
                     />
                   ))}
                 </ul>

@@ -97,10 +97,9 @@ function RapportSection({
             }
             lien={`/inventaire/${a.equipment_id}`}
             droite={
-              <span className="flex shrink-0 items-center gap-1 text-xs text-fg-muted">
-                {manquant > 1 && `×${manquant}`}
-                <Icon name="chevron_right" className="text-base" />
-              </span>
+              manquant > 1 && (
+                <span className="shrink-0 text-xs text-fg-muted">×{manquant}</span>
+              )
             }
           />
         ))}

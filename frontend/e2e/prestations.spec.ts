@@ -170,6 +170,11 @@ test("détail : une pile par modèle et loueur, à la racine comme dans un fligh
   for (const eq of [c, d]) await expect(caisse.getByText(eq.nom, { exact: true })).toBeVisible();
   // Deux piles distinctes : racine et flight.
   await expect(piles).toHaveCount(2);
+
+  // Une unité de pile ouvre sa fiche du parc.
+  await caisse.getByRole("link", { name: new RegExp(c.nom) }).click();
+  await expect(page).toHaveURL(new RegExp(`/inventaire/${c.id}$`));
+  await expect(page.getByRole("heading", { name: c.nom })).toBeVisible();
 });
 
 test("ajout par modèle : « − » retire aussi une unité déjà sortie, après confirmation", async ({

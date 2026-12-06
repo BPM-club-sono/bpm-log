@@ -161,6 +161,8 @@ export function DetailView({
           noeuds={noeuds}
           complementLigne={metaLine}
           droiteLigne={deleteBtn}
+          // Ligne ajoutée hors ligne (id négatif) : pas encore de fiche à ouvrir.
+          lienLigne={(a) => (a.equipment_id > 0 ? `/inventaire/${a.equipment_id}` : undefined)}
           actionsFlight={(f) => deleteBtn(f.alloc)}
         />
         {visibles.length === 0 && (
