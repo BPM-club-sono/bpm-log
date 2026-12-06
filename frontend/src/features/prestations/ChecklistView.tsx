@@ -211,6 +211,7 @@ export function ChecklistView({
     articlesAffiches: Allocation[],
     forceOuvert: boolean,
   ) {
+    const estOuvert = forceOuvert || ouverts.has(flight.id);
     const lines = [flight, ...descendants]; // toggleFlight point/dé-point tout
     const articles = descendants; // les vrais articles, sans le flight
     const articlesTotal = articles.length;
@@ -235,7 +236,7 @@ export function ChecklistView({
     return (
       <li key={`flight-${flight.id}`} className="py-1">
         <Repliable
-          ouvert={forceOuvert || ouverts.has(flight.id)}
+          ouvert={estOuvert}
           onBasculer={() => basculerOuvert(flight.id)}
           entete={
             <span className="flex items-center gap-3">
@@ -243,6 +244,12 @@ export function ChecklistView({
                 name={stateIcon.name}
                 filled={stateIcon.filled}
                 className={`flex-none text-xl ${stateIcon.cls}`}
+              />
+              {/* Caisse pleine = repliée : seul indicateur de pliage. */}
+              <Icon
+                name="inventory_2"
+                filled={!estOuvert}
+                className="flex-none text-xl text-fg-muted"
               />
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5 truncate text-sm font-semibold">

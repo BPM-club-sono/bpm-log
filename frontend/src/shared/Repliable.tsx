@@ -1,5 +1,4 @@
 import { useId, useState, type ReactNode } from "react";
-import { Icon } from "./Icon";
 
 interface RepliableProps {
   /** Contenu de l'en-tête cliquable (titre, compteur, badges…). */
@@ -58,12 +57,7 @@ export function Repliable({
           aria-controls={id}
           className="flex min-w-0 flex-1 items-center gap-2 text-left"
         >
-          <Icon
-            name="chevron_right"
-            className={`flex-none text-xl text-fg-muted transition-transform duration-200 motion-reduce:transition-none ${
-              ouvert ? "rotate-90" : ""
-            }`}
-          />
+          {/* Pas de chevron : l'icône de l'en-tête (modèle, caisse…) suffit. */}
           <span className="min-w-0 flex-1">{entete}</span>
         </button>
         {actions}
