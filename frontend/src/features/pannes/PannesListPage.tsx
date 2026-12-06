@@ -132,7 +132,7 @@ export function PannesListPage() {
                 className="flex flex-col gap-1.5 py-4 transition-opacity hover:opacity-70"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <p className="truncate font-medium">{t.equipment_nom}</p>
+                  <p className="truncate font-medium">{t.equipment_nom_court ?? t.equipment_nom}</p>
                   <AvancementBadge avancement={t.avancement} />
                 </div>
                 <p className="font-mono text-xs text-fg-muted">

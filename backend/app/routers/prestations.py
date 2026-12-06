@@ -52,6 +52,7 @@ from app.security.rbac import RequireStaff
 from app.services import contenants, disponibilite
 from app.services.locations_rendues import TriLocations, trier_locations_rendues
 from app.services.prestation_statut import recalculer_statut, statut_derive
+from app.services.recherche import filtre_recherche
 from app.services.totaux_presta import calculer_totaux, defiger_allocations, figer_allocations
 
 router = APIRouter(prefix="/prestations", tags=["prestations"])
@@ -59,11 +60,12 @@ router = APIRouter(prefix="/prestations", tags=["prestations"])
 
 def _allocation_read(
     alloc: AllocationPresta,
-    loc: tuple[int, str] | None = None,
+    loc: tuple[int, str, str | None] | None = None,
     modele: Modele | None = None,
     unitaires: tuple[float | None, float | None] = (None, None),
 ) -> AllocationRead:
-    """`loc` = (fournisseur_id, fournisseur_nom) si l'équipement est loué, sinon None ;
+    """`loc` = (fournisseur_id, fournisseur_nom, trigramme) si l'équipement est loué,
+    sinon None ;
     `modele` = le modèle de l'équipement, pour regrouper les unités à l'affichage ;
     `unitaires` = (prix_unitaire, poids_unitaire) calculés par `calculer_totaux`."""
     eq = alloc.equipment if "equipment" in alloc.__dict__ else None
@@ -77,14 +79,17 @@ def _allocation_read(
         statut=alloc.statut,
         decision_cloture=alloc.decision_cloture,
         equipment_nom=eq.nom if eq is not None else None,
+        equipment_nom_court=eq.nom_court if eq is not None else None,
         equipment_barcode=eq.barcode_uid if eq is not None else None,
         equipment_externe=loc is not None,
         fournisseur_id=loc[0] if loc is not None else None,
         fournisseur_nom=loc[1] if loc is not None else None,
+        fournisseur_code=loc[2] if loc is not None else None,
         equipment_contenant_id=eq.contenant_id if eq is not None else None,
         equipment_statut=eq.statut_actuel if eq is not None else None,
         equipment_modele_id=modele.id if modele is not None else None,
         equipment_modele_nom=modele.nom if modele is not None else None,
+        equipment_modele_nom_court=modele.nom_court if modele is not None else None,
         equipment_modele_marque=modele.marque if modele is not None else None,
         prix_unitaire=unitaires[0],
         poids_unitaire=unitaires[1],
@@ -140,17 +145,17 @@ async def _standard_descendant_ids(db: DbSession, root_id: int) -> list[int]:
     return collected
 
 
-async def _location_map(db: DbSession) -> dict[int, tuple[int, str]]:
-    """equipment_id → (fournisseur_id, fournisseur_nom) pour le matériel loué.
+async def _location_map(db: DbSession) -> dict[int, tuple[int, str, str | None]]:
+    """equipment_id → (fournisseur_id, fournisseur_nom, trigramme) pour le matériel loué.
 
     Sert au filtre interne/location et au regroupement par prestataire côté UI.
     """
     rows = await db.execute(
-        select(EquipmentLocation.equipment_id, Fournisseur.id, Fournisseur.nom).join(
-            Fournisseur, Fournisseur.id == EquipmentLocation.fournisseur_id
-        )
+        select(
+            EquipmentLocation.equipment_id, Fournisseur.id, Fournisseur.nom, Fournisseur.code
+        ).join(Fournisseur, Fournisseur.id == EquipmentLocation.fournisseur_id)
     )
-    return {eid: (fid, fnom) for eid, fid, fnom in rows.all()}
+    return {eid: (fid, fnom, code) for eid, fid, fnom, code in rows.all()}
 
 
 async def _get_presta_or_404(db: DbSession, presta_id: int) -> Prestation:
@@ -436,12 +441,17 @@ async def add_allocation(
     await db.refresh(alloc, attribute_names=["equipment"])
     loc_row = (
         await db.execute(
-            select(EquipmentLocation.equipment_id, Fournisseur.id, Fournisseur.nom)
+            select(
+                EquipmentLocation.equipment_id,
+                Fournisseur.id,
+                Fournisseur.nom,
+                Fournisseur.code,
+            )
             .join(Fournisseur, Fournisseur.id == EquipmentLocation.fournisseur_id)
             .where(EquipmentLocation.equipment_id == alloc.equipment_id)
         )
     ).first()
-    loc = (loc_row[1], loc_row[2]) if loc_row is not None else None
+    loc = (loc_row[1], loc_row[2], loc_row[3]) if loc_row is not None else None
     return _allocation_read(alloc, loc).model_copy(update={"contenu_ignore": contenu_ignore})
 
 
@@ -507,9 +517,18 @@ async def remove_allocation(
             status_code=status.HTTP_404_NOT_FOUND, detail="Allocation introuvable."
         )
 
+    _refuser_si_cloturee(presta)
     await _supprimer_allocation(db, alloc)
     await recalculer_statut(db, presta)
     await db.commit()
+
+
+def _refuser_si_cloturee(presta: Prestation) -> None:
+    if presta.statut == StatutPrestation.TERMINEE:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Prestation clôturée : rouvre-la pour retirer du matériel.",
+        )
 
 
 async def _supprimer_allocation(db: DbSession, alloc: AllocationPresta) -> None:
@@ -543,7 +562,7 @@ class _UnitesModele:
     def __init__(
         self,
         unites: list[Equipment],
-        loc_map: dict[int, tuple[int, str]],
+        loc_map: dict[int, tuple[int, str, str | None]],
         allocs: dict[int, AllocationPresta],
         occ: dict[int, tuple[int, str]],
     ) -> None:
@@ -564,13 +583,27 @@ class _UnitesModele:
         )
 
     def retirable(self, eq: Equipment) -> bool:
-        """Planifiée et pas venue avec son flight (on retire le flight, pas l'item)."""
+        """Toute allocation du modèle peut sortir de la prestation (non clôturée)."""
+        return eq.id in self.allocs
+
+    def retirable_libre(self, eq: Equipment) -> bool:
+        """Planifiée et pas venue avec son flight : retrait sans risque."""
         alloc = self.allocs.get(eq.id)
         return (
             alloc is not None
             and alloc.statut == StatutAllocation.PLANIFIE
             and eq.contenant_id not in self.allocs
         )
+
+    def rang_retrait(self, eq: Equipment) -> int:
+        """Ordre du retrait forcé : libre, puis planifiée en flight, sortie, retournée."""
+        if self.retirable_libre(eq):
+            return 0
+        return {
+            StatutAllocation.PLANIFIE: 1,
+            StatutAllocation.SORTI: 2,
+            StatutAllocation.RETOURNE: 3,
+        }[self.allocs[eq.id].statut]
 
 
 async def _unites_modele(
@@ -607,37 +640,46 @@ async def _lignes_modeles(
     vue = await _unites_modele(db, presta, [m.id for m in modeles])
     lignes: dict[tuple[int, int | None], ModeleDispo] = {}
 
-    def ligne(modele: Modele, fid: int | None, fnom: str | None) -> ModeleDispo:
+    def ligne(
+        modele: Modele, fid: int | None, fnom: str | None, fcode: str | None
+    ) -> ModeleDispo:
         key = (modele.id, fid)
         if key not in lignes:
             lignes[key] = ModeleDispo(
                 modele_id=modele.id,
                 nom=modele.nom,
+                nom_court=modele.nom_court,
                 marque=modele.marque,
                 fournisseur_id=fid,
                 fournisseur_nom=fnom,
+                fournisseur_code=fcode,
                 dispo=0,
                 total=0,
                 alloues=0,
-                retirable=False,
+                retirables=0,
+                retirables_libres=0,
             )
         return lignes[key]
 
     par_id = {m.id: m for m in modeles}
     for eq in vue.unites:
         loc = vue.loc_map.get(eq.id)
-        row = ligne(par_id[eq.modele_id], *(loc or (None, None)))
+        row = ligne(par_id[eq.modele_id], *(loc or (None, None, None)))
         if eq.statut_actuel not in disponibilite.STATUTS_HORS_PARC:
             row.total += 1
         if eq.id in vue.allocs:
             row.alloues += 1
-            row.retirable = row.retirable or vue.retirable(eq)
+            row.retirables += 1
+            row.retirables_libres += int(vue.retirable_libre(eq))
         elif vue.ajoutable(eq):
             row.dispo += 1
+    if presta.statut == StatutPrestation.TERMINEE:
+        for row in lignes.values():
+            row.retirables = row.retirables_libres = 0
     # Un modèle sans unité reste listé (0/0) : on voit qu'il existe.
     for m in modeles:
         if not any(k[0] == m.id for k in lignes):
-            ligne(m, None, None)
+            ligne(m, None, None, None)
     return sorted(
         lignes.values(),
         key=lambda r: (r.nom.lower(), r.fournisseur_id is not None, r.fournisseur_nom or ""),
@@ -660,12 +702,14 @@ async def _ligne(
     return ModeleDispo(
         modele_id=modele.id,
         nom=modele.nom,
+        nom_court=modele.nom_court,
         marque=modele.marque,
         fournisseur_id=fournisseur_id,
         dispo=0,
         total=0,
         alloues=0,
-        retirable=False,
+        retirables=0,
+        retirables_libres=0,
     )
 
 
@@ -681,9 +725,8 @@ async def list_modeles_presta(
 ) -> list[ModeleDispo]:
     presta = await _get_presta_or_404(db, presta_id)
     stmt = select(Modele).order_by(Modele.nom)
-    if q and q.strip():
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(Modele.nom.ilike(like) | Modele.marque.ilike(like)).limit(20)
+    if (cond := filtre_recherche(q, Modele.nom, Modele.nom_court, Modele.marque)) is not None:
+        stmt = stmt.where(cond).limit(20)
     else:
         stmt = stmt.where(
             Modele.id.in_(
@@ -752,22 +795,34 @@ async def retirer_unite_modele(
     db: DbSession,
     _user: RequireStaff,
 ) -> ModeleDispo:
-    """« − » : retire la dernière unité ajoutée du modèle, si elle est encore
-    planifiée. Une unité déjà sortie se règle au pointage, pas ici."""
+    """« − » : retire une unité du modèle de la prestation (la fiche reste au parc).
+
+    Sans `force` : une unité libre (planifiée, hors flight alloué), la dernière
+    ajoutée. Avec `force` : libre d'abord, puis planifiée dans un flight, sortie,
+    retournée. Une unité rangée dans un flight alloué reste dans son flight."""
     presta = await _get_presta_or_404(db, presta_id)
     modele = await _modele_or_404(db, modele_id)
+    _refuser_si_cloturee(presta)
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(:k, :m)"), {"k": _VERROU_MODELE, "m": modele.id}
+    )
     vue = await _unites_modele(db, presta, [modele.id])
-    retirables = [
-        vue.allocs[eq.id]
-        for eq in vue.unites
-        if vue.fournisseur(eq) == data.fournisseur_id and vue.retirable(eq)
-    ]
+    du_fournisseur = [eq for eq in vue.unites if vue.fournisseur(eq) == data.fournisseur_id]
+    admis = vue.retirable if data.force else vue.retirable_libre
+    retirables = [eq for eq in du_fournisseur if admis(eq)]
     if not retirables:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Aucun « {modele.nom} » planifié à retirer.",
+            detail=(
+                f"Aucun « {modele.nom} » à retirer."
+                if not any(vue.retirable(eq) for eq in du_fournisseur)
+                else "Les unités restantes sont déjà reçues ou rangées dans un flight."
+            ),
         )
-    await _supprimer_allocation(db, max(retirables, key=lambda a: a.id))
+    choisie = min(
+        retirables, key=lambda eq: (vue.rang_retrait(eq), -vue.allocs[eq.id].id)
+    )
+    await _supprimer_allocation(db, vue.allocs[choisie.id])
     await recalculer_statut(db, presta)
     await db.commit()
     return await _ligne(db, presta, modele, data.fournisseur_id)
@@ -891,6 +946,7 @@ async def _locations_rendues(db: DbSession, tri: TriLocations) -> LocationsRendu
         return LocationRendue(
             equipment_id=eq.id,
             nom=eq.nom,
+            nom_court=eq.nom_court,
             fournisseur_nom=fournisseur[1] if fournisseur else None,
             raison=raison,
         )

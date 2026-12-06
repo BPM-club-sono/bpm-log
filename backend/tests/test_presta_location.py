@@ -35,7 +35,7 @@ async def test_location_map_lie_equipement_a_son_prestataire(db_session):
 
     loc_map = await _location_map(session)
 
-    assert loc_map.get(loue.id) == (fournisseur.id, "Trocadéro")
+    assert loc_map.get(loue.id) == (fournisseur.id, "Trocadéro", None)
     assert bpm.id not in loc_map  # matériel BPM : pas de prestataire
 
 

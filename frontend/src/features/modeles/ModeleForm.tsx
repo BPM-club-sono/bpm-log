@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { NomCourtField } from "@/shared/NomCourtField";
 import { api, ApiError } from "@/lib/api";
 import type { Categorie, Modele } from "@/lib/types";
 import { Button } from "@/shared/Button";
@@ -22,6 +23,7 @@ export function ModeleForm({
 }) {
   const { toast } = useToast();
   const [nom, setNom] = useState(initial?.nom ?? "");
+  const [nomCourt, setNomCourt] = useState(initial?.nom_court ?? "");
   const [marque, setMarque] = useState(initial?.marque ?? "");
   const [categorieId, setCategorieId] = useState<number | "">(initial?.categorie_id ?? "");
   const [saving, setSaving] = useState(false);
@@ -37,6 +39,7 @@ export function ModeleForm({
     try {
       const body = {
         nom: nom.trim(),
+        nom_court: nomCourt.trim() || null,
         marque: marque.trim() || null,
         categorie_id: categorieId === "" ? null : categorieId,
       };
@@ -71,6 +74,7 @@ export function ModeleForm({
           className={inputCls}
         />
       </label>
+      <NomCourtField value={nomCourt} onChange={setNomCourt} className={inputCls} />
       <label className="block space-y-1">
         <span className="text-xs font-medium text-fg-muted">
           Marque <span className="font-normal">(facultatif)</span>

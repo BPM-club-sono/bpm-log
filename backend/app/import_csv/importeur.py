@@ -6,6 +6,8 @@ métier. Rien n'est jamais supprimé. Un rejeu, après un arrêt ou non :
 - ne recrée rien de ce qui existe (catégories, champs, connecteurs, modèles par nom) ;
 - reprend un modèle partiel : si ses unités sont exactement « <Nom> 1 » à « <Nom> k »
   (aucune archivée), il crée « <Nom> k+1 » à « <Nom> M » ; sinon il le signale ;
+- complète les noms courts absents (modèle et unités « <Nom> N » -> « <court> N »), sans
+  jamais écraser un nom court déjà saisi ;
 - répare les tickets : une unité prévue avec ticket qui n'en a pas en reçoit un, et
   l'avancement prévu est remis s'il diffère ;
 - ne réécrit la catégorie, les specs fixes et la connectique d'un modèle que si son
@@ -16,6 +18,7 @@ métier. Rien n'est jamais supprimé. Un rejeu, après un arrêt ou non :
 import base64
 import binascii
 import json
+import re
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -36,23 +39,20 @@ LIBELLES = {
     "tickets": "tickets",
 }
 MARGE_JETON = 60  # secondes : en deçà, on s'arrête avant le modèle suivant
+LONGUEUR_NOM_COURT = 24  # colonne equipments.nom_court
 TAILLE_REQUETE = 500  # caractères du corps de requête recopiés dans ErreurApi
 
 
 class ErreurApi(Exception):
     """Réponse non-2xx : méthode, chemin, statut, corps (+ corps JSON envoyé). Arrête l'import."""
 
-    def __init__(
-        self, methode: str, chemin: str, statut: int, corps: str, requete: object = None
-    ):
+    def __init__(self, methode: str, chemin: str, statut: int, corps: str, requete: object = None):
         self.methode = methode
         self.chemin = chemin
         self.statut = statut
         self.corps = corps
         self.requete = (
-            None
-            if requete is None
-            else json.dumps(requete, ensure_ascii=False)[:TAILLE_REQUETE]
+            None if requete is None else json.dumps(requete, ensure_ascii=False)[:TAILLE_REQUETE]
         )
         message = f"{methode} {chemin} -> {statut} : {corps}"
         if self.requete is not None:
@@ -267,11 +267,22 @@ class _Import:
         deja = existant["nb_unites"] if existant else 0
         if existant is None:
             modele_id = await self.creer(
-                "modeles", "modeles", {"nom": m.nom, "categorie_id": cat_id}
+                "modeles",
+                "modeles",
+                {"nom": m.nom, "categorie_id": cat_id, "nom_court": m.nom_court},
             )
         else:
             self.rap.existants["modeles"] += 1
             modele_id = existant["id"]
+            if m.nom_court and not existant.get("nom_court"):
+                self.rap.reprises.append(f"{m.nom} : nom court « {m.nom_court} » ajouté")
+                if self.appliquer:
+                    await _appel(
+                        self.http,
+                        "PATCH",
+                        f"modeles/{modele_id}",
+                        json={"nom_court": m.nom_court},
+                    )
 
         # Catégorie et specs fixes : seulement tant que l'import du modèle n'est pas fini.
         if self.appliquer and (deja < prevues or self.reappliquer_specs):
@@ -280,6 +291,9 @@ class _Import:
                     self.http, "PATCH", f"modeles/{modele_id}", json={"categorie_id": cat_id}
                 )
             await _ecrire_specs(self.http, m, modele_id, connecteurs)
+
+        if deja > 0 and m.nom_court:
+            await self.noms_courts_existants(m, modele_id)
 
         unites = await self.unites(m, modele_id, deja)
         if unites is not None:
@@ -293,6 +307,20 @@ class _Import:
                 self._unites.setdefault(u["modele_id"], []).append(u)
             self._archivees = {u["modele_id"] for u in await self.lire("equipments", archive=True)}
         return self._unites.get(modele_id, []), modele_id in self._archivees
+
+    async def noms_courts_existants(self, m: ModelePrevu, modele_id: int) -> None:
+        """Unités « <Nom> N » sans nom court : « <court> N » (jamais d'écrasement)."""
+        actives, _ = await self.unites_existantes(modele_id)
+        for u in actives:
+            suffixe = u["nom"].removeprefix(m.nom)
+            if u.get("nom_court") or u["nom"] == suffixe or not re.fullmatch(r" \d+", suffixe):
+                continue
+            court = f"{m.nom_court}{suffixe}"
+            if len(court) > LONGUEUR_NOM_COURT:
+                continue
+            self.rap.reprises.append(f"{u['nom']} : nom court « {court} » ajouté")
+            if self.appliquer:
+                await _appel(self.http, "PATCH", f"equipments/{u['id']}", json={"nom_court": court})
 
     async def unites(self, m: ModelePrevu, modele_id: int, deja: int) -> dict[str, int] | None:
         """Crée les unités manquantes ; renvoie nom -> id (fictif en simulation) des unités
@@ -340,7 +368,7 @@ class _Import:
                 f"{m.nom} : reprise, {deja} unités existantes, {len(manquants)} à créer"
             )
 
-        for nom, u in zip(manquants, m.unites[deja:], strict=True):
+        for j, (nom, u) in enumerate(zip(manquants, m.unites[deja:], strict=True), deja + 1):
             rap.crees["unites"] += 1
             if not self.appliquer:
                 self._fictif -= 1
@@ -352,6 +380,7 @@ class _Import:
                 "equipments",
                 json={
                     "nom": nom,
+                    "nom_court": f"{m.nom_court} {j}" if m.nom_court else None,
                     "type": "standard",
                     "modele_id": modele_id,
                     "statut_actuel": u.statut,

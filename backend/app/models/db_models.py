@@ -194,6 +194,8 @@ class Modele(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     # Unicité exacte, sans normalisation : on veut des noms de modèle propres.
     nom: Mapped[str] = mapped_column(String(120), unique=True)
+    # Libellé court facultatif des listes (téléphone) ; le nom reste la désignation.
+    nom_court: Mapped[str | None] = mapped_column(String(24))
     marque: Mapped[str | None] = mapped_column(String(120))
     categorie_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id"))
     poids: Mapped[float | None] = mapped_column(Numeric(8, 2, asdecimal=False))
@@ -232,6 +234,8 @@ class Equipment(Base):
     # loué puis racheté garde son trigramme), seul EquipmentLocation fait foi.
     barcode_uid: Mapped[str] = mapped_column(String(10), unique=True, index=True)
     nom: Mapped[str] = mapped_column(String(200))
+    # Libellé court facultatif des listes (téléphone) ; le nom reste la désignation.
+    nom_court: Mapped[str | None] = mapped_column(String(24))
     categorie_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id"))
     # Modèle (MH-100…) : obligatoire à la création d'un item unitaire, hors flight
     # et location. Quand il est renseigné, la catégorie de l'item suit la sienne.

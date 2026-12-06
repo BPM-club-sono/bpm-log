@@ -158,6 +158,11 @@ export function ModeleDetailPage() {
         <div className="space-y-3">
           <div className="min-w-0">
             <h1 className="text-xl font-bold">{modele.nom}</h1>
+            {modele.nom_court && (
+              <p className="text-sm text-fg-muted" data-testid="fiche-nom-court">
+                Nom court : {modele.nom_court}
+              </p>
+            )}
             {modele.marque && <p className="text-sm text-fg-muted">{modele.marque}</p>}
           </div>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">

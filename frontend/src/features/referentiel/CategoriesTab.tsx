@@ -9,6 +9,7 @@ import { CategorieForm } from "./CategorieForm";
 import { CategorieRow } from "./CategorieRow";
 import { useCanManage } from "./shared";
 import { statsCategories } from "./stats";
+import { correspond } from "@/lib/recherche";
 
 /** Arbre des catégories, comme le Parc : catégories principales, chevron pour déplier
  *  leurs sous-catégories. En recherche, liste à plat des correspondances, avec le
@@ -57,7 +58,7 @@ export function CategoriesTab() {
     [categories, champs, modeles],
   );
 
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
 
   // Arbre : une ligne n'est visible que si tous ses ancêtres sont dépliés.
   const lignesArbre = useMemo(() => {
@@ -75,9 +76,12 @@ export function CategoriesTab() {
     return enArbre(categories)
       .map(({ categorie }) => categorie)
       .filter((c) =>
-        [c.nom, c.description ?? ""]
-          .concat(champs.filter((x) => x.categorie_id === c.id).map((x) => x.nom))
-          .some((t) => t.toLowerCase().includes(q)),
+        correspond(
+          q,
+          c.nom,
+          c.description,
+          ...champs.filter((x) => x.categorie_id === c.id).map((x) => x.nom),
+        ),
       );
   }, [categories, champs, q]);
 

@@ -20,7 +20,7 @@ from app.models import (
     Modele,
     Prestation,
 )
-from app.models.enums import StatutAllocation, StatutEquipment, TypePrestation
+from app.models.enums import StatutAllocation, StatutEquipment, StatutPrestation, TypePrestation
 from app.routers.equipment import create_equipment, update_equipment
 from app.routers.modeles import delete_modele, get_modele, list_modeles, update_modele
 from app.routers.prestations import (
@@ -28,6 +28,7 @@ from app.routers.prestations import (
     ajouter_unite_modele,
     get_prestation,
     list_modeles_presta,
+    remove_allocation,
     retirer_unite_modele,
     update_prestation,
 )
@@ -85,14 +86,16 @@ async def test_plus_moins_et_compteurs(db_session, staff):
 
     row = await _ligne(s, p, m)
     # Total : hors archivé/perdu/réformé ; dispo : en plus hors HS.
-    assert (row.dispo, row.total, row.alloues, row.retirable) == (3, 4, 0, False)
+    assert (row.dispo, row.total, row.alloues, row.retirables, row.retirables_libres) == (
+        3, 4, 0, 0, 0,
+    )
 
     # « + » : les unités hors flight d'abord, par nom.
     step = ModeleStepIn()
     assert (await ajouter_unite_modele(p.id, m.id, step, s, staff)).alloues == 1
     await ajouter_unite_modele(p.id, m.id, step, s, staff)
     row = await ajouter_unite_modele(p.id, m.id, step, s, staff)
-    assert (row.dispo, row.alloues, row.retirable) == (0, 3, True)
+    assert (row.dispo, row.alloues, row.retirables, row.retirables_libres) == (0, 3, 3, 3)
     assert await _alloues(s, p) == [libre_b.id, libre_c.id, dans_flight.id]
 
     with pytest.raises(HTTPException) as exc:
@@ -105,27 +108,128 @@ async def test_plus_moins_et_compteurs(db_session, staff):
     assert await _alloues(s, p) == [libre_b.id, libre_c.id]
 
 
-async def test_moins_ignore_sortis_et_contenu_de_flight(db_session, staff):
-    s = db_session
+async def _setup_sorti_et_flight(s, staff):
+    """Modèle avec une unité dans un flight alloué, une sortie, une retournée."""
     m = await _modele(s)
     flight = await make_equipment(s, "Flight", est_contenant=True)
-    await make_equipment(s, "MH dans flight", modele_id=m.id, contenant_id=flight.id)
+    dans_flight = await make_equipment(s, "MH dans flight", modele_id=m.id, contenant_id=flight.id)
     sorti = await make_equipment(s, "MH sorti", modele_id=m.id)
+    retourne = await make_equipment(s, "MH retourné", modele_id=m.id)
     p = await _presta(s)
     await add_allocation(
         p.id, AllocationCreate(equipment_id=flight.id, inclure_contenu=True), s, staff
     )
-    s.add(AllocationPresta(
-        presta_id=p.id, equipment_id=sorti.id, quantite=1, quantite_sortie=1,
-        statut=StatutAllocation.SORTI,
-    ))
+    s.add_all([
+        AllocationPresta(
+            presta_id=p.id, equipment_id=sorti.id, quantite=1, quantite_sortie=1,
+            statut=StatutAllocation.SORTI,
+        ),
+        AllocationPresta(
+            presta_id=p.id, equipment_id=retourne.id, quantite=1, quantite_sortie=1,
+            quantite_retournee=1, statut=StatutAllocation.RETOURNE,
+        ),
+    ])
     await s.flush()
+    return m, p, flight, dans_flight, sorti, retourne
 
+
+async def test_moins_sans_force_refuse_sortis_et_flight(db_session, staff):
+    s = db_session
+    m, p, *_ = await _setup_sorti_et_flight(s, staff)
     row = await _ligne(s, p, m)
-    # Le contenu du flight compte dans n mais ne se retire pas par « − ».
-    assert (row.alloues, row.retirable) == (2, False)
+    assert (row.alloues, row.retirables, row.retirables_libres) == (3, 3, 0)
     with pytest.raises(HTTPException) as exc:
         await retirer_unite_modele(p.id, m.id, ModeleStepIn(), s, staff)
+    assert exc.value.status_code == 409
+    assert "reçues ou rangées dans un flight" in exc.value.detail
+
+
+async def test_moins_force_ordre_de_priorite(db_session, staff):
+    s = db_session
+    m, p, flight, dans_flight, sorti, retourne = await _setup_sorti_et_flight(s, staff)
+    libre = await make_equipment(s, "MH libre", modele_id=m.id)
+    await ajouter_unite_modele(p.id, m.id, ModeleStepIn(), s, staff)  # -> libre
+    assert libre.id in await _alloues(s, p)
+    force = ModeleStepIn(force=True)
+
+    # 1. libre ; 2. planifiée dans le flight ; 3. sortie ; 4. retournée.
+    for attendu, restants in (
+        (libre.id, 3), (dans_flight.id, 2), (sorti.id, 1), (retourne.id, 0),
+    ):
+        row = await retirer_unite_modele(p.id, m.id, force, s, staff)
+        assert attendu not in await _alloues(s, p)
+        assert row.alloues == restants
+    # Le flight reste alloué ; l'unité garde son contenant et reste au parc.
+    assert flight.id in await _alloues(s, p)
+    await s.refresh(dans_flight)
+    assert dans_flight.contenant_id == flight.id and not dans_flight.archive
+
+    with pytest.raises(HTTPException) as exc:
+        await retirer_unite_modele(p.id, m.id, force, s, staff)
+    assert exc.value.status_code == 409
+
+
+async def test_moins_refuse_sur_presta_cloturee(db_session, staff):
+    s = db_session
+    m = await _modele(s)
+    await make_equipment(s, "MH clos", modele_id=m.id)
+    p = await _presta(s)
+    await ajouter_unite_modele(p.id, m.id, ModeleStepIn(), s, staff)
+    p.statut = StatutPrestation.TERMINEE
+    await s.flush()
+    row = await _ligne(s, p, m)
+    assert (row.alloues, row.retirables, row.retirables_libres) == (1, 0, 0)
+    for force in (False, True):
+        with pytest.raises(HTTPException) as exc:
+            await retirer_unite_modele(p.id, m.id, ModeleStepIn(force=force), s, staff)
+        assert exc.value.status_code == 409
+
+
+async def test_moins_force_retire_le_tarif_d_une_unite_louee(db_session, staff):
+    s = db_session
+    m = await _modele(s, prix_interne=40)
+    f = Fournisseur(nom=f"Loueur {uuid.uuid4().hex[:6]}")
+    s.add(f)
+    await s.flush()
+    unites = [await make_equipment(s, f"MH loué {i}", modele_id=m.id) for i in range(2)]
+    for u in unites:
+        s.add(EquipmentLocation(equipment_id=u.id, fournisseur_id=f.id))
+    await s.flush()
+    p = await _presta(s)
+    step = ModeleStepIn(fournisseur_id=f.id)
+    await ajouter_unite_modele(p.id, m.id, step, s, staff)
+    await ajouter_unite_modele(p.id, m.id, step, s, staff)
+    # Les deux unités sont sorties : plus de retrait libre.
+    await s.execute(
+        update(AllocationPresta)
+        .where(AllocationPresta.presta_id == p.id)
+        .values(quantite_sortie=1, statut=StatutAllocation.SORTI)
+    )
+    detail = await get_prestation(p.id, staff, s)
+    assert detail.totaux.prix_total == 80
+
+    with pytest.raises(HTTPException):
+        await retirer_unite_modele(p.id, m.id, step, s, staff)
+    row = await retirer_unite_modele(
+        p.id, m.id, ModeleStepIn(fournisseur_id=f.id, force=True), s, staff
+    )
+    assert (row.alloues, row.retirables, row.retirables_libres) == (1, 1, 0)
+    detail = await get_prestation(p.id, staff, s)
+    assert detail.totaux.prix_total == 40
+    # La fiche louée reste au parc, de nouveau disponible.
+    assert row.dispo == 1
+
+
+async def test_delete_allocation_refuse_sur_presta_cloturee(db_session, staff):
+    s = db_session
+    eq = await make_equipment(s, "MH clos DEL")
+    p = await _presta(s)
+    await add_allocation(p.id, AllocationCreate(equipment_id=eq.id), s, staff)
+    alloc = await s.scalar(select(AllocationPresta).where(AllocationPresta.presta_id == p.id))
+    p.statut = StatutPrestation.TERMINEE
+    await s.flush()
+    with pytest.raises(HTTPException) as exc:
+        await remove_allocation(p.id, alloc.id, s, staff)
     assert exc.value.status_code == 409
 
 

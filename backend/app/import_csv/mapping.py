@@ -68,6 +68,8 @@ COLONNES_SPECS: dict[str, str] = {
     "Prix inté": "prix_interne",
     "Prix exté": "prix_externe",
 }
+# Un nom court de modèle laisse de la place au numéro d'unité (« Shure UR4D 12 ») : 24 - 4.
+LONGUEUR_NOM_COURT_MODELE = 20
 CLES_SPECS = ("poids", "longueur", "largeur", "hauteur", "prix_interne", "prix_externe")
 
 
@@ -85,6 +87,7 @@ class ModelePrevu:
     nom: str
     categorie: str
     sous_categorie: str
+    nom_court: str | None
     specs: dict[str, float | None]
     connectiques: list[tuple[str, str, int]]  # (connecteur, "entree"|"sortie", quantite)
     unites: list[UnitePrevue] = field(default_factory=list)
@@ -152,6 +155,7 @@ class _Ligne:
 
     specs: dict[str, float | None]
     connectiques: list[tuple[str, str, int]]
+    nom_court: str | None = None
 
 
 def _nombre(brut: str) -> float | None:
@@ -257,20 +261,30 @@ def lire_dossier(dossier: Path) -> Plan:
 
                 modele = modeles.get(nom)
                 if modele is None:
-                    modele = modeles[nom] = ModelePrevu(nom, categorie, sous_categorie, {}, [])
+                    modele = modeles[nom] = ModelePrevu(
+                        nom, categorie, sous_categorie, None, {}, []
+                    )
                     lignes[nom] = []
                 elif (modele.categorie, modele.sous_categorie) != (categorie, sous_categorie):
                     anomalies.append(
                         f"{source} : « {nom} » déjà classé en {modele.categorie} / "
                         f"{modele.sous_categorie}, classement {categorie} / {sous_categorie} ignoré"
                     )
-                lignes[nom].append(_Ligne(specs, conn))
+                nom_court = cellules.get("Nom court") or None
+                lignes[nom].append(_Ligne(specs, conn, nom_court))
                 modele.unites.append(UnitePrevue(statut, remarque, ticket, avancement, source))
                 ajouter_sc(modele.categorie, modele.sous_categorie)
 
     # Fusion des lignes de chaque modèle.
     for nom, modele in modeles.items():
         rows = lignes[nom]
+        modele.nom_court = _majoritaire([r.nom_court for r in rows], "nom court", nom, anomalies)
+        if modele.nom_court and len(modele.nom_court) > LONGUEUR_NOM_COURT_MODELE:
+            anomalies.append(
+                f"Modèle « {nom} » : nom court « {modele.nom_court} » de plus de "
+                f"{LONGUEUR_NOM_COURT_MODELE} caractères, ignoré"
+            )
+            modele.nom_court = None
         modele.specs = {
             cle: _majoritaire([r.specs[cle] for r in rows], cle, nom, anomalies)
             for cle in CLES_SPECS

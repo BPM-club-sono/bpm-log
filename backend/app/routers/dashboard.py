@@ -373,6 +373,10 @@ async def _activite(db: DbSession) -> list[ActiviteItem]:
         eq = equipments.get(eid) if eid else None
         return eq.nom if eq else "—"
 
+    def eq_court(eid: int | None) -> str | None:
+        eq = equipments.get(eid) if eid else None
+        return eq.nom_court if eq else None
+
     items: list[ActiviteItem] = []
 
     for log in logs:
@@ -383,6 +387,7 @@ async def _activite(db: DbSession) -> list[ActiviteItem]:
                 titre=_SCAN_TITRE[log.type_action],
                 equipment_id=log.equipment_id,
                 equipment_nom=eq_nom(log.equipment_id),
+                equipment_nom_court=eq_court(log.equipment_id),
                 membre_nom=_membre_nom(membres.get(log.membre_id)),
                 contexte=_tronque(log.contexte),
                 date=log.date_scan,
@@ -398,6 +403,7 @@ async def _activite(db: DbSession) -> list[ActiviteItem]:
                 titre="Panne déclarée",
                 equipment_id=t.equipment_id,
                 equipment_nom=eq_nom(t.equipment_id),
+                equipment_nom_court=eq_court(t.equipment_id),
                 membre_nom=_membre_nom(membres.get(t.declare_par_membre_id)),
                 contexte=_tronque(t.description_panne),
                 date=t.date_declaration,
@@ -421,6 +427,7 @@ async def _activite(db: DbSession) -> list[ActiviteItem]:
                 titre=_EVENT_TITRE.get(ev.type, "Activité réparation"),
                 equipment_id=equipment_id,
                 equipment_nom=eq_nom(equipment_id),
+                equipment_nom_court=eq_court(equipment_id),
                 membre_nom=_membre_nom(membres.get(ev.membre_id)),
                 contexte=contexte,
                 date=ev.created_at,

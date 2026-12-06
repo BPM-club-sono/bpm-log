@@ -58,6 +58,7 @@ from app.schemas.inventory import InventaireEntry, VracLock
 from app.security.rbac import RequireAdmin, RequireStaff
 from app.services import barcode, contenants, disponibilite, references, serie
 from app.services.categories import chemins, ids_descendants
+from app.services.recherche import filtre_recherche
 from app.services.specs import effacer_specs_propres
 
 router = APIRouter(tags=["catalogue"])
@@ -318,6 +319,7 @@ async def _build_contenu(db: DbSession, container_id: int) -> list[ContenuChild]
         ContenuChild(
             id=c.id,
             nom=c.nom,
+            nom_court=c.nom_court,
             barcode_uid=c.barcode_uid,
             type=_derive_type(c.id in vrac_ids, c.id in conso_ids),
             statut_actuel=c.statut_actuel,
@@ -441,6 +443,7 @@ async def _build_detail(db: DbSession, eq: Equipment, membre_id: int) -> Equipme
         id=eq.id,
         barcode_uid=eq.barcode_uid,
         nom=eq.nom,
+        nom_court=eq.nom_court,
         categorie_id=eq.categorie_id,
         categorie_nom=categorie.nom if categorie else None,
         modele_id=eq.modele_id,
@@ -500,11 +503,11 @@ async def list_equipments(
     ),
 ) -> list[EquipmentListItem]:
     stmt = select(Equipment).outerjoin(Modele, Modele.id == Equipment.modele_id)
-    if q:
-        like = f"%{q}%"
-        stmt = stmt.where(
-            Equipment.nom.ilike(like) | Equipment.barcode_uid.ilike(like) | Modele.nom.ilike(like)
-        )
+    cond = filtre_recherche(
+        q, Equipment.nom, Equipment.nom_court, Equipment.barcode_uid, Modele.nom, Modele.nom_court
+    )
+    if cond is not None:
+        stmt = stmt.where(cond)
     if categorie_id is not None:
         # Une catégorie couvre aussi ses sous-catégories, à toute profondeur.
         stmt = stmt.where(Equipment.categorie_id.in_(ids_descendants(categorie_id)))
@@ -602,6 +605,7 @@ async def list_equipments(
                 id=eq.id,
                 barcode_uid=eq.barcode_uid,
                 nom=eq.nom,
+                nom_court=eq.nom_court,
                 categorie_id=eq.categorie_id,
                 categorie_nom=cat_map.get(eq.categorie_id) if eq.categorie_id else None,
                 modele_id=eq.modele_id,
@@ -864,11 +868,17 @@ async def creer_equipements(
         if payload.nombre == 1
         else await serie.noms_serie(db, payload.nom, payload.nombre)
     )
+    try:
+        noms_courts = serie.noms_courts_serie(payload.nom, noms, payload.nom_court)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
 
     photos_ecrites: list[str] = []
     eqs: list[Equipment] = []
     try:
-        for nom in noms:
+        for nom, nom_court in zip(noms, noms_courts, strict=True):
             eq_id, reference = await _reserver_reference(db, prefixe)
             photo_chemin: str | None = None
             if photo is not None:
@@ -878,6 +888,7 @@ async def creer_equipements(
                 id=eq_id,
                 barcode_uid=reference,
                 nom=nom,
+                nom_court=nom_court,
                 categorie_id=payload.categorie_id,
                 emplacement_id=(
                     None if payload.contenant_id is not None else payload.emplacement_id
@@ -1003,6 +1014,8 @@ async def update_equipment(
 
     if payload.nom is not None:
         eq.nom = payload.nom
+    if "nom_court" in payload.model_fields_set:
+        eq.nom_court = payload.nom_court
     if payload.modele_id is not None:
         await _appliquer_modele(db, eq, payload.modele_id)
     elif payload.categorie_id is not None and payload.categorie_id != eq.categorie_id:

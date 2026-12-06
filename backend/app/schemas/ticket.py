@@ -51,6 +51,7 @@ class TicketListItem(BaseModel):
     id: int
     equipment_id: int
     equipment_nom: str
+    equipment_nom_court: str | None = None
     equipment_barcode: str
     avancement: AvancementTicket
     description_panne: str | None
@@ -68,6 +69,7 @@ class TicketDetail(BaseModel):
     id: int
     equipment_id: int
     equipment_nom: str
+    equipment_nom_court: str | None = None
     equipment_barcode: str
     avancement: AvancementTicket
     description_panne: str | None

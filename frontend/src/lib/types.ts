@@ -19,6 +19,7 @@ export interface Equipment {
   id: number;
   barcode_uid: string;
   nom: string;
+  nom_court?: string | null;
   categorie_id: number | null;
   emplacement_id: number | null;
   statut_actuel: StatutEquipment;
@@ -111,6 +112,7 @@ export interface SpecsWrite {
 export interface Modele {
   id: number;
   nom: string;
+  nom_court?: string | null;
   marque: string | null;
   categorie_id: number | null;
   categorie_nom?: string | null;
@@ -129,14 +131,20 @@ export interface SerieCreee {
 export interface ModeleDispo {
   modele_id: number;
   nom: string;
+  nom_court?: string | null;
   marque: string | null;
   /** Null = matériel BPM. */
   fournisseur_id: number | null;
   fournisseur_nom: string | null;
+  /** Trigramme du loueur (badge). */
+  fournisseur_code?: string | null;
   dispo: number;
   total: number;
   alloues: number;
-  retirable: boolean;
+  /** Allocations retirables sans risque (planifiées, hors flight alloué). */
+  retirables_libres: number;
+  /** Toutes les allocations retirables (reçues/sorties ou en flight : `force`). */
+  retirables: number;
 }
 
 export interface Emplacement {
@@ -177,16 +185,20 @@ export interface Allocation {
   /** Choix fait à la clôture (null hors clôture ou sans écart). */
   decision_cloture?: ClotureDecision | null;
   equipment_nom: string | null;
+  equipment_nom_court?: string | null;
   equipment_barcode: string | null;
   equipment_externe?: boolean;
   fournisseur_id?: number | null;
   fournisseur_nom?: string | null;
+  /** Trigramme du loueur (badge) ; null s'il n'en a pas. */
+  fournisseur_code?: string | null;
   equipment_contenant_id?: number | null;
   /** Statut actuel de l'unité (signale une unité tombée en panne depuis). */
   equipment_statut?: StatutEquipment | null;
   /** Modèle de l'unité (regroupement par modèle dans la vue détail). */
   equipment_modele_id?: number | null;
   equipment_modele_nom?: string | null;
+  equipment_modele_nom_court?: string | null;
   equipment_modele_marque?: string | null;
   /** Prix (selon le tarif de la prestation) et poids d'une unité. */
   prix_unitaire?: number | null;
@@ -285,6 +297,7 @@ export interface EquipmentListItem {
   id: number;
   barcode_uid: string;
   nom: string;
+  nom_court?: string | null;
   categorie_id: number | null;
   categorie_nom: string | null;
   modele_id?: number | null;
@@ -370,6 +383,7 @@ export interface TicketListItem {
   id: number;
   equipment_id: number;
   equipment_nom: string;
+  equipment_nom_court?: string | null;
   equipment_barcode: string;
   avancement: AvancementTicket;
   description_panne: string | null;
@@ -385,6 +399,7 @@ export interface TicketDetail {
   id: number;
   equipment_id: number;
   equipment_nom: string;
+  equipment_nom_court?: string | null;
   equipment_barcode: string;
   avancement: AvancementTicket;
   description_panne: string | null;
@@ -415,6 +430,7 @@ export interface PathSegment {
 export interface ContenuChild {
   id: number;
   nom: string;
+  nom_court?: string | null;
   barcode_uid: string;
   type: EquipmentType;
   statut_actuel: StatutEquipment;
@@ -426,6 +442,7 @@ export interface EquipmentDetail {
   id: number;
   barcode_uid: string;
   nom: string;
+  nom_court?: string | null;
   categorie_id: number | null;
   categorie_nom: string | null;
   modele_id?: number | null;
@@ -514,6 +531,7 @@ export interface ActiviteItem {
   titre: string;
   equipment_id: number;
   equipment_nom: string;
+  equipment_nom_court?: string | null;
   membre_nom: string | null;
   contexte: string | null;
   date: string;

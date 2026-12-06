@@ -8,6 +8,7 @@ import { Icon } from "@/shared/Icon";
 import { SearchInput } from "@/shared/SearchInput";
 import { ModeleForm } from "./ModeleForm";
 import { ModeleRow } from "./ModeleRow";
+import { correspond } from "@/lib/recherche";
 
 /** Filtre de catégorie : id, « aucune » (modèles sans catégorie) ou tous. */
 type Filtre = "tous" | "aucune" | number;
@@ -77,19 +78,12 @@ export function ModelesPage() {
   }, [categories, filtre]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     // Une catégorie couvre aussi ses sous-catégories, à toute profondeur.
     const dans = typeof filtre === "number" ? descendantsIds(categories, filtre) : null;
     return items.filter((m) => {
       if (filtre === "aucune" && m.categorie_id != null) return false;
       if (dans && (m.categorie_id == null || !dans.has(m.categorie_id))) return false;
-      if (
-        q &&
-        !m.nom.toLowerCase().includes(q) &&
-        !(m.marque ?? "").toLowerCase().includes(q) &&
-        !(m.categorie_chemin ?? "").toLowerCase().includes(q)
-      )
-        return false;
+      if (!correspond(query, m.nom, m.nom_court, m.marque, m.categorie_chemin)) return false;
       return true;
     });
   }, [items, categories, query, filtre]);

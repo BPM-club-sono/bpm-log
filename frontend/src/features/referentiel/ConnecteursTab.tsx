@@ -6,6 +6,7 @@ import { Icon } from "@/shared/Icon";
 import { SearchInput } from "@/shared/SearchInput";
 import { useToast } from "@/shared/Toast";
 import { inputCls, useCanManage, useFail } from "./shared";
+import { correspond } from "@/lib/recherche";
 
 /** Catalogue des connecteurs : recherche, lignes pleine largeur, renommage en place. */
 export function ConnecteursTab() {
@@ -78,8 +79,7 @@ export function ConnecteursTab() {
   }
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? items.filter((c) => c.nom.toLowerCase().includes(q)) : items;
+    return items.filter((c) => correspond(query, c.nom));
   }, [items, query]);
 
   return (

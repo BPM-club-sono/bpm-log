@@ -6,6 +6,7 @@ import { labelCart } from "@/lib/labelCart";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { SearchInput } from "@/shared/SearchInput";
+import { correspond } from "@/lib/recherche";
 
 interface Label {
   equipment: Equipment;
@@ -90,14 +91,10 @@ export function LabelsPage() {
 
   // Tri : panier d'abord, puis recherche.
   const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
     const cartSet = new Set(cartIds);
     return labels
       .filter(
-        ({ equipment }) =>
-          !q ||
-          equipment.nom.toLowerCase().includes(q) ||
-          equipment.barcode_uid.toLowerCase().includes(q),
+        ({ equipment }) => correspond(query, equipment.nom, equipment.barcode_uid),
       )
       .sort((a, b) => {
         const ca = cartSet.has(a.equipment.id) ? 0 : 1;
