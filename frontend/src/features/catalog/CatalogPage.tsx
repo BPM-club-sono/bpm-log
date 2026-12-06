@@ -7,6 +7,7 @@ import { useAuth } from "@/app/AuthContext";
 import { Icon } from "@/shared/Icon";
 import { SearchInput } from "@/shared/SearchInput";
 import { EquipmentRow } from "@/features/equipment/EquipmentRow";
+import { correspond } from "@/lib/recherche";
 
 type Filtre = "tous" | EquipmentType | "externe";
 
@@ -84,17 +85,10 @@ export function CatalogPage() {
   }
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return equipments.filter((e) => {
       if (filtre === "externe" && !e.externe) return false;
       if (filtre !== "tous" && filtre !== "externe" && e.type !== filtre) return false;
-      if (
-        q &&
-        !e.nom.toLowerCase().includes(q) &&
-        !e.barcode_uid.toLowerCase().includes(q) &&
-        !(e.modele_nom ?? "").toLowerCase().includes(q)
-      )
-        return false;
+      if (!correspond(query, e.nom, e.barcode_uid, e.modele_nom)) return false;
       return true;
     });
   }, [equipments, query, filtre]);

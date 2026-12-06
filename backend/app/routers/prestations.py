@@ -52,6 +52,7 @@ from app.security.rbac import RequireStaff
 from app.services import contenants, disponibilite
 from app.services.locations_rendues import TriLocations, trier_locations_rendues
 from app.services.prestation_statut import recalculer_statut, statut_derive
+from app.services.recherche import filtre_recherche
 from app.services.totaux_presta import calculer_totaux, defiger_allocations, figer_allocations
 
 router = APIRouter(prefix="/prestations", tags=["prestations"])
@@ -681,9 +682,8 @@ async def list_modeles_presta(
 ) -> list[ModeleDispo]:
     presta = await _get_presta_or_404(db, presta_id)
     stmt = select(Modele).order_by(Modele.nom)
-    if q and q.strip():
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(Modele.nom.ilike(like) | Modele.marque.ilike(like)).limit(20)
+    if (cond := filtre_recherche(q, Modele.nom, Modele.marque)) is not None:
+        stmt = stmt.where(cond).limit(20)
     else:
         stmt = stmt.where(
             Modele.id.in_(

@@ -58,6 +58,7 @@ from app.schemas.inventory import InventaireEntry, VracLock
 from app.security.rbac import RequireAdmin, RequireStaff
 from app.services import barcode, contenants, disponibilite, references, serie
 from app.services.categories import chemins, ids_descendants
+from app.services.recherche import filtre_recherche
 from app.services.specs import effacer_specs_propres
 
 router = APIRouter(tags=["catalogue"])
@@ -500,11 +501,8 @@ async def list_equipments(
     ),
 ) -> list[EquipmentListItem]:
     stmt = select(Equipment).outerjoin(Modele, Modele.id == Equipment.modele_id)
-    if q:
-        like = f"%{q}%"
-        stmt = stmt.where(
-            Equipment.nom.ilike(like) | Equipment.barcode_uid.ilike(like) | Modele.nom.ilike(like)
-        )
+    if (cond := filtre_recherche(q, Equipment.nom, Equipment.barcode_uid, Modele.nom)) is not None:
+        stmt = stmt.where(cond)
     if categorie_id is not None:
         # Une catégorie couvre aussi ses sous-catégories, à toute profondeur.
         stmt = stmt.where(Equipment.categorie_id.in_(ids_descendants(categorie_id)))

@@ -13,6 +13,7 @@ from app.schemas.equipment import ModeleCreate, ModeleRead, ModeleUpdate
 from app.security.rbac import RequireAdmin, RequireStaff
 from app.services.categories import chemin, chemins
 from app.services.erreurs import modele_or_404
+from app.services.recherche import filtre_recherche
 
 router = APIRouter(tags=["modeles"])
 
@@ -62,9 +63,8 @@ async def list_modeles(
         .group_by(Modele.id, Categorie.nom)
         .order_by(Modele.nom)
     )
-    if q and q.strip():
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(Modele.nom.ilike(like) | Modele.marque.ilike(like))
+    if (cond := filtre_recherche(q, Modele.nom, Modele.marque)) is not None:
+        stmt = stmt.where(cond)
     rows = await db.execute(stmt)
     tous_chemins = await chemins(db)
     return [
