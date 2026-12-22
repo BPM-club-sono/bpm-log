@@ -29,8 +29,8 @@ def valide_periode(debut: date | None, fin: date | None) -> None:
 class EquipmentCreatePresta(EquipmentCreate):
     """Création de fiches depuis une prestation : chaque fiche est allouée aussitôt.
 
-    `quantite_allouee` ne vaut que pour un vrac/consommable (quantité par fiche) ;
-    un unitaire s'alloue toujours à l'unité.
+    `quantite_allouee` ne vaut que pour un matériel compté (quantité par fiche) ;
+    une unité s'alloue toujours à l'unité.
     """
 
     quantite_allouee: int = Field(default=1, ge=1)

@@ -20,7 +20,7 @@ Enum type_action_scan {
   Scan_Entree
   Scan_Sortie
   Changement_Statut
-  Inventaire_Vrac
+  Comptage
 }
 
 Enum avancement_ticket {
@@ -204,7 +204,7 @@ Table equipments {
   nom varchar // ex: 'Lyre Beam 7R', 'Ampli Crown XTi'
   nom_court varchar(24) [null, note: 'Libellé court facultatif des listes (téléphone) ; affiché à la place du nom, jamais calculé. Saisi (pas hérité du modèle) ; numéroté comme le nom en création en série']
   categorie_id integer [note: 'Recopiée du modèle quand modele_id est renseigné']
-  modele_id integer [note: 'Obligatoire à la création d\'un item unitaire (hors vrac, consommable, flight et location). Nullable pour l\'existant']
+  modele_id integer [note: 'Obligatoire à la création d\'un item unitaire (hors matériel compté, flight et location). Nullable pour l\'existant']
   emplacement_id integer
   contenant_id integer [note: 'Self-FK — rangé DANS un autre équipement (flight). Exclusif avec emplacement_id']
   est_contenant boolean [default: false, note: 'Flight/contenant : seul un équipement marqué peut recevoir du contenu']
@@ -222,39 +222,26 @@ Table equipments {
   remarque text [null]
 }
 
-// Entité dépendante (spécialisation) — n'existe que si l'équipement est une caisse de vrac
+// Entité dépendante (spécialisation) — n'existe que si l'équipement se compte en quantité
+// (câbles d'un flight, rouleaux de barnier). Sans elle, un équipement est une unité.
 // Sa PK est aussi FK vers equipments, ce qui en fait une entité faible au sens MCD
-Table equipments_vrac {
-  equipment_id integer [primary key, note: 'FK et PK — dépend de equipments']
-  quantite_theorique integer [note: 'Nombre théorique d\'unités dans la caisse (ex: 20 câbles XLR)']
+Table equipments_quantite {
+  equipment_id integer [primary key, note: 'FK et PK — dépend de equipments. Exclut modele_id et est_contenant (vérifié par l\'API)']
+  quantite_attendue integer [null, note: 'Combien il devrait y en avoir (ex: 40 câbles) ; NULL quand la question n\'a pas de sens. CHECK >= 0']
+  seuil_alerte integer [null, note: 'Stock bas à ce nombre ou en dessous ; NULL = jamais. CHECK >= 0']
+  unite varchar(40) [null, note: 'ex: rouleaux, câbles']
 }
 
-// Inventaires vrac historisés — qui a constaté quoi, quand (état réel ≠ théorique)
-// stock_actuel = quantite_theorique + Σ deltas, mais on garde chaque constat
-Table inventaires_vrac {
+// Mouvements signés, jamais modifiés — quantité actuelle = Σ deltas, départ compris.
+// Commutatifs : l'ordre d'arrivée des saisies hors ligne ne change pas le résultat
+Table mouvements_quantite {
   id integer [primary key, increment]
-  equipment_id integer [note: 'La caisse de vrac concernée']
-  membre_id integer
-  delta integer [note: 'Variation unitaire constatée (ex: -2). Commutatif pour la sync']
-  presta_id integer [note: 'Nullable — contexte de presta si applicable']
-  note text
-  date timestamp
-}
-
-// Lock d'inventaire vrac : une seule session ouverte à la fois par caisse
-Table inventory_locks {
-  equipment_id integer [primary key, note: 'FK et PK — une caisse = au plus un lock']
-  membre_id integer
-  acquired_at timestamp
-  expires_at timestamp [note: 'TTL 2h, libération auto']
-}
-
-// Entité dépendante (spécialisation) — consommables (gaffer, piles, scotch...)
-Table equipments_consommable {
-  equipment_id integer [primary key, note: 'FK et PK — dépend de equipments']
-  stock_actuel integer
-  seuil_alerte integer [note: 'Déclenche une alerte visuelle / push sous ce seuil']
-  unite varchar [note: 'ex: rouleau, pile, mètre']
+  equipment_id integer [not null, note: 'ON DELETE CASCADE']
+  membre_id integer [null, note: 'NULL = quantité reprise, auteur inconnu']
+  delta integer [not null, note: 'ex: -2']
+  presta_id integer [null, note: 'Contexte de presta si applicable']
+  note text [null]
+  date timestamp [not null]
 }
 
 Table tickets_reparation {
@@ -316,7 +303,7 @@ Table fournisseurs {
 }
 
 // Entité dépendante (spécialisation) — n'existe que si l'équipement est du matériel loué à l'externe
-// Sa PK est aussi FK vers equipments, même pattern que equipments_vrac
+// Sa PK est aussi FK vers equipments, même pattern que equipments_quantite
 Table equipments_location {
   equipment_id integer [primary key, note: 'FK et PK — dépend de equipments']
   fournisseur_id integer
@@ -340,7 +327,7 @@ Table allocations_presta {
   id integer [primary key, increment]
   presta_id integer
   equipment_id integer
-  quantite integer [default: 1, note: 'Prévu. Utile pour consommables / vrac alloués en lot']
+  quantite integer [default: 1, note: 'Prévu. Toujours 1 pour une unité ; un matériel compté s\'alloue en nombre']
   quantite_sortie integer [default: 0, note: 'Pointé en sortie (deltas presta_check)']
   quantite_retournee integer [default: 0, note: 'Pointé au retour (deltas presta_check)']
   statut statut_allocation
@@ -367,20 +354,13 @@ Ref: equipments.contenant_id > equipments.id
 Ref: equipments.created_by_membre_id > membres.id
 Ref: emplacements.parent_id > emplacements.id
 
-// Relation faible : equipments_vrac dépend totalement de equipments
-Ref: equipments_vrac.equipment_id - equipments.id
+// Relation faible : equipments_quantite dépend totalement de equipments
+Ref: equipments_quantite.equipment_id - equipments.id
 
-// Relation faible : equipments_consommable dépend totalement de equipments
-Ref: equipments_consommable.equipment_id - equipments.id
-
-// Inventaires vrac : historisation des constats sur une caisse
-Ref: inventaires_vrac.equipment_id > equipments_vrac.equipment_id
-Ref: inventaires_vrac.membre_id > membres.id
-Ref: inventaires_vrac.presta_id > prestations.id
-
-// Lock d'inventaire (relation faible vers la caisse vrac)
-Ref: inventory_locks.equipment_id - equipments_vrac.equipment_id
-Ref: inventory_locks.membre_id > membres.id
+// Mouvements de quantité : qui a compté quoi, quand
+Ref: mouvements_quantite.equipment_id > equipments_quantite.equipment_id [delete: cascade]
+Ref: mouvements_quantite.membre_id > membres.id
+Ref: mouvements_quantite.presta_id > prestations.id
 
 Ref: tickets_reparation.equipment_id > equipments.id
 Ref: tickets_reparation.declare_par_membre_id > membres.id

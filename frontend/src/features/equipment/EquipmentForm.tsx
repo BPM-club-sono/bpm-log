@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { NomCourtField } from "@/shared/NomCourtField";
 import { api, ApiError } from "@/lib/api";
 import { compressImage } from "@/lib/image";
+import { QUANTITE_VIDE, versApi } from "@/lib/quantite";
 import type {
   Categorie,
   Emplacement,
   EquipmentListItem,
-  EquipmentType,
   Fournisseur,
   Modele,
   SerieCreee,
@@ -15,23 +15,15 @@ import { PREFIXE_EXTERNE, PREFIXE_INTERNE } from "@/lib/barcode";
 import { BarcodeInput } from "@/shared/BarcodeInput";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
-import { ExterneFields, Field } from "./EquipmentDetailPage";
+import { Field } from "@/shared/Field";
+import { ExterneFields } from "./EquipmentDetailPage";
+import { CaseOption, QuantiteFields } from "./QuantiteFields";
 import { ModeleField } from "./ModeleField";
 import { RangementField, type RangementMode } from "./RangementField";
 import { CategorieSelect } from "@/shared/CategorieSelect";
 
 const inputCls =
   "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
-
-/** Choix du formulaire : « flight » = équipement standard marqué contenant (est_contenant). */
-type FormType = EquipmentType | "flight";
-
-const TYPES: { value: FormType; label: string }[] = [
-  { value: "standard", label: "Standard" },
-  { value: "vrac", label: "Vrac" },
-  { value: "consommable", label: "Consommable" },
-  { value: "flight", label: "Flight" },
-];
 
 interface EquipmentFormProps {
   /** Coche « location externe » par défaut (contexte presta externe). */
@@ -48,7 +40,7 @@ interface EquipmentFormProps {
 }
 
 /**
- * Formulaire complet de création d'équipement (tous types).
+ * Formulaire complet de création d'équipement.
  * Réutilisé tel quel par la page « Nouvel équipement » et par la modale
  * d'ajout de matériel à une prestation.
  */
@@ -62,7 +54,9 @@ export function EquipmentForm({
 }: EquipmentFormProps) {
   const [nom, setNom] = useState(modeleDefault?.nom ?? nomDefault);
   const [nomCourt, setNomCourt] = useState("");
-  const [type, setType] = useState<FormType>("standard");
+  const [flight, setFlight] = useState(false);
+  const [compter, setCompter] = useState(false);
+  const [comptage, setComptage] = useState(QUANTITE_VIDE);
   const [categorieId, setCategorieId] = useState<number | "">("");
   const [modele, setModele] = useState<Modele | null>(modeleDefault);
   const [rangementMode, setRangementMode] =
@@ -74,10 +68,6 @@ export function EquipmentForm({
   const [quantite, setQuantite] = useState(1);
   const [nombre, setNombre] = useState(1);
   const [apercu, setApercu] = useState<string[]>([]);
-  const [quantiteTheo, setQuantiteTheo] = useState(0);
-  const [stock, setStock] = useState(0);
-  const [seuil, setSeuil] = useState(0);
-  const [unite, setUnite] = useState("");
   const [externe, setExterne] = useState(externeDefault);
   const [fournisseurId, setFournisseurId] = useState<number | "">("");
   const [nouveauFournisseur, setNouveauFournisseur] = useState("");
@@ -117,16 +107,15 @@ export function EquipmentForm({
     setPhotoPreview(file ? URL.createObjectURL(file) : null);
   }
 
-  // Item unitaire à nous : il porte son modèle (ajout en nombre aux prestas).
-  // Un vrac/conso n'en a pas ; un flight ou une location peuvent s'en passer.
-  const avecModele = type === "standard" || type === "flight";
-  const modeleRequis = type === "standard" && !externe;
-  // Création en série : seulement pour un item unitaire standard.
-  const nbExemplaires =
-    type === "standard" ? Math.max(1, Math.floor(nombre) || 1) : 1;
+  // Une fiche = un objet, sauf si on compte. Un objet à nous porte son modèle (ajout en
+  // nombre aux prestas) ; un flight ou une location peuvent s'en passer.
+  const unite = !flight && !compter;
+  const avecModele = !compter;
+  const modeleRequis = unite && !externe;
+  // Création en série : seulement pour des objets unitaires.
+  const nbExemplaires = unite ? Math.max(1, Math.floor(nombre) || 1) : 1;
   const serie = nbExemplaires > 1;
-  const avecQuantite =
-    !!prestaId && (type === "vrac" || type === "consommable");
+  const avecQuantite = !!prestaId && compter;
 
   // Aperçu des noms qui seront créés (le serveur décide de la numérotation).
   useEffect(() => {
@@ -173,9 +162,8 @@ export function EquipmentForm({
       const body: Record<string, unknown> = {
         nom: nom.trim(),
         nom_court: nomCourt.trim() || null,
-        // « Flight » = équipement standard marqué contenant.
-        type: type === "flight" ? "standard" : type,
-        est_contenant: type === "flight",
+        est_contenant: flight,
+        quantite: compter ? versApi(comptage) : null,
         categorie_id: categorieId === "" ? null : categorieId,
         modele_id: avecModele && modele ? modele.id : null,
         externe,
@@ -187,12 +175,6 @@ export function EquipmentForm({
         body.emplacement_id = emplacementId === "" ? null : emplacementId;
       }
       if (overrideBarcode && barcode && !serie) body.barcode_uid = barcode;
-      if (type === "vrac") body.quantite_theorique = quantiteTheo;
-      if (type === "consommable") {
-        body.stock_actuel = stock;
-        body.seuil_alerte = seuil;
-        body.unite = unite || null;
-      }
       if (externe) {
         if (nouveauFournisseur.trim())
           body.fournisseur_nom = nouveauFournisseur.trim();
@@ -274,7 +256,7 @@ export function EquipmentForm({
         )}
       </div>
 
-      {type === "standard" && (
+      {unite && (
         <Field label="Nombre d'exemplaires">
           <input
             type="number"
@@ -285,6 +267,27 @@ export function EquipmentForm({
           />
         </Field>
       )}
+
+      <div>
+        <CaseOption
+          label="Flight (peut contenir du matériel)"
+          checked={flight}
+          onChange={(v) => {
+            setFlight(v);
+            if (v) setCompter(false);
+          }}
+        />
+        <CaseOption
+          label="Compter la quantité"
+          aide="Une fiche pour plusieurs objets : câbles d'un flight, rouleaux de barnier…"
+          checked={compter}
+          onChange={(v) => {
+            setCompter(v);
+            if (v) setFlight(false);
+          }}
+        />
+        {compter && <QuantiteFields value={comptage} onChange={setComptage} avecDepart />}
+      </div>
 
       {avecQuantite && (
         <Field label="Quantité à allouer">
@@ -297,22 +300,6 @@ export function EquipmentForm({
           />
         </Field>
       )}
-
-      <Field label="Type">
-        <div className="grid grid-cols-2 gap-2">
-          {TYPES.map((t) => (
-            <button
-              key={t.value}
-              type="button"
-              onClick={() => setType(t.value)}
-              data-on={type === t.value}
-              className="h-10 rounded-xl border border-line-strong text-sm font-medium data-[on=true]:border-accent-fg data-[on=true]:bg-accent-soft data-[on=true]:text-accent-fg"
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </Field>
 
       {avecModele && (
         <Field label={modeleRequis ? "Modèle" : "Modèle (optionnel)"}>
@@ -347,45 +334,6 @@ export function EquipmentForm({
         emplacements={emplacements}
         flights={containers.filter((c) => c.est_contenant)}
       />
-
-      {type === "vrac" && (
-        <Field label="Quantité théorique">
-          <input
-            type="number"
-            value={quantiteTheo}
-            onChange={(e) => setQuantiteTheo(Number(e.target.value))}
-            className={inputCls}
-          />
-        </Field>
-      )}
-      {type === "consommable" && (
-        <>
-          <Field label="Stock initial">
-            <input
-              type="number"
-              value={stock}
-              onChange={(e) => setStock(Number(e.target.value))}
-              className={inputCls}
-            />
-          </Field>
-          <Field label="Seuil d'alerte">
-            <input
-              type="number"
-              value={seuil}
-              onChange={(e) => setSeuil(Number(e.target.value))}
-              className={inputCls}
-            />
-          </Field>
-          <Field label="Unité">
-            <input
-              value={unite}
-              onChange={(e) => setUnite(e.target.value)}
-              placeholder="rouleaux, m, …"
-              className={inputCls}
-            />
-          </Field>
-        </>
-      )}
 
       <Field label="Remarque (facultatif)">
         <textarea

@@ -15,9 +15,7 @@ from app.deps import CurrentUser, DbSession
 from app.models import (
     AllocationPresta,
     Equipment,
-    EquipmentConsommable,
     EquipmentLocation,
-    EquipmentVrac,
     Fournisseur,
     LogScan,
     Modele,
@@ -49,7 +47,7 @@ from app.schemas.prestation import (
     valide_periode,
 )
 from app.security.rbac import RequireStaff
-from app.services import contenants, disponibilite
+from app.services import contenants, disponibilite, quantites
 from app.services.locations_rendues import TriLocations, trier_locations_rendues
 from app.services.prestation_statut import recalculer_statut, statut_derive
 from app.services.recherche import filtre_recherche
@@ -96,11 +94,11 @@ def _allocation_read(
     )
 
 
-async def _standard_descendant_ids(db: DbSession, root_id: int) -> list[int]:
-    """Ids des descendants *standard* (hors vrac/conso) d'un contenant.
+async def _unites_descendantes(db: DbSession, root_id: int) -> list[int]:
+    """Ids des unités rangées dans un contenant, à toute profondeur.
 
     Parcours en largeur borné : on descend par tous les enfants mais on n'alloue
-    que les items standard (un vrac/conso garde sa propre logique de quantité).
+    que les unités (un matériel compté s'alloue par nombre, pas avec sa caisse).
     """
     collected: list[int] = []
     frontier = [root_id]
@@ -120,27 +118,8 @@ async def _standard_descendant_ids(db: DbSession, root_id: int) -> list[int]:
         if not child_ids:
             break
         seen.update(child_ids)
-        vrac = {
-            e
-            for (e,) in (
-                await db.execute(
-                    select(EquipmentVrac.equipment_id).where(
-                        EquipmentVrac.equipment_id.in_(child_ids)
-                    )
-                )
-            ).all()
-        }
-        conso = {
-            e
-            for (e,) in (
-                await db.execute(
-                    select(EquipmentConsommable.equipment_id).where(
-                        EquipmentConsommable.equipment_id.in_(child_ids)
-                    )
-                )
-            ).all()
-        }
-        collected.extend(c for c in child_ids if c not in vrac and c not in conso)
+        comptes = await quantites.ids_comptes(db, child_ids)
+        collected.extend(c for c in child_ids if c not in comptes)
         frontier = child_ids
     return collected
 
@@ -165,22 +144,6 @@ async def _get_presta_or_404(db: DbSession, presta_id: int) -> Prestation:
             status_code=status.HTTP_404_NOT_FOUND, detail="Prestation introuvable."
         )
     return presta
-
-
-async def _ids_quantitatifs(db: DbSession, ids: list[int]) -> set[int]:
-    """Parmi `ids`, les vrac/consommables : des quantités, pas des unités, donc
-    hors règle de chevauchement des périodes."""
-    if not ids:
-        return set()
-    vrac = await db.execute(
-        select(EquipmentVrac.equipment_id).where(EquipmentVrac.equipment_id.in_(ids))
-    )
-    conso = await db.execute(
-        select(EquipmentConsommable.equipment_id).where(
-            EquipmentConsommable.equipment_id.in_(ids)
-        )
-    )
-    return {e for (e,) in vrac.all()} | {e for (e,) in conso.all()}
 
 
 def _fmt_conflits(conflits: list[tuple[str, str]]) -> str:
@@ -307,9 +270,9 @@ async def update_prestation(
             )
         ).all()
         noms = dict(rows)
-        quantitatifs = await _ids_quantitatifs(db, list(noms))
+        comptes = await quantites.ids_comptes(db, list(noms))
         occ = await disponibilite.occupations(
-            db, presta, [eid for eid in noms if eid not in quantitatifs]
+            db, presta, [eid for eid in noms if eid not in comptes]
         )
         if occ:
             raise HTTPException(
@@ -359,7 +322,7 @@ async def add_allocation(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Équipement introuvable."
         )
-    if data.quantite > 1 and not await _ids_quantitatifs(db, [equipment.id]):
+    if data.quantite > 1 and not await quantites.ids_comptes(db, [equipment.id]):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Un équipement unitaire s'alloue à l'unité : crée plusieurs exemplaires.",
@@ -378,7 +341,7 @@ async def add_allocation(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"« {equipment.nom} » est {raison} : il ne peut pas être alloué.",
             )
-        if not await _ids_quantitatifs(db, [equipment.id]):
+        if not await quantites.ids_comptes(db, [equipment.id]):
             occ = await disponibilite.occupations(db, presta, [equipment.id])
             if occ:
                 raise HTTPException(
@@ -402,7 +365,7 @@ async def add_allocation(
     # sauf les items hors service ou déjà pris ailleurs, comptés pour prévenir l'UI.
     contenu_ignore = 0
     if data.inclure_contenu:
-        descendant_ids = await _standard_descendant_ids(db, data.equipment_id)
+        descendant_ids = await _unites_descendantes(db, data.equipment_id)
         if descendant_ids:
             enfants = (
                 await db.scalars(select(Equipment).where(Equipment.id.in_(descendant_ids)))
@@ -470,7 +433,7 @@ async def creer_et_allouer(
     """Crée N fiches et les alloue à la prestation, en une seule transaction."""
     presta = await _get_presta_or_404(db, presta_id)
     payload = lire_donnees(donnees, EquipmentCreatePresta)
-    if payload.quantite_allouee > 1 and payload.type == "standard":
+    if payload.quantite_allouee > 1 and payload.quantite is None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Un équipement unitaire s'alloue à l'unité : crée plusieurs exemplaires.",
@@ -479,13 +442,13 @@ async def creer_et_allouer(
     eqs = await creer_equipements(db, payload, user, image)
     # Les photos sont écrites : tout échec à partir d'ici doit les effacer.
     try:
-        quantitatifs = await _ids_quantitatifs(db, [e.id for e in eqs])
+        comptes = await quantites.ids_comptes(db, [e.id for e in eqs])
         for eq in eqs:
             db.add(
                 AllocationPresta(
                     presta_id=presta.id,
                     equipment_id=eq.id,
-                    quantite=payload.quantite_allouee if eq.id in quantitatifs else 1,
+                    quantite=payload.quantite_allouee if eq.id in comptes else 1,
                     statut=StatutAllocation.PLANIFIE,
                 )
             )
@@ -749,7 +712,7 @@ async def ajouter_unite_modele(
 ) -> ModeleDispo:
     """« + » : alloue une unité libre du modèle, choisie par le serveur.
 
-    Ordre de choix : unités en vrac d'abord (on n'ouvre pas un flight pour une
+    Ordre de choix : unités hors flight d'abord (on n'ouvre pas un flight pour une
     lyre), puis par nom et référence — déterministe, l'unité exacte se règle de
     toute façon au scan de sortie.
     """

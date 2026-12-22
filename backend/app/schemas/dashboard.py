@@ -22,7 +22,7 @@ class ParcStats(BaseModel):
     pourcentage_sante: int
     tickets_ouverts: int
     tickets_non_assignes: int
-    consommables_sous_seuil: int
+    stocks_bas: int
 
 
 class PrestationCourante(BaseModel):

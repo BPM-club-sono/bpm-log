@@ -12,8 +12,8 @@ from app.deps import CurrentUser, DbSession
 from app.models import (
     AllocationPresta,
     Equipment,
-    EquipmentConsommable,
     EquipmentLocation,
+    EquipmentQuantite,
     EvenementTicket,
     LogScan,
     Membre,
@@ -35,12 +35,13 @@ from app.schemas.dashboard import (
     PrestationApercu,
     PrestationCourante,
 )
+from app.services import quantites
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
 _ACTIVITE_LIMIT = 40
 
-# Types de scan retenus dans le fil (l'inventaire vrac est exclu).
+# Types de scan retenus dans le fil (le comptage est exclu).
 _SCAN_CATEGORIE = {
     TypeActionScan.SCAN_ENTREE: "scan",
     TypeActionScan.SCAN_SORTIE: "scan",
@@ -101,11 +102,14 @@ async def _parc_stats(db: DbSession) -> ParcStats:
             TicketReparation.avancement != AvancementTicket.RESOLU,
         )
     )
-    consommables_sous_seuil = await db.scalar(
-        select(func.count(EquipmentConsommable.equipment_id)).where(
-            EquipmentConsommable.stock_actuel <= EquipmentConsommable.seuil_alerte
-        )
+    # Même périmètre que la liste du Parc ouverte par cette ligne : hors archives.
+    comptes = await db.scalars(
+        select(EquipmentQuantite)
+        .join(Equipment, Equipment.id == EquipmentQuantite.equipment_id)
+        .where(EquipmentQuantite.seuil_alerte.is_not(None), Equipment.archive.is_(False))
     )
+    actuelles = await quantites.actuelles(db)
+    stocks_bas = sum(quantites.lire(q, actuelles[q.equipment_id]).stock_bas for q in comptes)
 
     return ParcStats(
         total_actif=total_actif,
@@ -116,7 +120,7 @@ async def _parc_stats(db: DbSession) -> ParcStats:
         pourcentage_sante=pourcentage,
         tickets_ouverts=int(tickets_ouverts or 0),
         tickets_non_assignes=int(tickets_non_assignes or 0),
-        consommables_sous_seuil=int(consommables_sous_seuil or 0),
+        stocks_bas=stocks_bas,
     )
 
 

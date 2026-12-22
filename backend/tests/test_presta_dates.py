@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy import delete, update
 
-from app.models import AllocationPresta, InventaireVrac, Prestation
+from app.models import AllocationPresta, MouvementQuantite, Prestation
 from app.models.enums import StatutPrestation, TypePrestation
 from app.routers.dashboard import _prestation_courante
 from app.routers.prestations import update_prestation
@@ -21,7 +21,7 @@ from app.schemas.prestation import PrestationCreate, PrestationUpdate
 
 async def _clear_prestations(session) -> None:
     # On dénoue les FK avant de vider la table (tout est rollbacké ensuite).
-    await session.execute(update(InventaireVrac).values(presta_id=None))
+    await session.execute(update(MouvementQuantite).values(presta_id=None))
     await session.execute(delete(AllocationPresta))
     await session.execute(delete(Prestation))
     await session.flush()

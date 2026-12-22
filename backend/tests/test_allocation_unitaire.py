@@ -1,4 +1,4 @@
-"""Un item unitaire s'alloue à l'unité ; seuls vrac et consommables ont une quantité."""
+"""Un item unitaire s'alloue à l'unité ; seul le matériel compté s'alloue en nombre."""
 
 from datetime import date
 
@@ -6,7 +6,7 @@ import pytest
 from conftest import make_equipment
 from fastapi import HTTPException
 
-from app.models import EquipmentVrac, Membre, Prestation
+from app.models import EquipmentQuantite, Membre, Prestation
 from app.models.enums import TypePrestation
 from app.routers.prestations import add_allocation
 from app.schemas.prestation import AllocationCreate
@@ -45,9 +45,9 @@ async def test_unitaire_refuse_maj_quantite_superieure_a_1(db_session, staff):
     assert exc.value.status_code == 422
 
 
-async def test_vrac_accepte_quantite(db_session, staff):
+async def test_materiel_compte_accepte_quantite(db_session, staff):
     caisse = await make_equipment(db_session, "XLR")
-    db_session.add(EquipmentVrac(equipment_id=caisse.id, quantite_theorique=20))
+    db_session.add(EquipmentQuantite(equipment_id=caisse.id, quantite_attendue=20))
     await db_session.flush()
     p = await _presta(db_session)
     res = await add_allocation(

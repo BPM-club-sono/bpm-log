@@ -8,6 +8,8 @@
 > - §0 acte « Auth : JWT + WebAuthn » — remplacé par l'OIDC via authentik
 >   (cf. [adr/0002-auth-authentik.md](adr/0002-auth-authentik.md) et
 >   [authentik-sso.md](authentik-sso.md)).
+> - Le vrac et les consommables (§2, §3.3) ne font plus qu'un, sans verrou
+>   d'inventaire (cf. [adr/0003-quantite-unique.md](adr/0003-quantite-unique.md)).
 > - §9 « Prochaines étapes immédiates » décrit la création du backend et du
 >   frontend, faite depuis.
 >

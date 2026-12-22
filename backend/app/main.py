@@ -15,7 +15,6 @@ from app.routers import (
     dashboard,
     equipment,
     fournisseurs,
-    inventory,
     membres,
     modeles,
     notifications,
@@ -58,7 +57,6 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(equipment.router, prefix="/api")
 app.include_router(fournisseurs.router, prefix="/api")
-app.include_router(inventory.router, prefix="/api")
 app.include_router(membres.router, prefix="/api")
 app.include_router(modeles.router, prefix="/api")
 app.include_router(notifications.router, prefix="/api")

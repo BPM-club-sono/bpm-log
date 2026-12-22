@@ -265,8 +265,7 @@ class Equipment(Base):
     prix_externe: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False))
     remarque: Mapped[str | None] = mapped_column(Text)
 
-    vrac: Mapped[EquipmentVrac | None] = relationship(back_populates="equipment", uselist=False)
-    consommable: Mapped[EquipmentConsommable | None] = relationship(
+    quantite: Mapped[EquipmentQuantite | None] = relationship(
         back_populates="equipment", uselist=False
     )
     # Arbre des contenants (adjacency list) : contenant = parent, contenu = enfants.
@@ -276,51 +275,41 @@ class Equipment(Base):
     contenu: Mapped[list[Equipment]] = relationship(back_populates="contenant")
 
 
-class EquipmentVrac(Base):
-    __tablename__ = "equipments_vrac"
+class EquipmentQuantite(Base):
+    """N'existe que si l'équipement se compte (câbles d'un flight, rouleaux de barnier).
+    Sans cette ligne, un équipement est une unité. Règles : services/quantites.py."""
+
+    __tablename__ = "equipments_quantite"
+    __table_args__ = (
+        CheckConstraint("quantite_attendue >= 0", name="ck_equipments_quantite_attendue"),
+        CheckConstraint("seuil_alerte >= 0", name="ck_equipments_quantite_seuil"),
+    )
 
     equipment_id: Mapped[int] = mapped_column(ForeignKey("equipments.id"), primary_key=True)
-    quantite_theorique: Mapped[int] = mapped_column(Integer, default=0)
-
-    equipment: Mapped[Equipment] = relationship(back_populates="vrac")
-
-
-class EquipmentConsommable(Base):
-    __tablename__ = "equipments_consommable"
-
-    equipment_id: Mapped[int] = mapped_column(ForeignKey("equipments.id"), primary_key=True)
-    stock_actuel: Mapped[int] = mapped_column(Integer, default=0)
-    seuil_alerte: Mapped[int] = mapped_column(Integer, default=0)
+    # Combien il devrait y en avoir ; NULL quand la question n'a pas de sens.
+    quantite_attendue: Mapped[int | None] = mapped_column(Integer)
+    # Prévenir à ce nombre ou en dessous ; NULL = jamais.
+    seuil_alerte: Mapped[int | None] = mapped_column(Integer)
     unite: Mapped[str | None] = mapped_column(String(40))
 
-    equipment: Mapped[Equipment] = relationship(back_populates="consommable")
+    equipment: Mapped[Equipment] = relationship(back_populates="quantite")
 
 
-class InventaireVrac(Base):
-    __tablename__ = "inventaires_vrac"
+class MouvementQuantite(Base):
+    """Mouvements signés, jamais modifiés : leur somme EST la quantité actuelle."""
+
+    __tablename__ = "mouvements_quantite"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     equipment_id: Mapped[int] = mapped_column(
-        ForeignKey("equipments_vrac.equipment_id"), index=True
+        ForeignKey("equipments_quantite.equipment_id", ondelete="CASCADE"), index=True
     )
-    membre_id: Mapped[int] = mapped_column(ForeignKey("membres.id"))
+    # NULL : quantité reprise d'un équipement dont on ignore l'auteur.
+    membre_id: Mapped[int | None] = mapped_column(ForeignKey("membres.id"))
     delta: Mapped[int] = mapped_column(Integer)
     presta_id: Mapped[int | None] = mapped_column(ForeignKey("prestations.id"))
     note: Mapped[str | None] = mapped_column(Text)
     date: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-
-class InventoryLock(Base):
-    __tablename__ = "inventory_locks"
-
-    equipment_id: Mapped[int] = mapped_column(
-        ForeignKey("equipments_vrac.equipment_id"), primary_key=True
-    )
-    membre_id: Mapped[int] = mapped_column(ForeignKey("membres.id"))
-    acquired_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class TicketReparation(Base):

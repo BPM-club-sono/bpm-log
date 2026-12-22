@@ -8,9 +8,9 @@ Une unité n'est pas allouable si :
 
 Le chevauchement ne concerne que les prestations **datées des deux côtés** : une
 prestation sans date ne bloque rien et n'est bloquée par rien. Une prestation
-sans `date_fin` dure un jour (`date_debut`). Vrac et consommables ne sont pas
-concernés (des quantités, pas des unités) : à l'appelant de ne passer que des
-items unitaires à `occupations`.
+sans `date_fin` dure un jour (`date_debut`). Le matériel compté en
+quantité n'est pas concerné : à l'appelant de ne passer que des unités à
+`occupations`.
 """
 
 from collections.abc import Iterable

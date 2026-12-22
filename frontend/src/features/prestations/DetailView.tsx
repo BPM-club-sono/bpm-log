@@ -185,7 +185,7 @@ export function DetailView({
 
       <Feuille ouverte={showModal} titre="Ajouter du matériel" onFermer={() => setShowModal(false)}>
             <p className="mb-3 text-xs text-fg-muted">
-              Crée une fiche (tous types) et l'alloue automatiquement à la
+              Crée une fiche et l'alloue automatiquement à la
               prestation.
             </p>
             <EquipmentForm

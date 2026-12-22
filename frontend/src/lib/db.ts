@@ -6,6 +6,8 @@ export type SyncItemType =
   | "ticket_reparation"
   | "log_scan"
   | "presta_check"
+  | "quantite_delta"
+  // Noms d'avant la fusion : plus jamais créés, mais une file peut encore en contenir.
   | "vrac_delta"
   | "conso_delta"
   | "deplacement";

@@ -23,9 +23,9 @@ from app.models import (
     Categorie,
     Emplacement,
     Equipment,
-    EquipmentConsommable,
-    EquipmentVrac,
+    EquipmentQuantite,
     Membre,
+    MouvementQuantite,
     Prestation,
     UserAuth,
 )
@@ -36,7 +36,7 @@ from app.models.enums import (
     StatutPrestation,
     TypePrestation,
 )
-from app.services import barcode, references
+from app.services import barcode, quantites, references
 
 
 async def seed_admin(email: str, nom: str, prenom: str) -> None:
@@ -183,22 +183,19 @@ async def seed_demo_prestation() -> None:
         print(f"Prestation de démo « Nuketown 2026 » créée avec {added} allocations.")
 
 
-# Caisses vrac de démo : (nom, catégorie idx, emplacement idx, qté théorique)
-_DEMO_VRAC = [
-    ("Caisse câbles XLR 3m", 3, 1, 50),
-    ("Caisse multipaires", 3, 1, 12),
-]
-
-# Consommables de démo : (nom, cat idx, emp idx, stock, seuil, unité)
-_DEMO_CONSO = [
-    ("Gaffer noir 50mm", 3, 0, 24, 5, "rouleau"),
-    ("Piles AA", 0, 0, 40, 12, "pile"),
-    ("Colliers Rilsan", 3, 0, 3, 20, "sachet"),
+# Matériel compté de démo :
+# (nom, cat idx, emp idx, quantité, nombre attendu, seuil d'alerte, unité)
+_DEMO_COMPTES = [
+    ("Flight câbles XLR 3m", 3, 1, 47, 50, None, "câbles"),
+    ("Flight multipaires", 3, 1, 12, 12, None, None),
+    ("Barnier", 2, 0, 3, None, 5, "rouleaux"),
+    ("Gaffer noir 50mm", 3, 0, 24, None, 5, "rouleaux"),
+    ("Piles AA", 0, 0, 40, None, 12, "piles"),
 ]
 
 
 async def seed_demo_inventaire() -> None:
-    """Crée des caisses vrac et des consommables de démonstration (idempotent)."""
+    """Crée du matériel compté en quantité pour la démonstration (idempotent)."""
     async with async_session_factory() as db:
         cats = {
             c.nom: c
@@ -207,27 +204,8 @@ async def seed_demo_inventaire() -> None:
         emps = list((await db.scalars(select(Emplacement).order_by(Emplacement.id))).all())
         cat_list = [cats.get(nom) for nom, _ in _DEMO_CATEGORIES]
 
-        vrac_n = 0
-        for nom, cat_idx, emp_idx, theorique in _DEMO_VRAC:
-            existing = await db.scalar(select(Equipment).where(Equipment.nom == nom))
-            if existing is not None:
-                continue
-            eq_id, reference = await references.reserver(db, barcode.PREFIXE_INTERNE)
-            eq = Equipment(
-                id=eq_id,
-                nom=nom,
-                barcode_uid=reference,
-                categorie_id=cat_list[cat_idx].id if cat_list[cat_idx] else None,
-                emplacement_id=emps[emp_idx].id if emp_idx < len(emps) else None,
-                statut_actuel=StatutEquipment.FONCTIONNEL,
-            )
-            db.add(eq)
-            await db.flush()
-            db.add(EquipmentVrac(equipment_id=eq.id, quantite_theorique=theorique))
-            vrac_n += 1
-
-        conso_n = 0
-        for nom, cat_idx, emp_idx, stock, seuil, unite in _DEMO_CONSO:
+        ajoutes = 0
+        for nom, cat_idx, emp_idx, quantite, attendue, seuil, unite in _DEMO_COMPTES:
             existing = await db.scalar(select(Equipment).where(Equipment.nom == nom))
             if existing is not None:
                 continue
@@ -243,17 +221,23 @@ async def seed_demo_inventaire() -> None:
             db.add(eq)
             await db.flush()
             db.add(
-                EquipmentConsommable(
+                EquipmentQuantite(
                     equipment_id=eq.id,
-                    stock_actuel=stock,
+                    quantite_attendue=attendue,
                     seuil_alerte=seuil,
                     unite=unite,
                 )
             )
-            conso_n += 1
+            await db.flush()
+            db.add(
+                MouvementQuantite(
+                    equipment_id=eq.id, delta=quantite, note=quantites.NOTE_DEPART
+                )
+            )
+            ajoutes += 1
 
         await db.commit()
-        print(f"Inventaire de démo : {vrac_n} caisses vrac, {conso_n} consommables ajoutés.")
+        print(f"Inventaire de démo : {ajoutes} équipements comptés ajoutés.")
 
 
 def main() -> None:

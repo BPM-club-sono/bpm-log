@@ -21,7 +21,7 @@ class TypeActionScan(enum.StrEnum):
     SCAN_ENTREE = "Scan_Entree"
     SCAN_SORTIE = "Scan_Sortie"
     CHANGEMENT_STATUT = "Changement_Statut"
-    INVENTAIRE_VRAC = "Inventaire_Vrac"
+    COMPTAGE = "Comptage"
 
 
 class AvancementTicket(enum.StrEnum):

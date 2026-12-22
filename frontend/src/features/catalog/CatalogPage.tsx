@@ -13,11 +13,11 @@ import {
   ETATS,
   filtrerParc,
   lireCategorie,
-  lireEtat,
-  pucesCategories,
+  lireEtats,
   type FiltreCategorie,
   type FiltreEtat,
 } from "./filtreParc";
+import { MenuFiltres } from "./MenuFiltres";
 
 export function CatalogPage() {
   const { user } = useAuth();
@@ -31,11 +31,10 @@ export function CatalogPage() {
   const [categories, setCategories] = useState<Categorie[]>([]);
   // Filtres dans l'URL : le retour depuis une fiche les retrouve.
   const categorie = lireCategorie(params.get("categorie"));
-  const etat = lireEtat(params.get("etat"));
-  const archived = etat === "archives";
-  const [etatsOuverts, setEtatsOuverts] = useState(false);
-  // Un filtre actif ne se cache jamais.
-  const montrerEtats = etatsOuverts || etat !== null;
+  const etatParam = params.get("etat");
+  const etats = useMemo(() => lireEtats(etatParam), [etatParam]);
+  const archived = etats.includes("archives");
+  const [menuOuvert, setMenuOuvert] = useState(false);
 
   useEffect(() => {
     // Sans les catégories (première ouverture hors ligne), la liste reste utilisable.
@@ -88,25 +87,41 @@ export function CatalogPage() {
     setParams(next, { replace: true });
   }, [modeleParam, loading, equipments, params, setParams]);
 
-  function poser(cle: "categorie" | "etat", valeur: string | null) {
+  function poser(filtres: { categorie?: FiltreCategorie; etats?: FiltreEtat[] }) {
     const next = new URLSearchParams(params);
-    if (valeur === null) next.delete(cle);
-    else next.set(cle, valeur);
+    const ecrire = (cle: string, valeur: string) =>
+      valeur ? next.set(cle, valeur) : next.delete(cle);
+    if (filtres.categorie !== undefined)
+      ecrire("categorie", filtres.categorie === "toutes" ? "" : String(filtres.categorie));
+    if (filtres.etats) ecrire("etat", filtres.etats.join(","));
     setParams(next, { replace: true });
   }
-  const choisirCategorie = (c: FiltreCategorie) =>
-    poser("categorie", c === "toutes" ? null : String(c));
-  const choisirEtat = (e: FiltreEtat) => poser("etat", e === etat ? null : e);
 
+  const filtres = useMemo(() => ({ categorie, etats, q: query }), [categorie, etats, query]);
   const filtered = useMemo(
-    () => filtrerParc(equipments, categories, { categorie, etat, q: query }),
-    [equipments, categories, categorie, etat, query],
+    () => filtrerParc(equipments, categories, filtres),
+    [equipments, categories, filtres],
   );
-  const { lignee, choix } = useMemo(
-    () => pucesCategories(categories, equipments, categorie),
-    [categories, equipments, categorie],
-  );
-  const sansCategorie = equipments.some((e) => e.categorie_id === null);
+  // Ce qui est actif reste visible sur la page et s'y retire d'un toucher.
+  const actifs = [
+    ...(categorie === "toutes"
+      ? []
+      : [
+          {
+            cle: "categorie",
+            label:
+              categorie === "aucune"
+                ? "Sans catégorie"
+                : (categories.find((c) => c.id === categorie)?.nom ?? "Catégorie"),
+            retirer: () => poser({ categorie: "toutes" }),
+          },
+        ]),
+    ...ETATS.filter((e) => etats.includes(e.value)).map((e) => ({
+      cle: e.value as string,
+      label: e.label,
+      retirer: () => poser({ etats: etats.filter((x) => x !== e.value) }),
+    })),
+  ];
 
   return (
     <div className="space-y-4">
@@ -148,61 +163,59 @@ export function CatalogPage() {
         />
         <button
           type="button"
-          aria-label="Filtrer"
+          aria-label={
+            actifs.length === 0
+              ? "Filtrer"
+              : `Filtrer, ${actifs.length} filtre${actifs.length > 1 ? "s actifs" : " actif"}`
+          }
           title="Filtrer"
-          aria-expanded={montrerEtats}
-          onClick={() => {
-            if (etat !== null) poser("etat", null);
-            setEtatsOuverts(!montrerEtats);
-          }}
-          className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl border transition-colors ${
-            montrerEtats
+          aria-haspopup="dialog"
+          onClick={() => setMenuOuvert(true)}
+          className={`relative flex h-11 w-11 flex-none items-center justify-center rounded-xl border transition-colors ${
+            actifs.length > 0
               ? "border-accent-fg bg-accent-soft text-accent-fg"
               : "border-line-strong hover:bg-surface-muted"
           }`}
         >
           <Icon name="filter_list" className="text-2xl" />
+          {actifs.length > 0 && (
+            <span
+              aria-hidden
+              className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold tabular-nums text-accent-on"
+            >
+              {actifs.length}
+            </span>
+          )}
         </button>
       </div>
 
-      <div className="space-y-1">
-        {montrerEtats && (
-          <Puces label="État du matériel">
-            {ETATS.map((e) => (
-              <Puce key={e.value} active={etat === e.value} onClick={() => choisirEtat(e.value)}>
-                {e.label}
-              </Puce>
-            ))}
-          </Puces>
-        )}
-        <Puces label="Catégorie" toutVoir={lignee.length === 0}>
-          {lignee.length === 0 && (
-            <Puce active={categorie === "toutes"} onClick={() => choisirCategorie("toutes")}>
-              Tous
-            </Puce>
-          )}
-          {lignee.map((c) => (
+      {actifs.length > 0 && (
+        <Puces label="Filtres actifs">
+          {actifs.map((a) => (
             <Puce
-              key={c.id}
+              key={a.cle}
               active
               retirable
-              onClick={() => choisirCategorie(c.parent_id ?? "toutes")}
+              aria-label={`Retirer le filtre ${a.label}`}
+              onClick={a.retirer}
             >
-              {c.nom}
+              {a.label}
             </Puce>
           ))}
-          {choix.map((c) => (
-            <Puce key={c.id} active={false} onClick={() => choisirCategorie(c.id)}>
-              {c.nom}
-            </Puce>
-          ))}
-          {lignee.length === 0 && sansCategorie && categories.length > 0 && (
-            <Puce active={categorie === "aucune"} onClick={() => choisirCategorie("aucune")}>
-              Sans catégorie
-            </Puce>
-          )}
         </Puces>
-      </div>
+      )}
+
+      <MenuFiltres
+        ouvert={menuOuvert}
+        onFermer={() => setMenuOuvert(false)}
+        equipments={equipments}
+        categories={categories}
+        filtres={filtres}
+        chargement={loading}
+        onCategorie={(c) => poser({ categorie: c })}
+        onEtats={(e) => poser({ etats: e })}
+        onEffacer={() => poser({ categorie: "toutes", etats: [] })}
+      />
 
       {loading && equipments.length === 0 && <Squelette vignette />}
 
@@ -214,6 +227,15 @@ export function CatalogPage() {
         <div className="flex flex-col items-center gap-2 py-12 text-fg-muted">
           <Icon name="inventory_2" className="text-4xl" />
           <p className="text-sm">Aucun équipement trouvé.</p>
+          {actifs.length > 0 && (
+            <button
+              type="button"
+              onClick={() => poser({ categorie: "toutes", etats: [] })}
+              className="h-11 text-sm font-medium text-accent-fg"
+            >
+              Effacer les filtres
+            </button>
+          )}
         </div>
       )}
 

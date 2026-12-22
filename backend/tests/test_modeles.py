@@ -34,6 +34,7 @@ from app.routers.prestations import (
 )
 from app.schemas.equipment import EquipmentCreate, EquipmentUpdate, ModeleUpdate
 from app.schemas.prestation import AllocationCreate, ModeleStepIn, PrestationUpdate
+from app.schemas.quantite import QuantiteCreate
 
 
 @pytest.fixture
@@ -329,14 +330,16 @@ async def test_modele_obligatoire_a_la_creation(db_session, staff):
     with pytest.raises(HTTPException) as exc:
         await create_equipment(EquipmentCreate(nom="Lyre sans modèle"), staff, s)
     assert exc.value.status_code == 422
-    # Exemptés : flight, location, vrac, consommable.
+    # Exemptés : flight, location, matériel compté.
     await create_equipment(EquipmentCreate(nom="Flight", est_contenant=True), staff, s)
     await create_equipment(
         EquipmentCreate(nom="Loué", externe=True, fournisseur_nom=f"L {uuid.uuid4().hex[:6]}"),
         staff,
         s,
     )
-    await create_equipment(EquipmentCreate(nom="Câbles", type="vrac"), staff, s)
+    await create_equipment(
+        EquipmentCreate(nom="Câbles", quantite=QuantiteCreate(depart=5)), staff, s
+    )
 
 
 async def test_categorie_suit_le_modele(db_session, staff):

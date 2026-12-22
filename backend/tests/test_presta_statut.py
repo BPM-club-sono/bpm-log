@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from conftest import make_equipment
 from sqlalchemy import delete, select, update
 
-from app.models import AllocationPresta, Equipment, InventaireVrac, Prestation
+from app.models import AllocationPresta, Equipment, MouvementQuantite, Prestation
 from app.models.enums import StatutAllocation, StatutPrestation, TypePrestation
 from app.routers.prestations import add_allocation, remove_allocation, rouvrir_prestation
 from app.routers.sync import _apply_presta_check
@@ -24,7 +24,7 @@ from app.services.prestation_statut import statut_derive
 
 
 async def _clear_prestations(session) -> None:
-    await session.execute(update(InventaireVrac).values(presta_id=None))
+    await session.execute(update(MouvementQuantite).values(presta_id=None))
     await session.execute(delete(AllocationPresta))
     await session.execute(delete(Prestation))
     await session.flush()

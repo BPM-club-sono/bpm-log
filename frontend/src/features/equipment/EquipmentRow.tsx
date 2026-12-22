@@ -35,38 +35,16 @@ export function EquipmentRow({ item: e }: { item: EquipmentListItem }) {
 }
 
 function Preview({ item }: { item: EquipmentListItem }) {
-  if (item.vrac) {
-    const v = item.vrac;
+  const q = item.quantite;
+  if (q) {
     return (
-      <p className="mt-0.5 text-sm text-fg-muted">
-        <span className="font-semibold tabular-nums text-fg">{v.quantite_actuelle}</span>
-        /{v.quantite_theorique}
-        {v.ecart !== 0 && (
-          <span className={v.ecart > 0 ? "text-success-fg" : "text-danger-fg"}>
-            {" "}
-            ({v.ecart > 0 ? `+${v.ecart}` : v.ecart})
-          </span>
-        )}
-        {v.locked && (
-          <span className="ml-1">
-            <Icon name="lock" className="text-sm align-middle" />
-          </span>
-        )}
-      </p>
-    );
-  }
-  if (item.conso) {
-    const c = item.conso;
-    return (
-      <p className="mt-0.5 text-sm text-fg-muted">
-        <span
-          className={`font-semibold tabular-nums ${c.en_alerte ? "text-warning-fg" : "text-fg"}`}
-        >
-          {c.stock_actuel}
-        </span>
-        {c.unite ? ` ${c.unite}` : ""} · seuil {c.seuil_alerte}
-        {c.en_alerte && (
-          <span className="ml-2 font-medium text-warning-fg">Stock bas</span>
+      <p className="mt-0.5 truncate text-sm text-fg-muted">
+        <span className="font-semibold tabular-nums text-fg">{q.actuelle}</span>
+        {q.quantite_attendue !== null && ` sur ${q.quantite_attendue}`}
+        {q.unite && ` ${q.unite}`}
+        {q.stock_bas && <span className="ml-2 font-medium text-warning-fg">Stock bas</span>}
+        {!!q.ecart && q.ecart < 0 && (
+          <span className="ml-2 font-medium text-danger-fg">Manque {-q.ecart}</span>
         )}
       </p>
     );

@@ -40,10 +40,8 @@ function eq(id: number, nom: string, extra: Partial<EquipmentListItem> = {}): Eq
     emplacement_nom: null,
     statut_actuel: "Fonctionnel",
     photo_url: null,
-    type: "standard",
     externe: false,
-    vrac: null,
-    conso: null,
+    quantite: null,
     ...extra,
   };
 }

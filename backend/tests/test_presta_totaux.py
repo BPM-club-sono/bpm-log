@@ -14,7 +14,7 @@ from app.models import (
     AllocationPresta,
     Connecteur,
     Connectique,
-    EquipmentVrac,
+    EquipmentQuantite,
     Membre,
     Modele,
     Prestation,
@@ -102,10 +102,10 @@ async def test_totaux_interne_externe(db_session, staff):
     assert (t.tarif, t.prix_total) == ("externe", 100)
 
 
-async def test_totaux_vrac_quantite(db_session, staff):
+async def test_totaux_materiel_compte(db_session, staff):
     s = db_session
     caisse = await make_equipment(s, "Câbles XLR", poids=0.5, prix_interne=1)
-    s.add(EquipmentVrac(equipment_id=caisse.id, quantite_theorique=20))
+    s.add(EquipmentQuantite(equipment_id=caisse.id, quantite_attendue=20))
     await s.flush()
     p = await _presta(s)
     await _allouer(s, staff, p, caisse, quantite=10)

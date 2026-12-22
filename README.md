@@ -2,7 +2,7 @@
 
 Application web de gestion du parc matériel du **BPM**, club son et lumière.
 Elle sert à scanner le matériel (QR / code-barres), suivre les tickets de panne,
-préparer les prestations et tenir les stocks vrac et consommables.
+préparer les prestations et tenir les stocks de matériel compté.
 
 C'est une **PWA offline-first** : les technicien·nes s'en servent sur téléphone,
 souvent en régie ou en camion, sans réseau. Toute action faite hors ligne est

@@ -21,7 +21,7 @@ Les URL n'ont pas changé ; `/gestion` est la seule nouvelle. `shared/onglets.ts
 - **Le même mot partout** : le raccourci, l'onglet et le titre portent le même nom.
 - **Trois niveaux au plus**, et chaque écran profond nomme son parent dans le lien de retour.
 - **Le fréquent à l'écran, le rare derrière une porte nommée** : la liste du matériel monte le plus haut possible, ce qui sert une fois par mois est dans Gérer.
-- **On filtre par ce qu'est l'objet** (Lights, Son, Structure › Prolyte…), pas par la façon dont la base le compte (unité, vrac, consommable).
+- **On filtre par ce qu'est l'objet** (Lights, Son, Structure › Prolyte…), jamais par la façon dont on le compte. Tout tient dans un menu ouvert par l'icône à droite de la recherche : choisir une catégorie y fait apparaître ses sous-catégories, l'état se cumule, et le bouton du bas dit combien de fiches restent. Sur la page, seuls les filtres actifs s'affichent, et se retirent d'un toucher.
 - **L'exception ressort** : « Fonctionnel » n'a pas de badge dans les listes.
 
 Scanner est un écart assumé à la règle d'Apple « la barre sert à naviguer, pas à agir » : c'est un écran à part entière, et le geste le plus fréquent sur le terrain.
@@ -73,6 +73,7 @@ V4 posait quatre tuiles en haut du Parc (Rangement, Modèles, Étiquettes, Fiche
 - Fournisseurs se trouve mieux dans Gérer (8 sur 8) que dans Prestations (5 sur 8).
 - **Filtres** : les cinq tâches du type « montre seulement les ponts Prolyte » échouaient toutes avec Standard, Vrac, Consommables : 0 sur 20, contre 15 sur 20 avec les catégories (P1).
 - Après le test, l'affichage des filtres a changé et **n'a pas été retesté** : toutes les catégories sont visibles sur deux lignes, puis une seule ligne une fois le choix fait. Premier matériel à 248 px, 204 px avec un filtre.
+- Ensuite, les catégories sont passées dans le menu des filtres, **sans nouveau test** : premier matériel à 144 px, contre un toucher de plus pour filtrer.
 - Reste à traiter : pour enregistrer un matériel neuf, 17 testeurs sur 20 ouvrent d'abord Scanner, où rien ne le propose.
 
 ### Limites

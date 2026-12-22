@@ -7,19 +7,17 @@ import { syncEngine } from "@/lib/syncEngine";
 import { labelCart } from "@/lib/labelCart";
 import { refreshEquipmentMirror } from "@/lib/equipmentMirror";
 import { compressImage } from "@/lib/image";
+import { versApi, type SaisieQuantite } from "@/lib/quantite";
 import type {
   Categorie,
-  ConsoPreview,
   ContenuChild,
   Emplacement,
   EquipmentDetail,
   EquipmentListItem,
   Fournisseur,
   Modele,
-  InventaireEntry,
   PathSegment,
   StatutEquipment,
-  VracDetailInfo,
 } from "@/lib/types";
 import { PREFIXE_INTERNE, decomposer } from "@/lib/barcode";
 import { useAuth } from "@/app/AuthContext";
@@ -35,7 +33,9 @@ import { RangementField, type RangementMode } from "./RangementField";
 import { CategorieSelect } from "@/shared/CategorieSelect";
 import { Retour } from "@/shared/Retour";
 import { Squelette } from "@/shared/Squelette";
-import { Saut } from "@/shared/Saut";
+import { Field } from "@/shared/Field";
+import { QuantiteBlock } from "./QuantiteBlock";
+import { CaseOption, QuantiteFields } from "./QuantiteFields";
 
 const STATUTS: { value: StatutEquipment; label: string }[] = [
   { value: "Fonctionnel", label: "Fonctionnel" },
@@ -44,12 +44,6 @@ const STATUTS: { value: StatutEquipment; label: string }[] = [
   { value: "Perdu", label: "Perdu" },
   { value: "Reforme", label: "Réformé" },
 ];
-
-const TYPE_LABEL: Record<string, string> = {
-  standard: "Standard",
-  vrac: "Vrac",
-  consommable: "Consommable",
-};
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString("fr-FR", {
@@ -185,18 +179,12 @@ export function EquipmentDetailPage() {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
-          <span className="inline-flex items-center gap-1">
-            <Icon name="label" className="text-sm" />
-            {TYPE_LABEL[eq.type]}
-          </span>
-          {eq.externe && (
-            <span className="inline-flex items-center gap-1">
-              <Icon name="local_shipping" className="text-sm" />
-              Location externe
-            </span>
-          )}
-        </div>
+        {eq.externe && (
+          <p className="flex items-center gap-1 text-xs text-fg-muted">
+            <Icon name="local_shipping" className="text-sm" />
+            Location externe
+          </p>
+        )}
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
           {eq.modele_nom && (
             <Info
@@ -241,6 +229,8 @@ export function EquipmentDetailPage() {
         </dl>
       </div>
 
+      {eq.quantite && <QuantiteBlock equipmentId={equipmentId} quantite={eq.quantite} />}
+
       <div className="grid grid-cols-2 gap-2">
         <Button
           variant="ghost"
@@ -279,11 +269,6 @@ export function EquipmentDetailPage() {
         equipmentId={equipmentId} modeleNom={eq.modele_nom ?? null} />
 
       {eq.contenu && eq.contenu.length > 0 && <ContenuBlock contenu={eq.contenu} />}
-
-      {eq.vrac && (
-        <VracBlock equipmentId={equipmentId} vrac={eq.vrac} onChange={load} />
-      )}
-      {eq.conso && <ConsoBlock equipmentId={equipmentId} conso={eq.conso} />}
 
       <ActivityTimeline tickets={eq.tickets} scans={eq.scans} />
     </div>
@@ -475,254 +460,6 @@ function MoveBlock({
 }
 
 // --------------------------------------------------------------------------- //
-// Bloc vrac (verrou + delta + historique)
-// --------------------------------------------------------------------------- //
-function VracBlock({
-  equipmentId,
-  vrac,
-  onChange,
-}: {
-  equipmentId: number;
-  vrac: VracDetailInfo;
-  onChange: () => Promise<void>;
-}) {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "Admin";
-  const [local, setLocal] = useState<VracDetailInfo>(vrac);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  useEffect(() => setLocal(vrac), [vrac]);
-
-  const lock = local.lock;
-  const canCount = lock?.is_mine ?? false;
-
-  async function acquire() {
-    setBusy(true);
-    setErr(null);
-    try {
-      await api(`/vrac/${equipmentId}/lock`, { method: "POST" });
-      await onChange();
-    } catch (e) {
-      setErr(
-        e instanceof ApiError && e.status === 409
-          ? "Caisse déjà verrouillée par un autre membre."
-          : "Impossible de prendre le verrou (hors ligne ?).",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function release() {
-    setBusy(true);
-    try {
-      await api(`/vrac/${equipmentId}/lock`, { method: "DELETE" });
-      await onChange();
-    } catch {
-      setErr("Impossible de libérer le verrou.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function applyDelta(delta: number) {
-    if (!canCount) return;
-    const optimistic: InventaireEntry = {
-      id: -Date.now(),
-      membre_id: user?.id ?? 0,
-      membre_nom: user
-        ? [user.prenom, user.nom].filter(Boolean).join(" ") || user.email
-        : null,
-      delta,
-      note: null,
-      presta_id: null,
-      date: new Date().toISOString(),
-    };
-    setLocal((p) => ({
-      ...p,
-      quantite_actuelle: p.quantite_actuelle + delta,
-      ecart: p.ecart + delta,
-      historique: [optimistic, ...p.historique],
-    }));
-    await syncEngine.enqueue("vrac_delta", { equipment_id: equipmentId, delta });
-  }
-
-  return (
-    <section className="space-y-4 border-t border-line pt-5">
-      <h2 className="titre-section">Inventaire vrac</h2>
-      {err && <p className="text-sm text-danger-fg">{err}</p>}
-
-      <div className="py-2 text-center">
-        <p className="text-sm text-fg-muted">Quantité actuelle</p>
-        <p className="my-1 text-5xl font-bold tabular-nums">
-          <Saut valeur={local.quantite_actuelle}>{local.quantite_actuelle}</Saut>
-        </p>
-        <p className="text-sm text-fg-muted">
-          {local.quantite_theorique} théorique ·{" "}
-          <span
-            className={
-              local.ecart === 0
-                ? "text-fg-muted"
-                : local.ecart > 0
-                  ? "text-success-fg"
-                  : "text-danger-fg"
-            }
-          >
-            {local.ecart > 0 ? `+${local.ecart}` : local.ecart} d'écart
-          </span>
-        </p>
-        <div className="mt-5 flex items-center justify-center gap-4">
-          <button
-            type="button"
-            onClick={() => void applyDelta(-1)}
-            aria-label="Retirer une unité"
-            disabled={!canCount}
-            className="touche flex h-14 w-14 items-center justify-center rounded-full border border-line text-fg disabled:opacity-30"
-          >
-            <Icon name="remove" className="text-2xl" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void applyDelta(+1)}
-            aria-label="Ajouter une unité"
-            disabled={!canCount}
-            className="touche flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on disabled:opacity-30"
-          >
-            <Icon name="add" className="text-2xl" />
-          </button>
-        </div>
-      </div>
-
-      {!canCount ? (
-        <div className="space-y-2">
-          {lock ? (
-            <p className="text-sm text-fg-muted">
-              <Icon name="lock" className="mr-1 text-base" />
-              Verrouillée par {lock.membre_nom ?? "un autre membre"} jusqu'à{" "}
-              {formatDate(lock.expires_at)}.
-            </p>
-          ) : (
-            <p className="text-sm text-fg-muted">
-              Prenez le verrou pour démarrer une session d'inventaire.
-            </p>
-          )}
-          <Button
-            onClick={() => void acquire()}
-            loading={busy}
-            disabled={!!lock && !isAdmin}
-            className="w-full"
-          >
-            <Icon name="lock_open" className="text-base" />
-            Prendre le verrou
-          </Button>
-        </div>
-      ) : (
-        <Button
-          variant="ghost"
-          onClick={() => void release()}
-          loading={busy}
-          className="w-full"
-        >
-          <Icon name="check" className="text-base" />
-          Terminer et libérer
-        </Button>
-      )}
-
-      {local.historique.length > 0 && (
-        <div className="divide-y divide-line">
-          {local.historique.map((h) => (
-            <div
-              key={h.id}
-              className="flex items-center justify-between gap-3 py-2 text-sm"
-            >
-              <div className="min-w-0">
-                <p className="truncate">{h.membre_nom ?? "—"}</p>
-                <p className="text-xs text-fg-muted">{formatDate(h.date)}</p>
-              </div>
-              <span
-                className={`shrink-0 font-semibold tabular-nums ${
-                  h.delta > 0 ? "text-success-fg" : "text-danger-fg"
-                }`}
-              >
-                {h.delta > 0 ? `+${h.delta}` : h.delta}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-// --------------------------------------------------------------------------- //
-// Bloc consommable (réappro +/-)
-// --------------------------------------------------------------------------- //
-function ConsoBlock({
-  equipmentId,
-  conso,
-}: {
-  equipmentId: number;
-  conso: ConsoPreview;
-}) {
-  const [local, setLocal] = useState<ConsoPreview>(conso);
-  useEffect(() => setLocal(conso), [conso]);
-
-  async function applyDelta(delta: number) {
-    const next = Math.max(0, local.stock_actuel + delta);
-    if (next === local.stock_actuel) return;
-    setLocal((p) => ({
-      ...p,
-      stock_actuel: next,
-      en_alerte: next <= p.seuil_alerte,
-    }));
-    await syncEngine.enqueue("conso_delta", { equipment_id: equipmentId, delta });
-  }
-
-  return (
-    <section className="space-y-4 border-t border-line pt-5">
-      <h2 className="titre-section">Stock consommable</h2>
-      <div className="py-2 text-center">
-        <p className="text-sm text-fg-muted">Stock actuel</p>
-        <p
-          className={`my-1 text-5xl font-bold tabular-nums ${
-            local.en_alerte ? "text-danger-fg" : ""
-          }`}
-        >
-          <Saut valeur={local.stock_actuel}>{local.stock_actuel}</Saut>
-          {local.unite ? <span className="text-lg"> {local.unite}</span> : null}
-        </p>
-        <p className="text-sm text-fg-muted">
-          seuil {local.seuil_alerte}
-          {local.en_alerte && (
-            <span className="ml-1 font-medium text-danger-fg">à réapprovisionner</span>
-          )}
-        </p>
-        <div className="mt-5 flex items-center justify-center gap-4">
-          <button
-            type="button"
-            onClick={() => void applyDelta(-1)}
-            aria-label="Retirer une unité"
-            disabled={local.stock_actuel <= 0}
-            className="touche flex h-14 w-14 items-center justify-center rounded-full border border-line text-fg disabled:opacity-30"
-          >
-            <Icon name="remove" className="text-2xl" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void applyDelta(+1)}
-            aria-label="Ajouter une unité"
-            className="touche flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on"
-          >
-            <Icon name="add" className="text-2xl" />
-          </button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// --------------------------------------------------------------------------- //
 // Timeline d'activité unifiée (scans + réparations)
 // --------------------------------------------------------------------------- //
 const AVANCEMENT_LABEL: Record<string, string> = {
@@ -789,8 +526,8 @@ function scanLabel(typeAction: string, contexte: string | null): {
         icon: "swap_horiz",
         accent: "bg-accent",
       };
-    case "Inventaire_Vrac":
-      return { title: "Inventaire vrac", icon: "inventory_2", accent: "bg-accent" };
+    case "Comptage":
+      return { title: "Comptage", icon: "inventory_2", accent: "bg-accent" };
     default:
       return { title: typeAction, icon: "qr_code_2", accent: "bg-accent" };
   }
@@ -917,14 +654,16 @@ function EditForm({
     eq.contenant_id ? "contenant" : "emplacement",
   );
   const [contenantId, setContenantId] = useState<number | "">(eq.contenant_id ?? "");
-  const [estContenant, setEstContenant] = useState(eq.est_contenant);
+  const [estContenant, setEstContenant] = useState(!!eq.est_contenant);
   const [containers, setContainers] = useState<EquipmentListItem[]>([]);
   const [statut, setStatut] = useState<StatutEquipment>(eq.statut_actuel);
-  const [quantiteTheo, setQuantiteTheo] = useState<number>(
-    eq.vrac?.quantite_theorique ?? 0,
-  );
-  const [seuil, setSeuil] = useState<number>(eq.conso?.seuil_alerte ?? 0);
-  const [unite, setUnite] = useState<string>(eq.conso?.unite ?? "");
+  const [compter, setCompter] = useState(!!eq.quantite);
+  const [quantite, setQuantite] = useState<SaisieQuantite>({
+    depart: "",
+    attendue: String(eq.quantite?.quantite_attendue ?? ""),
+    seuil: String(eq.quantite?.seuil_alerte ?? ""),
+    unite: eq.quantite?.unite ?? "",
+  });
   const [externe, setExterne] = useState(eq.externe);
   const [fournisseurId, setFournisseurId] = useState<number | "">(
     eq.location?.fournisseur_id ?? "",
@@ -1041,6 +780,15 @@ function EditForm({
   }
 
   async function save() {
+    if (
+      eq.quantite &&
+      !compter &&
+      !window.confirm(
+        `Ne plus compter « ${eq.nom} » ? La fiche représentera un seul objet, et l'historique du comptage sera effacé.`,
+      )
+    ) {
+      return;
+    }
     setSaving(true);
     setErr(null);
     try {
@@ -1053,7 +801,7 @@ function EditForm({
         remarque: remarque.trim(),
       };
       // Avec un modèle, la catégorie suit la sienne : on n'envoie que le modèle.
-      if (modele) body.modele_id = modele.id;
+      if (modele && !compter) body.modele_id = modele.id;
       else body.categorie_id = categorieId === "" ? null : categorieId;
       // Rangement : emplacement fixe OU contenant (exclusifs côté serveur).
       if (rangementMode === "contenant" && contenantId !== "") {
@@ -1061,12 +809,8 @@ function EditForm({
       } else {
         body.emplacement_id = emplacementId === "" ? null : emplacementId;
       }
-      if (eq.type === "standard") body.est_contenant = estContenant;
-      if (eq.type === "vrac") body.quantite_theorique = quantiteTheo;
-      if (eq.type === "consommable") {
-        body.seuil_alerte = seuil;
-        body.unite = unite || null;
-      }
+      body.est_contenant = estContenant;
+      body.quantite = compter ? versApi(quantite) : null;
       if (externe) {
         if (nouveauFournisseur.trim()) body.fournisseur_nom = nouveauFournisseur.trim();
         else if (fournisseurId !== "") body.fournisseur_id = fournisseurId;
@@ -1141,7 +885,7 @@ function EditForm({
           prefixe={decomposer(eq.barcode_uid)?.prefixe ?? PREFIXE_INTERNE}
         />
       </Field>
-      {eq.type === "standard" && (
+      {!compter && (
         <Field label="Modèle">
           <ModeleField value={modele} onChange={setModele} categories={categories} />
         </Field>
@@ -1150,8 +894,8 @@ function EditForm({
         <CategorieSelect
           categories={categories}
           // Avec un modèle, la catégorie est la sienne (on la change sur le modèle).
-          value={modele ? (modele.categorie_id ?? "") : categorieId}
-          disabled={!!modele}
+          value={modele && !compter ? (modele.categorie_id ?? "") : categorieId}
+          disabled={!!modele && !compter}
           onChange={setCategorieId}
           className={inputCls}
         />
@@ -1166,17 +910,32 @@ function EditForm({
         emplacements={emplacements}
         flights={containers}
       />
-      {eq.type === "standard" && (
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input
-            type="checkbox"
-            checked={estContenant}
-            onChange={(e) => setEstContenant(e.target.checked)}
-            className="h-4 w-4 accent-accent"
-          />
-          Flight (peut contenir du matériel)
-        </label>
-      )}
+      <div>
+        <CaseOption
+          label="Flight (peut contenir du matériel)"
+          checked={estContenant}
+          onChange={(v) => {
+            setEstContenant(v);
+            if (v) setCompter(false);
+          }}
+        />
+        <CaseOption
+          label="Compter la quantité"
+          aide={
+            eq.modele_id && compter
+              ? `Une fiche pour plusieurs objets. Elle quitte le modèle ${eq.modele_nom} et garde ses caractéristiques.`
+              : "Une fiche pour plusieurs objets : câbles d'un flight, rouleaux de barnier…"
+          }
+          checked={compter}
+          onChange={(v) => {
+            setCompter(v);
+            if (v) setEstContenant(false);
+          }}
+        />
+        {compter && (
+          <QuantiteFields value={quantite} onChange={setQuantite} avecDepart={!eq.quantite} />
+        )}
+      </div>
       <Field label="Statut">
         <select
           value={statut}
@@ -1190,37 +949,6 @@ function EditForm({
           ))}
         </select>
       </Field>
-
-      {eq.type === "vrac" && (
-        <Field label="Quantité théorique">
-          <input
-            type="number"
-            value={quantiteTheo}
-            onChange={(e) => setQuantiteTheo(Number(e.target.value))}
-            className={inputCls}
-          />
-        </Field>
-      )}
-      {eq.type === "consommable" && (
-        <>
-          <Field label="Seuil d'alerte">
-            <input
-              type="number"
-              value={seuil}
-              onChange={(e) => setSeuil(Number(e.target.value))}
-              className={inputCls}
-            />
-          </Field>
-          <Field label="Unité">
-            <input
-              value={unite}
-              onChange={(e) => setUnite(e.target.value)}
-              placeholder="rouleaux, m, …"
-              className={inputCls}
-            />
-          </Field>
-        </>
-      )}
 
       <Field label="Remarque">
         <textarea
@@ -1301,21 +1029,6 @@ function EditForm({
 
 const inputCls =
   "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
-
-export function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block space-y-1">
-      <span className="text-xs font-medium text-fg-muted">{label}</span>
-      {children}
-    </label>
-  );
-}
 
 export function ExterneFields({
   externe,

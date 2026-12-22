@@ -1,8 +1,7 @@
-"""Routes catalogue : Parc unifié (équipements standard / vrac / consommable),
+"""Routes catalogue : Parc (unités et matériel compté en quantité),
 fiche détaillée, création/édition (Admin+Staff), photo, fournisseurs."""
 
 import uuid as uuid_lib
-from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
@@ -17,22 +16,19 @@ from app.models import (
     Categorie,
     Emplacement,
     Equipment,
-    EquipmentConsommable,
     EquipmentLocation,
-    EquipmentVrac,
+    EquipmentQuantite,
     Fournisseur,
-    InventaireVrac,
-    InventoryLock,
     LogScan,
     Membre,
     Modele,
+    MouvementQuantite,
     Prestation,
     TicketReparation,
 )
 from app.models.enums import StatutEquipment, TypeActionScan
 from app.schemas.equipment import (
     CategorieRead,
-    ConsoPreview,
     ContenuChild,
     EmplacementCreate,
     EmplacementRead,
@@ -41,7 +37,6 @@ from app.schemas.equipment import (
     EquipmentDetail,
     EquipmentListItem,
     EquipmentRead,
-    EquipmentType,
     EquipmentUpdate,
     LocationInfo,
     OccupationPresta,
@@ -50,13 +45,18 @@ from app.schemas.equipment import (
     ScanHistoryItem,
     SerieCreee,
     TicketHistoryItem,
-    VracDetailInfo,
-    VracPreview,
     build_photo_url,
 )
-from app.schemas.inventory import InventaireEntry, VracLock
+from app.schemas.quantite import MouvementRead, QuantiteDetail
 from app.security.rbac import RequireAdmin, RequireStaff
-from app.services import barcode, contenants, disponibilite, references, serie
+from app.services import (
+    barcode,
+    contenants,
+    disponibilite,
+    quantites,
+    references,
+    serie,
+)
 from app.services.categories import chemins, ids_descendants
 from app.services.recherche import filtre_recherche
 from app.services.specs import effacer_specs_propres
@@ -65,6 +65,12 @@ router = APIRouter(tags=["catalogue"])
 
 _ALLOWED_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 _MAX_BYTES = 8 * 1024 * 1024  # 8 Mo
+
+# Mouvements renvoyés avec la fiche ; la quantité, elle, les compte tous.
+_HISTORIQUE_MAX = 50
+
+_COMPTE_SANS_MODELE = "Un matériel compté en quantité n'a pas de modèle."
+_COMPTE_PAS_FLIGHT = "Un matériel compté en quantité ne peut pas être un flight."
 
 
 # --------------------------------------------------------------------------- #
@@ -75,26 +81,6 @@ def _membre_nom(membre: Membre | None) -> str | None:
         return None
     parts = [p for p in (membre.prenom, membre.nom) if p]
     return " ".join(parts) or membre.email
-
-
-def _lock_view(lock: InventoryLock | None, nom: str | None, membre_id: int) -> VracLock | None:
-    now = datetime.now(UTC)
-    if lock is None or lock.expires_at <= now:
-        return None
-    return VracLock(
-        membre_id=lock.membre_id,
-        membre_nom=nom,
-        expires_at=lock.expires_at,
-        is_mine=lock.membre_id == membre_id,
-    )
-
-
-def _derive_type(has_vrac: bool, has_conso: bool) -> EquipmentType:
-    if has_vrac:
-        return "vrac"
-    if has_conso:
-        return "consommable"
-    return "standard"
 
 
 async def _resolve_fournisseur(
@@ -129,20 +115,14 @@ async def _appliquer_modele(db: DbSession, eq: Equipment, modele_id: int) -> Non
     """Rattache `eq` à un modèle : la catégorie et les specs de l'item suivent
     celles du modèle (ses specs propres sont effacées).
 
-    404 si le modèle n'existe pas, 400 sur un vrac/consommable (des quantités,
-    pas des unités : le regroupement par modèle n'a pas de sens).
+    404 si le modèle n'existe pas, 400 sur un matériel compté (un modèle regroupe
+    des unités).
     """
     modele = await db.get(Modele, modele_id)
     if modele is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Modèle introuvable.")
-    if (
-        await db.get(EquipmentVrac, eq.id) is not None
-        or await db.get(EquipmentConsommable, eq.id) is not None
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Un vrac ou un consommable n'a pas de modèle.",
-        )
+    if await db.get(EquipmentQuantite, eq.id) is not None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=_COMPTE_SANS_MODELE)
     eq.modele_id = modele.id
     eq.categorie_id = modele.categorie_id
     await effacer_specs_propres(db, eq)
@@ -213,17 +193,14 @@ async def _ensure_flight(db: DbSession, contenant_id: int) -> Equipment:
 async def _apply_est_contenant(db: DbSession, eq: Equipment, value: bool) -> None:
     """Change le marquage flight d'un équipement en protégeant les invariants.
 
-    400 si on marque un vrac/consommable, 409 si on démarque un flight non vide.
+    400 si on marque un matériel compté, 409 si on démarque un flight non vide.
     """
     if value == eq.est_contenant:
         return
     if value:
-        has_vrac = await db.get(EquipmentVrac, eq.id)
-        has_conso = await db.get(EquipmentConsommable, eq.id)
-        if has_vrac is not None or has_conso is not None:
+        if await db.get(EquipmentQuantite, eq.id) is not None:
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Seul un équipement standard peut être un flight.",
+                status_code=status.HTTP_400_BAD_REQUEST, detail=_COMPTE_PAS_FLIGHT
             )
         eq.est_contenant = True
     else:
@@ -282,7 +259,7 @@ async def _compute_chemin(db: DbSession, eq: Equipment) -> list[PathSegment]:
 
 
 async def _build_contenu(db: DbSession, container_id: int) -> list[ContenuChild]:
-    """Enfants directs d'un contenant, avec leur type dérivé et photo."""
+    """Enfants directs d'un contenant, avec leur photo."""
     children = list(
         (
             await db.scalars(
@@ -294,34 +271,12 @@ async def _build_contenu(db: DbSession, container_id: int) -> list[ContenuChild]
     )
     if not children:
         return []
-    child_ids = [c.id for c in children]
-    vrac_ids = {
-        eid
-        for (eid,) in (
-            await db.execute(
-                select(EquipmentVrac.equipment_id).where(
-                    EquipmentVrac.equipment_id.in_(child_ids)
-                )
-            )
-        ).all()
-    }
-    conso_ids = {
-        eid
-        for (eid,) in (
-            await db.execute(
-                select(EquipmentConsommable.equipment_id).where(
-                    EquipmentConsommable.equipment_id.in_(child_ids)
-                )
-            )
-        ).all()
-    }
     return [
         ContenuChild(
             id=c.id,
             nom=c.nom,
             nom_court=c.nom_court,
             barcode_uid=c.barcode_uid,
-            type=_derive_type(c.id in vrac_ids, c.id in conso_ids),
             statut_actuel=c.statut_actuel,
             photo_url=build_photo_url(c.photo_chemin),
             est_contenant=c.est_contenant,
@@ -337,57 +292,34 @@ async def _build_detail(db: DbSession, eq: Equipment, membre_id: int) -> Equipme
     contenant = await db.get(Equipment, eq.contenant_id) if eq.contenant_id else None
     chemin = await _compute_chemin(db, eq)
     contenu = await _build_contenu(db, eq.id)
-    vrac = await db.get(EquipmentVrac, eq.id)
-    conso = await db.get(EquipmentConsommable, eq.id)
     location = await db.get(EquipmentLocation, eq.id)
 
-    vrac_info: VracDetailInfo | None = None
-    if vrac is not None:
-        delta = int(
-            await db.scalar(
-                select(func.coalesce(func.sum(InventaireVrac.delta), 0)).where(
-                    InventaireVrac.equipment_id == eq.id
-                )
-            )
-            or 0
-        )
-        lock = await db.get(InventoryLock, eq.id)
-        lock_nom = _membre_nom(await db.get(Membre, lock.membre_id)) if lock else None
+    quantite_info: QuantiteDetail | None = None
+    if (compte := await db.get(EquipmentQuantite, eq.id)) is not None:
         rows = (
             await db.execute(
-                select(InventaireVrac, Membre)
-                .join(Membre, Membre.id == InventaireVrac.membre_id)
-                .where(InventaireVrac.equipment_id == eq.id)
-                .order_by(InventaireVrac.date.desc(), InventaireVrac.id.desc())
+                select(MouvementQuantite, Membre)
+                .outerjoin(Membre, Membre.id == MouvementQuantite.membre_id)
+                .where(MouvementQuantite.equipment_id == eq.id)
+                .order_by(MouvementQuantite.date.desc(), MouvementQuantite.id.desc())
+                .limit(_HISTORIQUE_MAX)
             )
         ).all()
-        historique = [
-            InventaireEntry(
-                id=inv.id,
-                membre_id=inv.membre_id,
-                membre_nom=_membre_nom(membre),
-                delta=inv.delta,
-                note=inv.note,
-                presta_id=inv.presta_id,
-                date=inv.date,
-            )
-            for inv, membre in rows
-        ]
-        vrac_info = VracDetailInfo(
-            quantite_theorique=vrac.quantite_theorique,
-            quantite_actuelle=vrac.quantite_theorique + delta,
-            ecart=delta,
-            lock=_lock_view(lock, lock_nom, membre_id),
-            historique=historique,
-        )
-
-    conso_info: ConsoPreview | None = None
-    if conso is not None:
-        conso_info = ConsoPreview(
-            stock_actuel=conso.stock_actuel,
-            seuil_alerte=conso.seuil_alerte,
-            unite=conso.unite,
-            en_alerte=conso.stock_actuel <= conso.seuil_alerte,
+        actuelle = (await quantites.actuelles(db, eq.id))[eq.id]
+        quantite_info = QuantiteDetail(
+            **quantites.lire(compte, actuelle).model_dump(),
+            historique=[
+                MouvementRead(
+                    id=m.id,
+                    membre_id=m.membre_id,
+                    membre_nom=_membre_nom(membre),
+                    delta=m.delta,
+                    note=m.note,
+                    presta_id=m.presta_id,
+                    date=m.date,
+                )
+                for m, membre in rows
+            ],
         )
 
     location_info: LocationInfo | None = None
@@ -457,13 +389,11 @@ async def _build_detail(db: DbSession, eq: Equipment, membre_id: int) -> Equipme
         contenu=contenu,
         statut_actuel=eq.statut_actuel,
         photo_url=build_photo_url(eq.photo_chemin),
-        type=_derive_type(vrac is not None, conso is not None),
         externe=location is not None,
         archive=eq.archive,
         remarque=eq.remarque,
         created_at=eq.created_at,
-        vrac=vrac_info,
-        conso=conso_info,
+        quantite=quantite_info,
         location=location_info,
         tickets=tickets,
         scans=scans,
@@ -484,7 +414,6 @@ async def list_equipments(
     modele_id: int | None = Query(default=None),
     emplacement_id: int | None = Query(default=None),
     statut: StatutEquipment | None = Query(default=None),
-    type: EquipmentType | None = Query(default=None, description="standard|vrac|consommable"),
     externe: bool | None = Query(default=None),
     contenant_id: int | None = Query(
         default=None, description="Filtre : contenu direct de ce contenant"
@@ -533,72 +462,24 @@ async def list_equipments(
     # Nom de chaque équipement (pour contenant_nom).
     eq_rows = (await db.execute(select(Equipment.id, Equipment.nom))).all()
     eq_nom_map = {i: n for i, n in eq_rows}
-    vrac_map = {v.equipment_id: v for v in (await db.scalars(select(EquipmentVrac))).all()}
-    conso_map = {
-        c.equipment_id: c for c in (await db.scalars(select(EquipmentConsommable))).all()
-    }
+    compte_map = {q.equipment_id: q for q in (await db.scalars(select(EquipmentQuantite))).all()}
+    actuelles = await quantites.actuelles(db)
     loc_ids = {
         eid for (eid,) in (await db.execute(select(EquipmentLocation.equipment_id))).all()
     }
-    lock_map = {
-        locks.equipment_id: locks for locks in (await db.scalars(select(InventoryLock))).all()
-    }
-    delta_map = {
-        eid: int(total or 0)
-        for eid, total in (
-            await db.execute(
-                select(InventaireVrac.equipment_id, func.sum(InventaireVrac.delta)).group_by(
-                    InventaireVrac.equipment_id
-                )
-            )
-        ).all()
-    }
-
     occupation_map: dict[int, tuple[int, str]] = {}
     if pour_presta is not None:
         presta = await db.get(Prestation, pour_presta)
         if presta is not None:
-            unitaires = [
-                e.id for e in equipments if e.id not in vrac_map and e.id not in conso_map
-            ]
+            unitaires = [e.id for e in equipments if e.id not in compte_map]
             occupation_map = await disponibilite.occupations(db, presta, unitaires)
 
-    now = datetime.now(UTC)
     items: list[EquipmentListItem] = []
     for eq in equipments:
-        has_vrac = eq.id in vrac_map
-        has_conso = eq.id in conso_map
-        eq_type = _derive_type(has_vrac, has_conso)
         is_externe = eq.id in loc_ids
 
-        if type is not None and eq_type != type:
-            continue
         if externe is not None and is_externe != externe:
             continue
-
-        vrac_preview: VracPreview | None = None
-        if has_vrac:
-            v = vrac_map[eq.id]
-            delta = delta_map.get(eq.id, 0)
-            lock = lock_map.get(eq.id)
-            active = lock is not None and lock.expires_at > now
-            vrac_preview = VracPreview(
-                quantite_theorique=v.quantite_theorique,
-                quantite_actuelle=v.quantite_theorique + delta,
-                ecart=delta,
-                locked=active,
-                lock_is_mine=bool(active and lock and lock.membre_id == user.id),
-            )
-
-        conso_preview: ConsoPreview | None = None
-        if has_conso:
-            c = conso_map[eq.id]
-            conso_preview = ConsoPreview(
-                stock_actuel=c.stock_actuel,
-                seuil_alerte=c.seuil_alerte,
-                unite=c.unite,
-                en_alerte=c.stock_actuel <= c.seuil_alerte,
-            )
 
         items.append(
             EquipmentListItem(
@@ -617,11 +498,13 @@ async def list_equipments(
                 est_contenant=eq.est_contenant,
                 statut_actuel=eq.statut_actuel,
                 photo_url=build_photo_url(eq.photo_chemin),
-                type=eq_type,
                 externe=is_externe,
                 archive=eq.archive,
-                vrac=vrac_preview,
-                conso=conso_preview,
+                quantite=(
+                    quantites.lire(compte, actuelles[eq.id])
+                    if (compte := compte_map.get(eq.id))
+                    else None
+                ),
                 occupe_par=(
                     OccupationPresta(presta_id=occ[0], presta_nom=occ[1])
                     if (occ := occupation_map.get(eq.id))
@@ -667,7 +550,7 @@ async def apercu_noms_serie(
 
 @router.get("/equipments/{equipment_id}", response_model=EquipmentDetail)
 async def get_equipment(equipment_id: int, user: CurrentUser, db: DbSession) -> EquipmentDetail:
-    """Fiche détaillée d'un équipement (infos + bloc vrac/conso + historiques)."""
+    """Fiche détaillée d'un équipement (infos, comptage, historiques)."""
     eq = await db.get(Equipment, equipment_id)
     if eq is None:
         raise HTTPException(
@@ -798,7 +681,7 @@ async def creer_equipements(
     user: Membre,
     photo: tuple[bytes, str] | None,
 ) -> list[Equipment]:
-    """Crée `payload.nombre` équipements (standard/vrac/consommable, flight, location).
+    """Crée `payload.nombre` équipements (unités, matériel compté, flight, location).
 
     Une fiche seule garde le nom saisi ; une série (N > 1) est numérotée
     « <nom> k » à la suite des numéros déjà pris. Chaque fiche reçoit sa propre
@@ -811,28 +694,25 @@ async def creer_equipements(
             detail="Le nom est obligatoire.",
         )
     if payload.nombre > 1:
-        # Une série = des unités interchangeables : ni quantités (vrac/consommable),
+        # Une série = des unités interchangeables : ni matériel compté,
         # ni flight, ni code-barres imposé (il serait le même pour toutes).
-        if payload.type != "standard" or payload.est_contenant:
+        if payload.quantite is not None or payload.est_contenant:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="Seul un équipement standard (hors flight) se crée en série.",
+                detail="Seule une unité se crée en série (ni flight, ni matériel compté).",
             )
         if payload.barcode_uid:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Une série ne peut pas porter un code-barres imposé.",
             )
-    if payload.est_contenant and payload.type != "standard":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Seul un équipement standard peut être un flight.",
-        )
-    # Un item unitaire porte son modèle dès la création (ajout en nombre aux
+    if payload.est_contenant and payload.quantite is not None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=_COMPTE_PAS_FLIGHT)
+    # Une unité porte son modèle dès la création (ajout en nombre aux
     # prestations). Un flight est souvent unique, une location n'est pas à nous.
     if (
         payload.modele_id is None
-        and payload.type == "standard"
+        and payload.quantite is None
         and not payload.est_contenant
         and not payload.externe
     ):
@@ -840,11 +720,8 @@ async def creer_equipements(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Le modèle est obligatoire pour un équipement unitaire.",
         )
-    if payload.modele_id is not None and payload.type != "standard":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Un vrac ou un consommable n'a pas de modèle.",
-        )
+    if payload.modele_id is not None and payload.quantite is not None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=_COMPTE_SANS_MODELE)
     # Règle de frontière : ranger dans un contenant exclut l'emplacement fixe.
     if payload.contenant_id is not None:
         await _ensure_flight(db, payload.contenant_id)
@@ -908,22 +785,8 @@ async def creer_equipements(
             if payload.modele_id is not None:
                 await _appliquer_modele(db, eq, payload.modele_id)
 
-            if payload.type == "vrac":
-                db.add(
-                    EquipmentVrac(
-                        equipment_id=eq.id,
-                        quantite_theorique=payload.quantite_theorique or 0,
-                    )
-                )
-            elif payload.type == "consommable":
-                db.add(
-                    EquipmentConsommable(
-                        equipment_id=eq.id,
-                        stock_actuel=payload.stock_actuel or 0,
-                        seuil_alerte=payload.seuil_alerte or 0,
-                        unite=payload.unite,
-                    )
-                )
+            if payload.quantite is not None:
+                await quantites.activer(db, eq, payload.quantite, user.id)
 
             if fournisseur_id is not None:
                 db.add(
@@ -951,7 +814,7 @@ async def create_equipment(
     user: RequireStaff,
     db: DbSession,
 ) -> EquipmentDetail:
-    """Crée un équipement (standard/vrac/consommable, flight, option location externe)."""
+    """Crée un équipement (unité, matériel compté ou flight, option location externe)."""
     # Cette route renvoie une seule fiche : une série passe par /equipments/serie.
     if payload.nombre > 1:
         raise HTTPException(
@@ -1005,7 +868,7 @@ async def update_equipment(
     user: RequireStaff,
     db: DbSession,
 ) -> EquipmentDetail:
-    """Met à jour un équipement (champs, sous-lignes vrac/conso, location)."""
+    """Met à jour un équipement (champs, comptage, location)."""
     eq = await db.get(Equipment, equipment_id)
     if eq is None:
         raise HTTPException(
@@ -1016,6 +879,23 @@ async def update_equipment(
         eq.nom = payload.nom
     if "nom_court" in payload.model_fields_set:
         eq.nom_court = payload.nom_court
+    # Dans cet ordre : cesser d'être un flight permet de compter, cesser de compter permet
+    # de prendre un modèle. Un même enregistrement peut faire les deux.
+    if payload.est_contenant is False:
+        await _apply_est_contenant(db, eq, False)
+    if "quantite" in payload.model_fields_set:
+        compte = await db.get(EquipmentQuantite, eq.id)
+        if payload.quantite is None:
+            if compte is not None:
+                await quantites.desactiver(db, compte)
+        elif compte is None:
+            await quantites.activer(db, eq, payload.quantite, user.id)
+        else:
+            # `depart` est ignoré : la quantité ne bouge plus que par mouvements.
+            compte.quantite_attendue = payload.quantite.quantite_attendue
+            compte.seuil_alerte = payload.quantite.seuil_alerte
+            compte.unite = payload.quantite.unite
+
     if payload.modele_id is not None:
         await _appliquer_modele(db, eq, payload.modele_id)
     elif payload.categorie_id is not None and payload.categorie_id != eq.categorie_id:
@@ -1056,18 +936,6 @@ async def update_equipment(
         await _assign_barcode(db, eq, payload.barcode_uid)
     if "remarque" in payload.model_fields_set:
         eq.remarque = (payload.remarque or "").strip() or None
-
-    if payload.quantite_theorique is not None:
-        vrac = await db.get(EquipmentVrac, eq.id)
-        if vrac is not None:
-            vrac.quantite_theorique = payload.quantite_theorique
-
-    conso = await db.get(EquipmentConsommable, eq.id)
-    if conso is not None:
-        if payload.seuil_alerte is not None:
-            conso.seuil_alerte = payload.seuil_alerte
-        if payload.unite is not None:
-            conso.unite = payload.unite
 
     if payload.externe is not None:
         location = await db.get(EquipmentLocation, eq.id)
@@ -1243,19 +1111,9 @@ async def delete_equipment(
         if trace is not None:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=message)
 
-    # Aucun ON DELETE en base : on retire les lignes filles à la main, des plus
-    # profondes vers la ligne principale.
-    await db.execute(
-        InventoryLock.__table__.delete().where(
-            InventoryLock.equipment_id == equipment_id
-        )
-    )
-    await db.execute(
-        InventaireVrac.__table__.delete().where(
-            InventaireVrac.equipment_id == equipment_id
-        )
-    )
-    for extension in (EquipmentVrac, EquipmentConsommable, EquipmentLocation):
+    # Pas de ON DELETE vers `equipments` : on retire les extensions à la main (les
+    # mouvements de quantité suivent la leur en cascade).
+    for extension in (EquipmentQuantite, EquipmentLocation):
         await db.execute(
             extension.__table__.delete().where(
                 extension.equipment_id == equipment_id

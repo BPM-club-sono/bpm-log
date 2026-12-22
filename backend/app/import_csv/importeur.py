@@ -381,7 +381,6 @@ class _Import:
                 json={
                     "nom": nom,
                     "nom_court": f"{m.nom_court} {j}" if m.nom_court else None,
-                    "type": "standard",
                     "modele_id": modele_id,
                     "statut_actuel": u.statut,
                     "remarque": u.remarque,
