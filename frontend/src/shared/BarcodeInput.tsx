@@ -48,10 +48,10 @@ export function BarcodeInput({
 
   return (
     <div className="space-y-1">
-      <div className="flex items-stretch overflow-hidden rounded-xl border border-line bg-bg-soft focus-within:border-fg">
+      <div className="flex items-stretch overflow-hidden rounded-xl border border-line-strong bg-surface focus-within:border-accent-fg">
         <span
           aria-hidden
-          className="flex select-none items-center border-r border-line bg-bg-elev px-3 font-mono text-sm text-fg-muted"
+          className="flex select-none items-center border-r border-line bg-surface-muted px-3 font-mono text-sm text-fg-muted"
         >
           {prefixe}-
         </span>
@@ -65,7 +65,7 @@ export function BarcodeInput({
           maxLength={LONGUEUR_NUMERO}
           placeholder="42"
           aria-label={`Numéro de la référence, préfixe ${prefixe}`}
-          className="h-11 flex-1 bg-transparent px-3 font-mono text-sm outline-none disabled:opacity-50"
+          className="h-11 flex-1 bg-transparent px-3 font-mono text-base disabled:opacity-50"
         />
       </div>
       <p className="text-xs text-fg-muted">

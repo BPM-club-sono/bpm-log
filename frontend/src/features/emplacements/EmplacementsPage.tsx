@@ -8,7 +8,7 @@ import { Icon } from "@/shared/Icon";
 import { useToast } from "@/shared/Toast";
 
 const inputCls =
-  "h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg";
+  "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
 
 /** Chemin lisible « Dépôt › Étagère A » pour situer un emplacement imbriqué. */
 function cheminDe(em: Emplacement, parIndex: Map<number, Emplacement>): string {
@@ -83,7 +83,7 @@ export function EmplacementsPage() {
         )}
       </div>
 
-      <h1 className="text-2xl font-bold">Emplacements</h1>
+      <h1 className="titre-ecran">Emplacements</h1>
 
       {(creating || editing) && canManage && (
         <EmplacementForm
@@ -104,13 +104,13 @@ export function EmplacementsPage() {
       {loading && (
         <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>
       )}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <p className="text-sm text-danger-fg">{error}</p>}
 
       {!loading && items.length === 0 && (
         <p className="text-sm text-fg-muted">Aucun emplacement enregistré.</p>
       )}
 
-      <ul className="divide-y divide-line rounded-2xl border border-line bg-bg-soft">
+      <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
         {items.map((em) => {
           const chemin = cheminDe(em, parIndex);
           return (
@@ -122,7 +122,7 @@ export function EmplacementsPage() {
                 <p className="truncate text-sm font-medium">
                   {em.nom}
                   {em.zone_stockage && (
-                    <span className="ml-2 rounded bg-bg-elev px-1.5 py-0.5 text-[11px] text-fg-muted">
+                    <span className="ml-2 rounded bg-surface-muted px-1.5 py-0.5 text-xs text-fg-muted">
                       {em.zone_stockage}
                     </span>
                   )}
@@ -142,7 +142,7 @@ export function EmplacementsPage() {
                   <button
                     type="button"
                     onClick={() => void remove(em)}
-                    className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger"
+                    className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger-fg"
                     aria-label="Supprimer"
                   >
                     <Icon name="delete" className="text-lg" />
@@ -221,8 +221,8 @@ function EmplacementForm({
   }
 
   return (
-    <div className="space-y-3 rounded-2xl border border-line bg-bg-soft p-4">
-      <h2 className="text-sm font-semibold">
+    <div className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+      <h2 className="titre-section">
         {initial ? "Modifier l'emplacement" : "Nouvel emplacement"}
       </h2>
       <label className="block space-y-1">
@@ -262,7 +262,7 @@ function EmplacementForm({
           ))}
         </select>
       </label>
-      {err && <p className="text-sm text-danger">{err}</p>}
+      {err && <p className="text-sm text-danger-fg">{err}</p>}
       <div className="flex gap-2">
         <Button variant="ghost" className="flex-1" onClick={onCancel}>
           Annuler

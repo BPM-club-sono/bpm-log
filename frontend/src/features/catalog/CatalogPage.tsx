@@ -99,7 +99,7 @@ export function CatalogPage() {
           écrasaient le titre et débordaient sur mobile. */}
       <header className="space-y-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold">Parc matériel</h1>
+          <h1 className="titre-ecran">Parc matériel</h1>
           <p className="text-sm text-fg-muted">
             {filtered.length} équipement{filtered.length > 1 ? "s" : ""}
           </p>
@@ -107,14 +107,14 @@ export function CatalogPage() {
         <div className={`grid gap-2 ${canEdit ? "grid-cols-2" : "grid-cols-3"}`}>
           <Link
             to="/inventaire/rangement"
-            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-bg-elev"
+            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted"
           >
             <Icon name="account_tree" className="text-base" />
             Rangement
           </Link>
           <Link
             to="/modeles"
-            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-bg-elev"
+            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted"
           >
             <Icon name="category" className="text-base" />
             Modèles
@@ -122,7 +122,7 @@ export function CatalogPage() {
           {canEdit && (
             <Link
               to="/referentiel"
-              className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-bg-elev"
+              className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted"
             >
               <Icon name="tune" className="text-base" />
               Référentiel
@@ -130,7 +130,7 @@ export function CatalogPage() {
           )}
           <Link
             to="/etiquettes"
-            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-bg-elev"
+            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted"
           >
             <Icon name="print" className="text-base" />
             Étiquettes
@@ -151,7 +151,7 @@ export function CatalogPage() {
             type="button"
             onClick={() => selectFiltre(f.value)}
             data-on={filtre === f.value}
-            className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted data-[on=true]:border-fg data-[on=true]:bg-bg-elev data-[on=true]:text-fg"
+            className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted data-[on=true]:border-accent-fg data-[on=true]:bg-accent-soft data-[on=true]:text-accent-fg"
           >
             {f.label}
           </button>
@@ -163,7 +163,7 @@ export function CatalogPage() {
           type="button"
           onClick={() => setArchived((v) => !v)}
           data-on={archived}
-          className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-bg-elev data-[on=true]:border-warning data-[on=true]:bg-warning/15 data-[on=true]:text-warning"
+          className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted data-[on=true]:border-warning data-[on=true]:bg-warning-soft data-[on=true]:text-warning-fg"
         >
           <Icon name="archive" className="text-sm" />
           <span>Archives</span>
@@ -173,7 +173,7 @@ export function CatalogPage() {
       {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
 
       {error && !loading && (
-        <p className="py-8 text-center text-sm text-danger">{error}</p>
+        <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
       )}
 
       {!loading && !error && filtered.length === 0 && (
@@ -194,7 +194,7 @@ export function CatalogPage() {
       {canEdit && (
         <Link
           to="/inventaire/nouveau"
-          className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-fg text-bg shadow-lg"
+          className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on shadow-lg"
           aria-label="Nouvel équipement"
         >
           <Icon name="add" className="text-2xl" />

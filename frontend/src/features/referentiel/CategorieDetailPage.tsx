@@ -141,7 +141,7 @@ export function CategorieDetailPage() {
   if (!categorie) {
     return (
       <div className="space-y-4">
-        <p className="py-8 text-center text-sm text-danger">{error}</p>
+        <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
         <Link to="/referentiel" className="text-sm text-fg-muted hover:text-fg">
           ← Retour au référentiel
         </Link>
@@ -207,7 +207,7 @@ export function CategorieDetailPage() {
                 </span>
               ))}
             </nav>
-            <h1 className="text-xl font-bold">{categorie.nom}</h1>
+            <h1 className="titre-ecran">{categorie.nom}</h1>
             {categorie.description && (
               <p className="text-sm text-fg-muted">{categorie.description}</p>
             )}
@@ -221,7 +221,7 @@ export function CategorieDetailPage() {
       )}
 
       <section className="space-y-2 border-t border-line pt-5">
-        <h2 className="text-sm font-semibold text-fg-muted">
+        <h2 className="titre-section">
           Sous-catégories ({sousCats.length})
         </h2>
         {sousCats.length === 0 ? (
@@ -257,7 +257,7 @@ export function CategorieDetailPage() {
 
       <section className="space-y-3 border-t border-line pt-5">
         <div className="space-y-1">
-          <h2 className="text-sm font-semibold text-fg-muted">
+          <h2 className="titre-section">
             Spécifications ({lignee.length})
           </h2>
           <p className="text-xs text-fg-muted">
@@ -298,7 +298,7 @@ export function CategorieDetailPage() {
 
       <section className="space-y-2 border-t border-line pt-5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-fg-muted">Modèles ({modeles.length})</h2>
+          <h2 className="titre-section">Modèles ({modeles.length})</h2>
           <Link
             to={`/modeles?categorie=${categorie.id}`}
             className="inline-flex items-center gap-1 text-xs font-medium text-fg-muted hover:text-fg"
@@ -326,7 +326,7 @@ export function CategorieDetailPage() {
                   onClick={() => setFiltre(f.value)}
                   data-on={filtre === f.value}
                   aria-pressed={filtre === f.value}
-                  className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted data-[on=true]:border-fg data-[on=true]:bg-bg-elev data-[on=true]:text-fg"
+                  className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted data-[on=true]:border-accent-fg data-[on=true]:bg-accent-soft data-[on=true]:text-accent-fg"
                 >
                   {f.label} <span className="tabular-nums opacity-70">{f.nb}</span>
                 </button>
@@ -346,7 +346,7 @@ export function CategorieDetailPage() {
 
       {canManage && (
         <div className="space-y-3 border-t border-line pt-5">
-          <h2 className="text-sm font-semibold text-danger">Zone dangereuse</h2>
+          <h2 className="text-sm font-semibold text-danger-fg">Zone dangereuse</h2>
           <p className="text-xs text-fg-muted">
             {obstacles.length > 0
               ? `Suppression impossible : la catégorie a encore ${obstacles.join(", ")}.`

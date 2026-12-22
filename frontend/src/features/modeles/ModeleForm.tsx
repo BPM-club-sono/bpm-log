@@ -7,7 +7,7 @@ import { CategorieSelect } from "@/shared/CategorieSelect";
 import { useToast } from "@/shared/Toast";
 
 const inputCls =
-  "h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg";
+  "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
 
 /** Création ou édition des infos d'un modèle (nom, marque, catégorie). */
 export function ModeleForm({
@@ -61,8 +61,8 @@ export function ModeleForm({
     (initial.nb_unites ?? 0) > 0;
 
   return (
-    <div className="space-y-3 rounded-2xl border border-line bg-bg-soft p-4">
-      <h2 className="text-sm font-semibold">
+    <div className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+      <h2 className="titre-section">
         {initial ? "Modifier le modèle" : "Nouveau modèle"}
       </h2>
       <label className="block space-y-1">
@@ -95,12 +95,12 @@ export function ModeleForm({
           className={inputCls}
         />
         {changeCategorie && (
-          <span className="block text-xs text-warning">
+          <span className="block text-xs text-warning-fg">
             S'applique aux {initial.nb_unites} unités de ce modèle.
           </span>
         )}
       </label>
-      {err && <p className="text-sm text-danger">{err}</p>}
+      {err && <p className="text-sm text-danger-fg">{err}</p>}
       <div className="flex gap-2">
         <Button variant="ghost" className="flex-1" onClick={onCancel}>
           Annuler

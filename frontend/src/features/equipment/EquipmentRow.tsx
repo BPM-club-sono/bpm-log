@@ -19,7 +19,7 @@ export function EquipmentRow({ item: e }: { item: EquipmentListItem }) {
             className="h-14 w-14 shrink-0 rounded-lg border border-line object-cover"
           />
         ) : (
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-line bg-bg-elev text-fg-muted">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-muted text-fg-muted">
             <Icon name="inventory_2" className="text-xl" />
           </div>
         )}
@@ -44,7 +44,7 @@ function Preview({ item }: { item: EquipmentListItem }) {
         <span className="font-semibold tabular-nums text-fg">{v.quantite_actuelle}</span>
         /{v.quantite_theorique}
         {v.ecart !== 0 && (
-          <span className={v.ecart > 0 ? "text-success" : "text-danger"}>
+          <span className={v.ecart > 0 ? "text-success-fg" : "text-danger-fg"}>
             {" "}
             ({v.ecart > 0 ? `+${v.ecart}` : v.ecart})
           </span>
@@ -62,12 +62,12 @@ function Preview({ item }: { item: EquipmentListItem }) {
     return (
       <p className="mt-1 text-xs text-fg-muted">
         <span
-          className={`font-semibold tabular-nums ${c.en_alerte ? "text-danger" : "text-fg"}`}
+          className={`font-semibold tabular-nums ${c.en_alerte ? "text-danger-fg" : "text-fg"}`}
         >
           {c.stock_actuel}
         </span>
         {c.unite ? ` ${c.unite}` : ""} · seuil {c.seuil_alerte}
-        {c.en_alerte && <span className="ml-1 font-medium text-danger">⚠</span>}
+        {c.en_alerte && <span className="ml-1 font-medium text-danger-fg">⚠</span>}
       </p>
     );
   }
@@ -94,7 +94,7 @@ function Preview({ item }: { item: EquipmentListItem }) {
         </span>
       )}
       {item.externe && (
-        <span className="inline-flex items-center gap-1 text-warning">
+        <span className="inline-flex items-center gap-1 text-warning-fg">
           <Icon name="local_shipping" className="text-sm" />
           Externe
         </span>

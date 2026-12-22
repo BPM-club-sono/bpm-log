@@ -21,7 +21,7 @@ import { RangementField, type RangementMode } from "./RangementField";
 import { CategorieSelect } from "@/shared/CategorieSelect";
 
 const inputCls =
-  "h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg";
+  "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
 
 /** Choix du formulaire : « flight » = équipement standard marqué contenant (est_contenant). */
 type FormType = EquipmentType | "flight";
@@ -229,7 +229,7 @@ export function EquipmentForm({
 
   return (
     <div className="space-y-4">
-      {err && <p className="text-sm text-danger">{err}</p>}
+      {err && <p className="text-sm text-danger-fg">{err}</p>}
 
       {photoPreview && (
         <img
@@ -238,7 +238,7 @@ export function EquipmentForm({
           className="aspect-video w-full rounded-2xl border border-line object-cover"
         />
       )}
-      <label className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-bg-soft text-sm font-medium">
+      <label className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface text-sm font-medium">
         <Icon name="photo_camera" className="text-xl" />
         {photoFile ? "Changer la photo" : "Ajouter une photo"}
         <input
@@ -306,7 +306,7 @@ export function EquipmentForm({
               type="button"
               onClick={() => setType(t.value)}
               data-on={type === t.value}
-              className="h-10 rounded-xl border border-line text-sm font-medium data-[on=true]:border-fg data-[on=true]:bg-bg-elev"
+              className="h-10 rounded-xl border border-line-strong text-sm font-medium data-[on=true]:border-accent-fg data-[on=true]:bg-accent-soft data-[on=true]:text-accent-fg"
             >
               {t.label}
             </button>
@@ -409,13 +409,13 @@ export function EquipmentForm({
       />
 
       {!serie && (
-        <div className="space-y-2 rounded-xl border border-line bg-bg-soft p-3">
+        <div className="space-y-2 rounded-xl border border-line bg-surface p-3">
           <label className="flex items-center gap-2 text-sm font-medium">
             <input
               type="checkbox"
               checked={overrideBarcode}
               onChange={(e) => setOverrideBarcode(e.target.checked)}
-              className="h-4 w-4 accent-fg"
+              className="h-4 w-4 accent-accent"
             />
             Code-barres personnalisé
           </label>

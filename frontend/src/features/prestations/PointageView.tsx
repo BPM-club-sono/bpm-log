@@ -104,7 +104,7 @@ export function PointageView({
     const tgt = target(a, sens);
     const fait = tgt > 0 && val >= tgt;
     return (
-      <p className={`mt-0.5 text-xs ${fait ? "text-success" : "text-fg-muted"}`}>
+      <p className={`mt-0.5 text-xs ${fait ? "text-success-fg" : "text-fg-muted"}`}>
         {val}/{tgt} {actionLabel(!!a.equipment_externe, sens)}
       </p>
     );
@@ -140,7 +140,7 @@ export function PointageView({
   const resumePile = (p: Pile) => {
     const { fait, total } = progression(p, sens);
     return (
-      <span className={fait === total ? "font-semibold text-success" : undefined}>
+      <span className={fait === total ? "font-semibold text-success-fg" : undefined}>
         {fait === total && <Icon name="check_circle" className="mr-1 align-middle text-sm" />}
         {fait}/{total} {actionLabel(!!p.unites[0].equipment_externe, sens)}s
       </span>
@@ -190,10 +190,10 @@ export function PointageView({
       fait === 0 && !caisse
         ? { name: "radio_button_unchecked", filled: false, cls: "text-fg-muted" }
         : fait < total
-          ? { name: "indeterminate_check_box", filled: false, cls: "text-warning" }
+          ? { name: "indeterminate_check_box", filled: false, cls: "text-warning-fg" }
           : !caisse
-            ? { name: "circle", filled: true, cls: "text-warning" }
-            : { name: "check_circle", filled: false, cls: "text-success" };
+            ? { name: "circle", filled: true, cls: "text-warning-fg" }
+            : { name: "check_circle", filled: false, cls: "text-success-fg" };
     return <Icon name={etat.name} filled={etat.filled} className={`flex-none text-xl ${etat.cls}`} />;
   };
 
@@ -204,7 +204,7 @@ export function PointageView({
       <>
         {total} article{total > 1 ? "s" : ""}
         {fait > 0 && fait < total && (
-          <span className="ml-1.5 font-semibold text-warning">
+          <span className="ml-1.5 font-semibold text-warning-fg">
             {fait}/{total}
           </span>
         )}
@@ -220,7 +220,7 @@ export function PointageView({
         type="button"
         onClick={() => appliquer(deltasFlight(entier, sens, termine))}
         className={`flex-none rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
-          termine ? "border-line text-fg-muted hover:text-fg" : "border-fg bg-fg text-bg"
+          termine ? "border-line text-fg-muted hover:text-fg" : "border-accent-fg bg-accent-soft text-accent-fg"
         }`}
       >
         {termine ? "Annuler" : flightVerb(!!f.alloc.equipment_externe, sens)}
@@ -248,7 +248,7 @@ export function PointageView({
           aria-label="Scanner ou chercher"
           autoComplete="off"
           enterKeyHint="search"
-          className="h-11 w-full rounded-xl border border-line bg-bg-soft pl-10 pr-10 text-sm outline-none focus:border-fg"
+          className="h-11 w-full rounded-xl border border-line-strong bg-surface pl-10 pr-10 text-base focus:border-accent-fg"
         />
         {saisie !== "" && (
           <button
@@ -289,7 +289,7 @@ export function PointageView({
           {restantes} unité{restantes > 1 ? "s" : ""} à pointer
         </p>
       ) : (
-        <p className="text-center text-xs text-success">Tout est pointé.</p>
+        <p className="text-center text-xs text-success-fg">Tout est pointé.</p>
       )}
     </div>
   );

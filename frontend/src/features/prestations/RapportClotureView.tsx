@@ -12,7 +12,7 @@ export function RapportClotureView({ allocs }: { allocs: Allocation[] }) {
   if (rapport.anomalies === 0) {
     return (
       <div className="space-y-3 py-8 text-center">
-        <Icon name="task_alt" className="text-4xl text-success" />
+        <Icon name="task_alt" className="text-4xl text-success-fg" />
         <p className="text-sm">Prestation clôturée : tout le matériel est rentré.</p>
         <p className="text-xs text-fg-muted">
           Pour ajouter un oubli, rouvre-la depuis l'onglet Détail.
@@ -23,8 +23,8 @@ export function RapportClotureView({ allocs }: { allocs: Allocation[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-3 rounded-xl border border-warning/40 bg-warning/10 p-3">
-        <Icon name="warning" className="text-xl text-warning" />
+      <div className="flex gap-3 rounded-xl border border-warning bg-warning-soft p-3">
+        <Icon name="warning" className="text-xl text-warning-fg" />
         <div className="min-w-0">
           <p className="text-sm font-medium">
             Clôturée avec {rapport.anomalies} anomalie
@@ -40,21 +40,21 @@ export function RapportClotureView({ allocs }: { allocs: Allocation[] }) {
         titre="Perdus"
         aide="Équipement passé en « Perdu »."
         icon="search_off"
-        accent="text-danger"
+        accent="text-danger-fg"
         lignes={rapport.perdus}
       />
       <RapportSection
         titre="Cassés"
         aide="Équipement passé en panne, ticket de réparation ouvert."
         icon="build"
-        accent="text-warning"
+        accent="text-warning-fg"
         lignes={rapport.casses}
       />
       <RapportSection
         titre="Laissés en suspens"
         aide="Pas encore rentrés ni tranchés : l'écart reste à régler."
         icon="hourglass_empty"
-        accent="text-warning"
+        accent="text-warning-fg"
         lignes={rapport.enSuspens}
       />
       <p className="text-xs text-fg-muted">

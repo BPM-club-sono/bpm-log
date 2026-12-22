@@ -10,7 +10,7 @@ const tabs = [
 
 export function TabBar() {
   return (
-    <nav className="border-t border-line bg-bg-soft">
+    <nav className="border-t border-line bg-surface">
       <ul className="mx-auto flex max-w-md">
         {tabs.map((t) => (
           <li key={t.to} className="flex-1">
@@ -18,7 +18,7 @@ export function TabBar() {
               to={t.to}
               end={t.to === "/"}
               className={({ isActive }) =>
-                `flex flex-col items-center gap-0.5 py-2 text-[11px] transition-colors ${
+                `flex flex-col items-center gap-0.5 py-2 text-xs transition-colors ${
                   isActive ? "text-fg" : "text-fg-muted"
                 }`
               }

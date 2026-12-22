@@ -8,7 +8,7 @@ import { Icon } from "@/shared/Icon";
 import { useToast } from "@/shared/Toast";
 
 const inputCls =
-  "h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg";
+  "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
 
 export function FournisseursPage() {
   const { user } = useAuth();
@@ -84,7 +84,7 @@ export function FournisseursPage() {
         )}
       </div>
 
-      <h1 className="text-2xl font-bold">Fournisseurs</h1>
+      <h1 className="titre-ecran">Fournisseurs</h1>
 
       {(creating || editing) && canManage && (
         <FournisseurForm
@@ -104,13 +104,13 @@ export function FournisseursPage() {
       {loading && (
         <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>
       )}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <p className="text-sm text-danger-fg">{error}</p>}
 
       {!loading && items.length === 0 && (
         <p className="text-sm text-fg-muted">Aucun fournisseur enregistré.</p>
       )}
 
-      <ul className="divide-y divide-line rounded-2xl border border-line bg-bg-soft">
+      <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
         {items.map((f) => (
           <li key={f.id} className="flex items-center gap-3 px-4 py-3">
             <button
@@ -118,7 +118,7 @@ export function FournisseursPage() {
               disabled={!canManage}
               onClick={() => void toggleFavori(f)}
               className={`flex h-9 w-9 flex-none items-center justify-center rounded-lg ${
-                f.favori ? "text-warning" : "text-fg-muted"
+                f.favori ? "text-warning-fg" : "text-fg-muted"
               } disabled:opacity-40`}
               aria-label={f.favori ? "Retirer des favoris" : "Mettre en favori"}
             >
@@ -128,7 +128,7 @@ export function FournisseursPage() {
               <p className="truncate text-sm font-medium">
                 {f.nom}
                 {f.code && (
-                  <span className="ml-2 rounded bg-bg-elev px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
+                  <span className="ml-2 rounded bg-surface-muted px-1.5 py-0.5 font-mono text-xs text-fg-muted">
                     {f.code}
                   </span>
                 )}
@@ -148,7 +148,7 @@ export function FournisseursPage() {
                 <button
                   type="button"
                   onClick={() => void remove(f)}
-                  className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger"
+                  className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger-fg"
                   aria-label="Supprimer"
                 >
                   <Icon name="delete" className="text-lg" />
@@ -208,8 +208,8 @@ function FournisseurForm({
   }
 
   return (
-    <div className="space-y-3 rounded-2xl border border-line bg-bg-soft p-4">
-      <h2 className="text-sm font-semibold">
+    <div className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+      <h2 className="titre-section">
         {initial ? "Modifier le fournisseur" : "Nouveau fournisseur"}
       </h2>
       <label className="block space-y-1">
@@ -252,11 +252,11 @@ function FournisseurForm({
           type="checkbox"
           checked={favori}
           onChange={(e) => setFavori(e.target.checked)}
-          className="h-4 w-4 accent-fg"
+          className="h-4 w-4 accent-accent"
         />
         Favori (accès rapide lors de l'ajout de matériel)
       </label>
-      {err && <p className="text-sm text-danger">{err}</p>}
+      {err && <p className="text-sm text-danger-fg">{err}</p>}
       <div className="flex gap-2">
         <Button variant="ghost" className="flex-1" onClick={onCancel}>
           Annuler

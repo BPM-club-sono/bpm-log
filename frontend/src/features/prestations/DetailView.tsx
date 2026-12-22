@@ -91,7 +91,7 @@ export function DetailView({
     editable && a.id > 0 ? (
       <button
         onClick={() => removeAllocation(a)}
-        className="flex h-8 w-8 flex-none items-center justify-center rounded-lg text-fg-muted hover:text-danger"
+        className="flex h-8 w-8 flex-none items-center justify-center rounded-lg text-fg-muted hover:text-danger-fg"
         aria-label="Retirer"
       >
         <Icon name="delete" className="text-lg" />
@@ -102,7 +102,7 @@ export function DetailView({
     <div className="space-y-4">
       <TotauxCard totaux={detail.totaux} />
       {detail.statut === "Terminee" && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-bg-soft p-3">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-surface p-3">
           <div className="min-w-0">
             <p className="text-sm font-medium">Prestation clôturée</p>
             <p className="text-xs text-fg-muted">
@@ -125,7 +125,7 @@ export function DetailView({
         <LocationsRendues prestaId={detail.id} onDone={onReload} />
       )}
       {nbHs > 0 && (
-        <div className="flex items-center gap-2 rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
+        <div className="flex items-center gap-2 rounded-xl border border-danger bg-danger-soft p-3 text-sm text-danger-fg">
           <Icon name="warning" className="text-lg" />
           {nbHs} unité{nbHs > 1 ? "s" : ""} HS dans la prestation : à remplacer.
         </div>
@@ -180,7 +180,7 @@ export function DetailView({
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-bg-elev"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-muted"
                 aria-label="Fermer"
               >
                 <Icon name="close" className="text-xl" />

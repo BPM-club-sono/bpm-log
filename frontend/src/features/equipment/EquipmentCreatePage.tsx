@@ -33,7 +33,7 @@ export function EquipmentCreatePage() {
           {modeleParam ? "Modèle" : "Parc"}
         </Link>
       </div>
-      <h1 className="text-2xl font-bold">Nouvel équipement</h1>
+      <h1 className="titre-ecran">Nouvel équipement</h1>
 
       {modele === undefined ? (
         <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>

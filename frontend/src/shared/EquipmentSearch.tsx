@@ -99,7 +99,7 @@ export function EquipmentSearch({
         iconLabel={iconLabel}
       />
       {visible.length > 0 && (
-        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-bg-soft">
+        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
           {visible.map((e) => {
             const meta = renderMeta?.(e);
             const raison = indisponible?.(e) ?? null;
@@ -124,7 +124,7 @@ export function EquipmentSearch({
                     </p>
                   </div>
                   {raison !== null ? (
-                    <span className="flex-none rounded-full bg-danger/15 px-2 py-0.5 text-[11px] font-semibold text-danger">
+                    <span className="flex-none rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger-fg">
                       {raison}
                     </span>
                   ) : (

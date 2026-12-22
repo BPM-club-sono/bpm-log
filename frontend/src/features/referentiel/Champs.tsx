@@ -73,7 +73,7 @@ export function Champs({
                   <button
                     type="button"
                     onClick={() => void remove(c)}
-                    className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger"
+                    className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger-fg"
                     aria-label={`Supprimer ${c.nom}`}
                   >
                     <Icon name="delete" className="text-lg" />
@@ -225,7 +225,7 @@ function ChampForm({
           className={inputCls}
         />
       </label>
-      {err && <p className="text-sm text-danger">{err}</p>}
+      {err && <p className="text-sm text-danger-fg">{err}</p>}
       <div className="flex gap-2">
         <Button variant="ghost" className="flex-1" onClick={onCancel}>
           Annuler

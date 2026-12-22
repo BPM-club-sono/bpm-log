@@ -104,7 +104,7 @@ export function EquipmentDetailPage() {
   if (error && !eq) {
     return (
       <div className="space-y-4">
-        <p className="py-8 text-center text-sm text-danger">{error}</p>
+        <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
         <Link to="/inventaire" className="text-sm text-fg-muted hover:text-fg">
           ← Retour au parc
         </Link>
@@ -169,7 +169,7 @@ export function EquipmentDetailPage() {
         {eq.chemin && eq.chemin.length > 0 && <Chemin segments={eq.chemin} />}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-xl font-bold">{eq.nom}</h1>
+            <h1 className="titre-ecran">{eq.nom}</h1>
             {eq.nom_court && (
               <p className="text-sm text-fg-muted" data-testid="fiche-nom-court">
                 Nom court : {eq.nom_court}
@@ -180,7 +180,7 @@ export function EquipmentDetailPage() {
           <div className="flex shrink-0 flex-col items-end gap-1">
             <StatusBadge statut={eq.statut_actuel} />
             {eq.archive && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-warning px-2 py-0.5 text-[11px] font-semibold text-warning">
+              <span className="inline-flex items-center gap-1 rounded-full border border-warning px-2 py-0.5 text-xs font-semibold text-warning-fg">
                 <Icon name="archive" className="text-xs" />
                 Archivé
               </span>
@@ -193,7 +193,7 @@ export function EquipmentDetailPage() {
             {TYPE_LABEL[eq.type]}
           </span>
           {eq.externe && (
-            <span className="inline-flex items-center gap-1 text-warning">
+            <span className="inline-flex items-center gap-1 text-warning-fg">
               <Icon name="local_shipping" className="text-sm" />
               Location externe
             </span>
@@ -331,7 +331,7 @@ function ContenuBlock({ contenu }: { contenu: ContenuChild[] }) {
   return (
     <section className="space-y-3 border-t border-line pt-5">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-fg-muted">
+        <h2 className="titre-section">
           Contenu · {contenu.length} élément{contenu.length > 1 ? "s" : ""}
         </h2>
         <button
@@ -348,7 +348,7 @@ function ContenuBlock({ contenu }: { contenu: ContenuChild[] }) {
           <Link
             key={c.id}
             to={`/inventaire/${c.id}`}
-            className="flex items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-bg-soft"
+            className="flex items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-surface"
           >
             <div className="flex min-w-0 items-center gap-2">
               <Icon
@@ -421,7 +421,7 @@ function MoveBlock({
   }
 
   return (
-    <section className="space-y-3 rounded-xl border border-line bg-bg-soft p-3">
+    <section className="space-y-3 rounded-xl border border-line bg-surface p-3">
       <div className="flex gap-1.5">
         {(["emplacement", "contenant"] as const).map((m) => (
           <button
@@ -429,7 +429,7 @@ function MoveBlock({
             type="button"
             onClick={() => setMode(m)}
             className={`flex-1 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
-              mode === m ? "border-fg bg-fg text-bg" : "border-line bg-bg-elev text-fg"
+              mode === m ? "border-accent-fg bg-accent-soft text-accent-fg" : "border-line bg-surface-muted text-fg"
             }`}
           >
             {m === "emplacement" ? "Emplacement" : "Dans un flight"}
@@ -547,8 +547,8 @@ function VracBlock({
 
   return (
     <section className="space-y-4 border-t border-line pt-5">
-      <h2 className="text-sm font-semibold text-fg-muted">Inventaire vrac</h2>
-      {err && <p className="text-sm text-danger">{err}</p>}
+      <h2 className="titre-section">Inventaire vrac</h2>
+      {err && <p className="text-sm text-danger-fg">{err}</p>}
 
       <div className="py-2 text-center">
         <p className="text-xs uppercase tracking-wide text-fg-muted">Quantité actuelle</p>
@@ -560,8 +560,8 @@ function VracBlock({
               local.ecart === 0
                 ? "text-fg-muted"
                 : local.ecart > 0
-                  ? "text-success"
-                  : "text-danger"
+                  ? "text-success-fg"
+                  : "text-danger-fg"
             }
           >
             {local.ecart > 0 ? `+${local.ecart}` : local.ecart} d'écart
@@ -582,7 +582,7 @@ function VracBlock({
             onClick={() => void applyDelta(+1)}
             aria-label="Ajouter une unité"
             disabled={!canCount}
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-fg text-bg disabled:opacity-30"
+            className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on disabled:opacity-30"
           >
             <Icon name="add" className="text-2xl" />
           </button>
@@ -637,7 +637,7 @@ function VracBlock({
               </div>
               <span
                 className={`shrink-0 font-semibold tabular-nums ${
-                  h.delta > 0 ? "text-success" : "text-danger"
+                  h.delta > 0 ? "text-success-fg" : "text-danger-fg"
                 }`}
               >
                 {h.delta > 0 ? `+${h.delta}` : h.delta}
@@ -676,12 +676,12 @@ function ConsoBlock({
 
   return (
     <section className="space-y-4 border-t border-line pt-5">
-      <h2 className="text-sm font-semibold text-fg-muted">Stock consommable</h2>
+      <h2 className="titre-section">Stock consommable</h2>
       <div className="py-2 text-center">
         <p className="text-xs uppercase tracking-wide text-fg-muted">Stock actuel</p>
         <p
           className={`my-1 text-5xl font-bold tabular-nums ${
-            local.en_alerte ? "text-danger" : ""
+            local.en_alerte ? "text-danger-fg" : ""
           }`}
         >
           {local.stock_actuel}
@@ -690,7 +690,7 @@ function ConsoBlock({
         <p className="text-sm text-fg-muted">
           seuil {local.seuil_alerte}
           {local.en_alerte && (
-            <span className="ml-1 font-medium text-danger">⚠ à réappro</span>
+            <span className="ml-1 font-medium text-danger-fg">⚠ à réappro</span>
           )}
         </p>
         <div className="mt-5 flex items-center justify-center gap-4">
@@ -707,7 +707,7 @@ function ConsoBlock({
             type="button"
             onClick={() => void applyDelta(+1)}
             aria-label="Ajouter une unité"
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-fg text-bg"
+            className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on"
           >
             <Icon name="add" className="text-2xl" />
           </button>
@@ -777,17 +777,17 @@ function scanLabel(typeAction: string, contexte: string | null): {
     case "Changement_Statut":
       // Les déplacements sont aussi loggés en Changement_Statut (contexte dédié).
       if (contexte && (contexte === "Déplacé" || contexte.startsWith("Rangé"))) {
-        return { title: contexte, icon: "move_up", accent: "bg-fg" };
+        return { title: contexte, icon: "move_up", accent: "bg-accent" };
       }
       return {
         title: `Statut ${contexte ?? "modifié"}`,
         icon: "swap_horiz",
-        accent: "bg-fg",
+        accent: "bg-accent",
       };
     case "Inventaire_Vrac":
-      return { title: "Inventaire vrac", icon: "inventory_2", accent: "bg-fg" };
+      return { title: "Inventaire vrac", icon: "inventory_2", accent: "bg-accent" };
     default:
-      return { title: typeAction, icon: "qr_code_2", accent: "bg-fg" };
+      return { title: typeAction, icon: "qr_code_2", accent: "bg-accent" };
   }
 }
 
@@ -824,7 +824,7 @@ function ActivityTimeline({
   if (events.length === 0) {
     return (
       <section className="space-y-2 border-t border-line pt-5">
-        <h2 className="text-sm font-semibold text-fg-muted">Activité</h2>
+        <h2 className="titre-section">Activité</h2>
         <p className="text-sm text-fg-muted">Aucune activité enregistrée.</p>
       </section>
     );
@@ -832,7 +832,7 @@ function ActivityTimeline({
 
   return (
     <section className="space-y-3 border-t border-line pt-5">
-      <h2 className="text-sm font-semibold text-fg-muted">Activité</h2>
+      <h2 className="titre-section">Activité</h2>
       <ol className="relative ml-1">
         {events.map((ev, i) => {
           const isLast = i === events.length - 1;
@@ -1092,13 +1092,13 @@ function EditForm({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Modifier</h1>
+        <h1 className="titre-ecran">Modifier</h1>
         <button onClick={onCancel} className="text-sm text-fg-muted hover:text-fg">
           Annuler
         </button>
       </div>
 
-      {err && <p className="text-sm text-danger">{err}</p>}
+      {err && <p className="text-sm text-danger-fg">{err}</p>}
 
       {photoPreview && (
         <img
@@ -1107,7 +1107,7 @@ function EditForm({
           className="aspect-video w-full rounded-2xl border border-line object-cover"
         />
       )}
-      <label className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-bg-soft text-sm font-medium">
+      <label className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface text-sm font-medium">
         <Icon name="photo_camera" className="text-xl" />
         {photoFile ? "Changer la photo" : "Ajouter une photo"}
         <input
@@ -1167,7 +1167,7 @@ function EditForm({
             type="checkbox"
             checked={estContenant}
             onChange={(e) => setEstContenant(e.target.checked)}
-            className="h-4 w-4 accent-fg"
+            className="h-4 w-4 accent-accent"
           />
           Flight (peut contenir du matériel)
         </label>
@@ -1243,7 +1243,7 @@ function EditForm({
       </Button>
 
       <div className="space-y-3 rounded-2xl border border-line p-4">
-        <h2 className="text-sm font-semibold text-danger">Zone dangereuse</h2>
+        <h2 className="text-sm font-semibold text-danger-fg">Zone dangereuse</h2>
         {!eq.archive ? (
           <>
             <p className="text-xs text-fg-muted">
@@ -1295,7 +1295,7 @@ function EditForm({
 }
 
 const inputCls =
-  "h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg";
+  "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
 
 export function Field({
   label,
@@ -1349,13 +1349,13 @@ export function ExterneFields({
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-line bg-bg-soft p-3">
+    <div className="space-y-3 rounded-xl border border-line bg-surface p-3">
       <label className="flex items-center gap-2 text-sm font-medium">
         <input
           type="checkbox"
           checked={externe}
           onChange={(e) => setExterne(e.target.checked)}
-          className="h-4 w-4 accent-fg"
+          className="h-4 w-4 accent-accent"
         />
         Matériel en location externe
       </label>
@@ -1374,8 +1374,8 @@ export function ExterneFields({
                       onClick={() => pickFavori(f.id)}
                       className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                         active
-                          ? "border-fg bg-fg text-bg"
-                          : "border-line bg-bg-elev text-fg"
+                          ? "border-accent-fg bg-accent-soft text-accent-fg"
+                          : "border-line bg-surface-muted text-fg"
                       }`}
                     >
                       {f.nom}
@@ -1387,8 +1387,8 @@ export function ExterneFields({
                   onClick={() => setShowAll((v) => !v)}
                   className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                     showAll || (fournisseurId !== "" && !selectedIsFavori)
-                      ? "border-fg bg-fg text-bg"
-                      : "border-line bg-bg-elev text-fg"
+                      ? "border-accent-fg bg-accent-soft text-accent-fg"
+                      : "border-line bg-surface-muted text-fg"
                   }`}
                 >
                   Autre…

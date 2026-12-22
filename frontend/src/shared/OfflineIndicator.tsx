@@ -22,7 +22,7 @@ export function OfflineIndicator() {
     return (
       <Link
         to="/conflits"
-        className="flex items-center justify-center gap-2 bg-danger/15 px-4 py-1.5 text-xs font-medium text-danger"
+        className="flex items-center justify-center gap-2 bg-danger-soft px-4 py-1.5 text-xs font-medium text-danger-fg"
       >
         <Icon name="error" className="text-base" />
         {conflicts} conflit{conflicts > 1 ? "s" : ""} à arbitrer
@@ -32,7 +32,7 @@ export function OfflineIndicator() {
 
   if (!online) {
     return (
-      <div className="flex items-center justify-center gap-2 bg-warning/15 px-4 py-1.5 text-xs font-medium text-warning">
+      <div className="flex items-center justify-center gap-2 bg-warning-soft px-4 py-1.5 text-xs font-medium text-warning-fg">
         <Icon name="cloud_off" className="text-base" />
         Hors ligne — {pending > 0 ? `${pending} en attente` : "modifications synchronisées plus tard"}
       </div>
@@ -41,7 +41,7 @@ export function OfflineIndicator() {
 
   if (pending > 0 || syncing) {
     return (
-      <div className="flex items-center justify-center gap-2 bg-bg-elev px-4 py-1.5 text-xs font-medium text-fg-muted">
+      <div className="flex items-center justify-center gap-2 bg-surface-muted px-4 py-1.5 text-xs font-medium text-fg-muted">
         <Icon
           name="sync"
           className={`text-base ${syncing ? "animate-spin" : ""}`}

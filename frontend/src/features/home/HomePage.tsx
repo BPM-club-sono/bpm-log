@@ -93,7 +93,7 @@ export function HomePage() {
     <div className="space-y-8">
       <header>
         <p className="text-sm text-fg-muted">Bonjour {prenom}</p>
-        <h1 className="text-2xl font-bold">Tableau de bord</h1>
+        <h1 className="titre-ecran">Tableau de bord</h1>
       </header>
 
       {loading && <p className="text-sm text-fg-muted">Chargement…</p>}
@@ -158,7 +158,7 @@ function MaintenanceDashboard({
 
       {/* À traiter — liste épurée, sans cartes */}
       <section className="space-y-1">
-        <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-fg-muted">
+        <h2 className="mb-1 titre-section">
           À traiter
         </h2>
         <div className="divide-y divide-line">
@@ -215,7 +215,7 @@ function EvenementielDashboard({
       {/* Prestations à venir — bloc principal */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
+          <h2 className="titre-section">
             Prestations
           </h2>
           <Link
@@ -253,7 +253,7 @@ function EvenementielDashboard({
       {/* À traiter — compact : on garde un œil sur les pannes avant une presta */}
       {data.parc.tickets_ouverts > 0 && (
         <section className="space-y-1">
-          <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-fg-muted">
+          <h2 className="mb-1 titre-section">
             À traiter
           </h2>
           <div className="divide-y divide-line">
@@ -287,7 +287,7 @@ function Shortcuts({
         <button
           key={s.label}
           onClick={() => navigate(s.to)}
-          className="flex items-center gap-2.5 rounded-xl border border-line px-3 py-3 text-sm font-medium transition-colors hover:bg-bg-soft"
+          className="flex items-center gap-2.5 rounded-xl border border-line px-3 py-3 text-sm font-medium transition-colors hover:bg-surface"
         >
           <Icon name={s.icon} className="text-xl text-fg-muted" />
           {s.label}
@@ -307,7 +307,7 @@ function ActiviteSection({ activite }: { activite: ActiviteItem[] }) {
 
   return (
     <section className="space-y-3">
-      <h2 className="text-sm font-semibold text-fg-muted">Activité récente</h2>
+      <h2 className="titre-section">Activité récente</h2>
       <div className="flex gap-2 overflow-x-auto pb-1">
         {filtres.map((f) => (
           <button
@@ -315,8 +315,8 @@ function ActiviteSection({ activite }: { activite: ActiviteItem[] }) {
             onClick={() => setFiltre(f.key)}
             className={`flex-none rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
               filtre === f.key
-                ? "border-fg bg-fg text-bg"
-                : "border-line bg-bg-soft text-fg-muted hover:bg-bg-elev"
+                ? "border-accent-fg bg-accent-soft text-accent-fg"
+                : "border-line bg-surface text-fg-muted hover:bg-surface-muted"
             }`}
           >
             {f.label}
@@ -366,7 +366,7 @@ function HealthRing({ pct }: { pct: number }) {
           fill="none"
           stroke="currentColor"
           strokeWidth={stroke}
-          className="text-bg-elev"
+          className="text-surface-muted"
         />
         <circle
           cx={size / 2}
@@ -383,7 +383,7 @@ function HealthRing({ pct }: { pct: number }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-3xl font-bold leading-none">{pct}%</span>
-        <span className="mt-1.5 text-[10px] font-medium uppercase tracking-wide text-fg-muted">
+        <span className="mt-1.5 text-xs font-medium uppercase tracking-wide text-fg-muted">
           Santé du parc
         </span>
       </div>
@@ -429,7 +429,7 @@ function TaskRow({
     >
       <Icon
         name={icon}
-        className={`text-xl ${alert ? "text-danger" : "text-fg-muted"}`}
+        className={`text-xl ${alert ? "text-danger-fg" : "text-fg-muted"}`}
       />
       <span className="flex-1 text-sm font-medium">{label}</span>
       <span
@@ -456,7 +456,7 @@ function PrestationBlock({
   if (!presta) {
     return (
       <section>
-        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">
+        <h2 className="mb-2 titre-section">
           Prestation
         </h2>
         <button
@@ -488,7 +488,7 @@ function PrestationBlock({
             tempo === "en_cours" ? "bg-success" : "bg-fg-muted"
           }`}
         />
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
+        <h2 className="titre-section">
           {titre}
         </h2>
       </div>
@@ -548,7 +548,7 @@ function PrestaCard({
   return (
     <button
       onClick={onOpen}
-      className="flex w-full flex-col gap-3 rounded-xl border border-line p-3 text-left transition-colors hover:bg-bg-soft"
+      className="flex w-full flex-col gap-3 rounded-xl border border-line p-3 text-left transition-colors hover:bg-surface"
     >
       <div className="flex items-start gap-3">
         <span
@@ -559,7 +559,7 @@ function PrestaCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="truncate text-base font-semibold">{presta.nom}</p>
-            <span className="flex-none text-[10px] font-semibold uppercase tracking-wide text-fg-muted">
+            <span className="flex-none text-xs font-semibold uppercase tracking-wide text-fg-muted">
               {tempoLabel}
             </span>
           </div>
@@ -603,13 +603,13 @@ function ProgressBar({ label, pct }: { label: string; pct: number }) {
   const clamped = Math.min(100, Math.max(0, pct));
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between text-[11px] text-fg-muted">
+      <div className="flex items-center justify-between text-xs text-fg-muted">
         <span>{label}</span>
         <span className="tabular-nums">{clamped}%</span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-bg-elev">
+      <div className="h-1.5 overflow-hidden rounded-full bg-surface-muted">
         <div
-          className="h-full rounded-full bg-fg transition-all"
+          className="h-full rounded-full bg-accent transition-all"
           style={{ width: `${clamped}%` }}
         />
       </div>
@@ -668,7 +668,7 @@ function ActivityItem({
         <span
           className={
             isFirst
-              ? "h-3 w-3 rounded-full bg-fg"
+              ? "h-3 w-3 rounded-full bg-accent"
               : "h-2.5 w-2.5 rounded-full border-2 border-line bg-bg"
           }
         />

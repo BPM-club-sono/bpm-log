@@ -9,7 +9,7 @@ export function BadgeLocation({ code }: { code?: string | null }) {
   return (
     <span
       data-testid="badge-location"
-      className="inline-block w-10 flex-none rounded-full bg-warning/15 px-1 py-0.5 text-center text-[10px] font-semibold text-warning"
+      className="inline-block w-10 flex-none rounded-full bg-warning-soft px-1 py-0.5 text-center text-xs font-semibold text-warning-fg"
     >
       {code || "Loc."}
     </span>
@@ -21,7 +21,7 @@ export function BadgesAlloc({ alloc }: { alloc: Allocation }) {
   return (
     <>
       {estHs(alloc) && (
-        <span className="flex-none rounded-full bg-danger/15 px-1.5 py-0.5 text-[10px] font-semibold text-danger">
+        <span className="flex-none rounded-full bg-danger-soft px-1.5 py-0.5 text-xs font-semibold text-danger-fg">
           {STATUT_BLOQUANT[alloc.equipment_statut!]}
         </span>
       )}

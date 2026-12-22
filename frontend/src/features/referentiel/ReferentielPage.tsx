@@ -19,9 +19,9 @@ export function ReferentielPage() {
       <Link to="/inventaire" className="inline-flex items-center gap-1 text-sm text-fg-muted">
         <Icon name="arrow_back" className="text-base" /> Parc
       </Link>
-      <h1 className="text-2xl font-bold">Référentiel</h1>
+      <h1 className="titre-ecran">Référentiel</h1>
 
-      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-bg-soft p-1">
+      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-surface p-1">
         {(
           [
             ["categories", "Catégories"],
@@ -35,7 +35,7 @@ export function ReferentielPage() {
             aria-selected={onglet === id}
             onClick={() => setOnglet(id)}
             className={`h-9 rounded-lg text-sm font-medium ${
-              onglet === id ? "bg-bg-elev text-fg" : "text-fg-muted"
+              onglet === id ? "bg-surface-muted text-fg" : "text-fg-muted"
             }`}
           >
             {label}

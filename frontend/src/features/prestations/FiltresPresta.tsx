@@ -23,8 +23,8 @@ export function FiltresPresta({
           onClick={() => onChange(o.valeur)}
           className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
             valeur === o.valeur
-              ? "border-fg bg-fg text-bg"
-              : "border-line bg-bg-soft text-fg-muted"
+              ? "border-accent-fg bg-accent-soft text-accent-fg"
+              : "border-line bg-surface text-fg-muted"
           }`}
         >
           {o.libelle}

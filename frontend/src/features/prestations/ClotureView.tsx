@@ -92,7 +92,7 @@ export function ClotureView({
   if (ecarts.length === 0) {
     return (
       <div className="space-y-3 py-8 text-center">
-        <Icon name="task_alt" className="text-4xl text-success" />
+        <Icon name="task_alt" className="text-4xl text-success-fg" />
         <p className="text-sm">Tout le matériel sorti a été retourné.</p>
         <Button className="w-full" loading={saving} onClick={submit}>
           Clôturer la prestation
@@ -128,7 +128,7 @@ export function ClotureView({
                       }
                       className={`h-8 rounded-lg border text-xs font-medium transition-colors ${
                         (decisions[a.id] ?? "ouvert") === d.value
-                          ? "border-fg bg-fg text-bg"
+                          ? "border-accent-fg bg-accent-soft text-accent-fg"
                           : "border-line text-fg-muted"
                       }`}
                     >

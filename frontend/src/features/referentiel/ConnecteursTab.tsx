@@ -117,7 +117,7 @@ export function ConnecteursTab() {
       />
 
       {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <p className="text-sm text-danger-fg">{error}</p>}
       {!loading && !error && filtered.length === 0 && (
         <div className="flex flex-col items-center gap-2 py-12 text-fg-muted">
           <Icon name="cable" className="text-4xl" />
@@ -158,7 +158,7 @@ export function ConnecteursTab() {
                 </>
               ) : (
                 <>
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-bg-elev text-fg-muted">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-muted text-fg-muted">
                     <Icon name="cable" className="text-lg" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -183,7 +183,7 @@ export function ConnecteursTab() {
                       <button
                         type="button"
                         onClick={() => void remove(c)}
-                        className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger"
+                        className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger-fg"
                         aria-label="Supprimer"
                       >
                         <Icon name="delete" className="text-lg" />
@@ -201,7 +201,7 @@ export function ConnecteursTab() {
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-fg text-bg shadow-lg"
+          className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on shadow-lg"
           aria-label="Nouveau connecteur"
         >
           <Icon name="add" className="text-2xl" />

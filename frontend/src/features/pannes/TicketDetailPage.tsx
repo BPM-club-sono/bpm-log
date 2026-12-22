@@ -217,7 +217,7 @@ export function TicketDetailPage() {
   if (error || !ticket) {
     return (
       <div className="space-y-4 py-8 text-center">
-        <p className="text-sm text-danger">{error ?? "Ticket introuvable."}</p>
+        <p className="text-sm text-danger-fg">{error ?? "Ticket introuvable."}</p>
         <Link to="/pannes/liste" className="text-sm text-fg-muted hover:text-fg">
           Retour à la liste
         </Link>
@@ -232,7 +232,7 @@ export function TicketDetailPage() {
     <div className="space-y-5">
       <header className="space-y-2">
         <div className="flex items-start justify-between gap-2">
-          <h1 className="text-xl font-bold">Réparation #{ticket.id}</h1>
+          <h1 className="titre-ecran">Réparation #{ticket.id}</h1>
           <AvancementBadge avancement={ticket.avancement} />
         </div>
         <Link
@@ -270,7 +270,7 @@ export function TicketDetailPage() {
 
       {ticket.description_panne && (
         <section className="space-y-1.5">
-          <h2 className="text-sm font-semibold text-fg-muted">Description</h2>
+          <h2 className="titre-section">Description</h2>
           <p className="whitespace-pre-wrap text-sm">
             {ticket.description_panne}
           </p>
@@ -279,7 +279,7 @@ export function TicketDetailPage() {
 
       {/* Avancement */}
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-fg-muted">Avancement</h2>
+        <h2 className="titre-section">Avancement</h2>
         <div className="flex flex-wrap gap-2">
           {AVANCEMENTS.map((a) => (
             <button
@@ -288,7 +288,7 @@ export function TicketDetailPage() {
               disabled={savingStatut}
               onClick={() => changeAvancement(a.value)}
               data-on={ticket.avancement === a.value}
-              className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted disabled:opacity-50 data-[on=true]:border-fg data-[on=true]:bg-bg-elev data-[on=true]:text-fg"
+              className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted disabled:opacity-50 data-[on=true]:border-accent-fg data-[on=true]:bg-accent-soft data-[on=true]:text-accent-fg"
             >
               {a.label}
             </button>
@@ -298,12 +298,12 @@ export function TicketDetailPage() {
 
       {/* Assignation */}
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-fg-muted">Assigné à</h2>
+        <h2 className="titre-section">Assigné à</h2>
         <select
           value={ticket.assigne?.id ?? ""}
           disabled={savingAssigne}
           onChange={(e) => changeAssigne(e.target.value)}
-          className="h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg disabled:opacity-50"
+          className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg disabled:opacity-50"
         >
           <option value="">Non assigné</option>
           {membres.map((m) => (
@@ -316,7 +316,7 @@ export function TicketDetailPage() {
 
       {/* Coût estimé */}
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-fg-muted">Coût estimé</h2>
+        <h2 className="titre-section">Coût estimé</h2>
         <div className="flex gap-2">
           <div className="relative flex-1">
             <input
@@ -326,7 +326,7 @@ export function TicketDetailPage() {
               value={coutInput}
               onChange={(e) => setCoutInput(e.target.value)}
               placeholder="—"
-              className="h-11 w-full rounded-xl border border-line bg-bg-soft pl-3 pr-8 text-sm outline-none focus:border-fg"
+              className="h-11 w-full rounded-xl border border-line-strong bg-surface pl-3 pr-8 text-base focus:border-accent-fg"
             />
             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-fg-muted">
               €
@@ -347,7 +347,7 @@ export function TicketDetailPage() {
 
       {/* Photos */}
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-fg-muted">Photos</h2>
+        <h2 className="titre-section">Photos</h2>
         <div className="flex flex-wrap gap-2">
           {ticket.photos.map((p, i) => (
             <button
@@ -390,7 +390,7 @@ export function TicketDetailPage() {
 
       {/* Fil d'activité */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-fg-muted">Activité</h2>
+        <h2 className="titre-section">Activité</h2>
         {ticket.evenements.length === 0 && (
           <p className="text-sm text-fg-muted">Aucune activité pour l'instant.</p>
         )}
@@ -400,7 +400,7 @@ export function TicketDetailPage() {
             const isComment = ev.type === "Commentaire";
             return (
               <li key={ev.id} className="flex gap-2.5">
-                <span className="mt-0.5 flex h-7 w-7 flex-none items-center justify-center rounded-full border border-line bg-bg-soft text-fg-muted">
+                <span className="mt-0.5 flex h-7 w-7 flex-none items-center justify-center rounded-full border border-line bg-surface text-fg-muted">
                   <Icon name={icon} className="text-base" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -435,7 +435,7 @@ export function TicketDetailPage() {
           onChange={(e) => setComment(e.target.value)}
           rows={3}
           placeholder="Ajouter un commentaire…"
-          className="w-full rounded-xl border border-line bg-bg-soft p-3 text-sm outline-none focus:border-fg"
+          className="w-full rounded-xl border border-line-strong bg-surface p-3 text-base focus:border-accent-fg"
         />
         <Button
           type="button"

@@ -8,20 +8,20 @@ const AVANCEMENT_META: Record<
   AvancementTicket,
   { label: string; className: string }
 > = {
-  A_faire: { label: "À faire", className: "bg-fg-muted/15 text-fg-muted" },
-  En_cours: { label: "En cours", className: "bg-warning/15 text-warning" },
+  A_faire: { label: "À faire", className: "bg-surface-muted text-fg-muted" },
+  En_cours: { label: "En cours", className: "bg-warning-soft text-warning-fg" },
   En_attente_de_piece: {
     label: "En attente de pièce",
-    className: "bg-danger/15 text-danger",
+    className: "bg-danger-soft text-danger-fg",
   },
-  Resolu: { label: "Résolu", className: "bg-success/15 text-success" },
+  Resolu: { label: "Résolu", className: "bg-success-soft text-success-fg" },
 };
 
 export function AvancementBadge({ avancement }: { avancement: AvancementTicket }) {
   const meta = AVANCEMENT_META[avancement];
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${meta.className}`}
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${meta.className}`}
     >
       {meta.label}
     </span>
@@ -88,7 +88,7 @@ export function PannesListPage() {
   return (
     <div className="space-y-4">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold">Pannes &amp; réparations</h1>
+        <h1 className="titre-ecran">Pannes &amp; réparations</h1>
         <p className="text-sm text-fg-muted">
           {tickets.length} ticket{tickets.length > 1 ? "s" : ""}
         </p>
@@ -101,7 +101,7 @@ export function PannesListPage() {
             type="button"
             onClick={() => setFiltre(f.value)}
             data-on={filtre === f.value}
-            className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted data-[on=true]:border-fg data-[on=true]:bg-bg-elev data-[on=true]:text-fg"
+            className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted data-[on=true]:border-accent-fg data-[on=true]:bg-accent-soft data-[on=true]:text-accent-fg"
           >
             {f.label}
           </button>
@@ -113,7 +113,7 @@ export function PannesListPage() {
       )}
 
       {error && !loading && (
-        <p className="py-8 text-center text-sm text-danger">{error}</p>
+        <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
       )}
 
       {!loading && !error && tickets.length === 0 && (

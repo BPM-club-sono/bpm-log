@@ -96,7 +96,7 @@ export function PrestationsPage() {
     <div className="space-y-4">
       <header className="flex items-start justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold">Prestations</h1>
+          <h1 className="titre-ecran">Prestations</h1>
           <p className="text-sm text-fg-muted">
             {prestations.length} prestation{prestations.length > 1 ? "s" : ""}
           </p>
@@ -122,13 +122,13 @@ export function PrestationsPage() {
             value={nom}
             onChange={(e) => setNom(e.target.value)}
             placeholder="Nom de la prestation"
-            className="h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg"
+            className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg"
           />
           <input
             value={clientNom}
             onChange={(e) => setClientNom(e.target.value)}
             placeholder="Client (optionnel)"
-            className="h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg"
+            className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg"
           />
           <div className="flex gap-2">
             <label className="flex-1 space-y-1">
@@ -137,7 +137,7 @@ export function PrestationsPage() {
                 type="date"
                 value={dateDebut}
                 onChange={(e) => setDateDebut(e.target.value)}
-                className="h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg"
+                className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg"
               />
             </label>
             <label className="flex-1 space-y-1">
@@ -147,12 +147,12 @@ export function PrestationsPage() {
                 value={dateFin}
                 min={dateDebut || undefined}
                 onChange={(e) => setDateFin(e.target.value)}
-                className="h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg"
+                className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg"
               />
             </label>
           </div>
           {periodeInvalide && (
-            <p className="text-xs text-danger">
+            <p className="text-xs text-danger-fg">
               La date de fin doit être après la date de début.
             </p>
           )}
@@ -164,7 +164,7 @@ export function PrestationsPage() {
                 onClick={() => setType(t)}
                 className={`h-9 flex-1 rounded-lg border text-xs font-medium transition-colors ${
                   type === t
-                    ? "border-fg bg-fg text-bg"
+                    ? "border-accent-fg bg-accent-soft text-accent-fg"
                     : "border-line text-fg-muted"
                 }`}
               >
@@ -185,7 +185,7 @@ export function PrestationsPage() {
 
       {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
       {error && !loading && (
-        <p className="py-8 text-center text-sm text-danger">{error}</p>
+        <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
       )}
 
       {!loading && !error && prestations.length === 0 && (

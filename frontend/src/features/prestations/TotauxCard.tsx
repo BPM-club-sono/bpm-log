@@ -7,7 +7,7 @@ function Partiel({ nb, quoi }: { nb: number; quoi: "poids" | "prix" }) {
   if (!libelle) return null;
   return (
     <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
-      <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning">
+      <span className="rounded-full bg-warning-soft px-1.5 py-0.5 text-xs font-semibold text-warning-fg">
         partiel
       </span>
       {libelle}
@@ -23,7 +23,7 @@ export function TotauxCard({ totaux }: { totaux?: TotauxPresta }) {
   const sorties = totaux.connectiques.filter((c) => c.sens === "sortie");
   return (
     <section
-      className="space-y-3 rounded-xl border border-line bg-bg-soft p-3"
+      className="space-y-3 rounded-xl border border-line bg-surface p-3"
       data-testid="totaux-card"
     >
       <div className="grid grid-cols-2 gap-3">
@@ -61,7 +61,7 @@ export function TotauxCard({ totaux }: { totaux?: TotauxPresta }) {
         </dl>
       )}
       {totaux.fige && (
-        <p className="text-[11px] italic text-fg-muted">Figé à la clôture</p>
+        <p className="text-xs italic text-fg-muted">Figé à la clôture</p>
       )}
     </section>
   );

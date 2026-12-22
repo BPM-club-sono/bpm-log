@@ -189,7 +189,7 @@ export function BarreAjout({
       {modeles.length > 0 && (
         <section>
           <h3 className="px-1 pb-1 text-xs font-medium text-fg-muted">Modèles</h3>
-          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-bg-soft">
+          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
             {modeles.map((r) => (
               <LigneModele
                 key={cleModele(r)}
@@ -205,7 +205,7 @@ export function BarreAjout({
       {objetsVisibles.length > 0 && (
         <section>
           <h3 className="px-1 pb-1 text-xs font-medium text-fg-muted">Flights et objets</h3>
-          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-bg-soft">
+          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
             {objetsVisibles.map((e) => {
               const raison =
                 STATUT_BLOQUANT[e.statut_actuel] ??
@@ -231,7 +231,7 @@ export function BarreAjout({
                       </p>
                     </div>
                     {raison !== null ? (
-                      <span className="flex-none rounded-full bg-danger/15 px-2 py-0.5 text-[11px] font-semibold text-danger">
+                      <span className="flex-none rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger-fg">
                         {raison}
                       </span>
                     ) : (
@@ -251,7 +251,7 @@ export function BarreAjout({
         <button
           type="button"
           onClick={() => onCreer(q)}
-          className="flex h-11 w-full items-center gap-2 rounded-xl border border-dashed border-line px-3 text-left text-sm font-medium text-fg-muted transition-colors hover:bg-bg-elev"
+          className="flex h-11 w-full items-center gap-2 rounded-xl border border-dashed border-line px-3 text-left text-sm font-medium text-fg-muted transition-colors hover:bg-surface-muted"
         >
           <Icon name="add" className="text-lg" />
           <span className="truncate">Créer « {q} » comme nouvelle fiche…</span>

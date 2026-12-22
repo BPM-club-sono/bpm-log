@@ -95,7 +95,7 @@ export function ModelesPage() {
       </Link>
 
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold">Modèles</h1>
+        <h1 className="titre-ecran">Modèles</h1>
         <p className="text-sm text-fg-muted">
           {filtered.length} modèle{filtered.length > 1 ? "s" : ""}
         </p>
@@ -131,7 +131,7 @@ export function ModelesPage() {
             onClick={() => selectFiltre(f.value)}
             data-on={filtre === f.value}
             aria-pressed={filtre === f.value}
-            className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted data-[on=true]:border-fg data-[on=true]:bg-bg-elev data-[on=true]:text-fg"
+            className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted data-[on=true]:border-accent-fg data-[on=true]:bg-accent-soft data-[on=true]:text-accent-fg"
           >
             {f.label}
           </button>
@@ -139,7 +139,7 @@ export function ModelesPage() {
       </div>
 
       {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
-      {error && !loading && <p className="py-8 text-center text-sm text-danger">{error}</p>}
+      {error && !loading && <p className="py-8 text-center text-sm text-danger-fg">{error}</p>}
 
       {!loading && !error && filtered.length === 0 && (
         <div className="flex flex-col items-center gap-2 py-12 text-fg-muted">
@@ -160,7 +160,7 @@ export function ModelesPage() {
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-fg text-bg shadow-lg"
+          className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on shadow-lg"
           aria-label="Nouveau modèle"
         >
           <Icon name="add" className="text-2xl" />

@@ -51,7 +51,7 @@ export function LigneModele({
         disabled={pending || r.dispo === 0}
         title={titrePlus(r)}
         aria-label={`Ajouter un ${r.nom}`}
-        className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line bg-bg-elev disabled:opacity-40"
+        className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line bg-surface-muted disabled:opacity-40"
       >
         <Icon name="add" className="text-lg" />
       </button>

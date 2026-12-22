@@ -74,8 +74,8 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Profil</h1>
-      <dl className="divide-y divide-line rounded-2xl border border-line bg-bg-soft">
+      <h1 className="titre-ecran">Profil</h1>
+      <dl className="divide-y divide-line rounded-2xl border border-line bg-surface">
         <Row label="Nom" value={fullName} />
         <Row label="Email" value={user.email} />
         <Row label="Rôle" value={user.role} />
@@ -85,12 +85,12 @@ export function ProfilePage() {
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <Icon name="tune" className="text-xl" />
-            <h2 className="text-sm font-semibold">Configuration</h2>
+            <h2 className="titre-section">Configuration</h2>
           </div>
           <p className="text-xs text-fg-muted">
             Les référentiels partagés du parc.
           </p>
-          <nav className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-bg-soft">
+          <nav className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
             {CONFIG_LINKS.map((l) => (
               <Link
                 key={l.to}
@@ -111,7 +111,7 @@ export function ProfilePage() {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Icon name="dashboard" className="text-xl" />
-          <h2 className="text-sm font-semibold">Vue d'accueil</h2>
+          <h2 className="titre-section">Vue d'accueil</h2>
         </div>
         <p className="text-xs text-fg-muted">
           Choisis ce que ton tableau de bord met en avant.
@@ -127,8 +127,8 @@ export function ProfilePage() {
                 aria-pressed={active}
                 className={`flex flex-col gap-1 rounded-xl border px-3 py-3 text-left transition-colors ${
                   active
-                    ? "border-fg bg-fg text-bg"
-                    : "border-line bg-bg-soft text-fg hover:bg-bg-elev"
+                    ? "border-accent-fg bg-accent-soft text-accent-fg"
+                    : "border-line bg-surface text-fg hover:bg-surface-muted"
                 }`}
               >
                 <span className="flex items-center gap-1.5 text-sm font-medium">
@@ -136,7 +136,7 @@ export function ProfilePage() {
                   {m.label}
                 </span>
                 <span
-                  className={`text-xs ${active ? "text-bg/80" : "text-fg-muted"}`}
+                  className={`text-xs ${active ? "text-accent-fg" : "text-fg-muted"}`}
                 >
                   {m.hint}
                 </span>
@@ -150,9 +150,9 @@ export function ProfilePage() {
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <Icon name="notifications" className="text-xl" />
-            <h2 className="text-sm font-semibold">Notifications</h2>
+            <h2 className="titre-section">Notifications</h2>
           </div>
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-bg-soft px-4 py-3">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
             <p className="text-xs text-fg-muted">
               Reçois une alerte pour les pannes urgentes et le matériel non rendu.
             </p>
@@ -165,7 +165,7 @@ export function ProfilePage() {
               {pushOn ? "Désactiver" : "Activer"}
             </Button>
           </div>
-          {pushError && <p className="text-sm text-danger">{pushError}</p>}
+          {pushError && <p className="text-sm text-danger-fg">{pushError}</p>}
         </section>
       )}
 

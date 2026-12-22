@@ -41,7 +41,7 @@ function Tile({ photo, icon }: { photo?: string | null; icon: string }) {
     );
   }
   return (
-    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-line bg-bg-elev text-fg-muted">
+    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-muted text-fg-muted">
       <Icon name={icon} className="text-xl" />
     </div>
   );
@@ -105,7 +105,7 @@ export function ExplorerPage() {
     return <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>;
   }
   if (error) {
-    return <p className="py-8 text-center text-sm text-danger">{error}</p>;
+    return <p className="py-8 text-center text-sm text-danger-fg">{error}</p>;
   }
 
   // Contenu du niveau courant.
@@ -135,7 +135,7 @@ export function ExplorerPage() {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Rangement</h1>
+        <h1 className="titre-ecran">Rangement</h1>
         <Link to="/inventaire" className="text-sm text-fg-muted hover:text-fg">
           Vue liste
         </Link>
@@ -147,7 +147,7 @@ export function ExplorerPage() {
           type="button"
           onClick={() => setPath([])}
           className={`flex flex-none items-center gap-1 rounded-lg px-2 py-1 ${
-            current == null ? "font-semibold text-fg" : "text-fg-muted hover:bg-bg-soft"
+            current == null ? "font-semibold text-fg" : "text-fg-muted hover:bg-surface"
           }`}
         >
           <Icon name="home" className="text-base" />
@@ -162,7 +162,7 @@ export function ExplorerPage() {
                 type="button"
                 onClick={() => setPath((p) => p.slice(0, i + 1))}
                 className={`rounded-lg px-2 py-1 ${
-                  last ? "font-semibold text-fg" : "text-fg-muted hover:bg-bg-soft"
+                  last ? "font-semibold text-fg" : "text-fg-muted hover:bg-surface"
                 }`}
               >
                 {frame.nom}

@@ -1,0 +1,105 @@
+/* Thème BPM : la seule source des couleurs de l'app.
+   Les composants passent par les classes Tailwind (`bg-surface`, `text-danger-fg`…),
+   jamais par une couleur écrite en dur. Sombre par défaut ; `data-theme="clair"` est
+   posé par src/lib/theme.ts (et par index.html avant le premier affichage). */
+
+:root {
+  color-scheme: dark;
+
+  /* Fonds, du plus bas au plus haut */
+  --bg: #0b0f14;
+  --surface: #161a1f;
+  --surface-muted: #21262c;
+  --surface-overlay: #272b31;
+
+  /* `line` sépare, `line-strong` délimite un contrôle (3:1) */
+  --line: #343a41;
+  --line-strong: #6e757e;
+
+  /* Texte */
+  --fg: #eef0f3;
+  --fg-muted: #a4aab3;
+  --fg-subtle: #8e949c;
+
+  /* Agir et sélectionner */
+  --accent: #54bbfe;
+  --accent-hover: #87cdfe;
+  --on-accent: #00111e;
+  --accent-soft: #002f49;
+  --accent-fg: #53b6f5;
+  --focus: #53b6f5;
+
+  /* États : fond `soft`, texte `fg`, icône ou pastille sans suffixe */
+  --success: #24c187;
+  --success-soft: #023522;
+  --success-fg: #6dd5a5;
+  --warning: #ebaa2d;
+  --warning-soft: #3b2700;
+  --warning-fg: #e8b45e;
+  --danger: #da363d;
+  --danger-hover: #ac1825;
+  --on-danger: #ffffff;
+  --danger-soft: #481b1a;
+  --danger-fg: #eb716d;
+  --info: #54bbfe;
+  --info-soft: #002f49;
+  --info-fg: #53b6f5;
+
+  /* Toast */
+  --inverse: #e5e8ec;
+  --on-inverse: #12161b;
+
+  /* Relief : porté par la surface en sombre, par l'ombre en clair. */
+  --shadow-card: none;
+  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.56);
+}
+
+:root[data-theme="clair"] {
+  color-scheme: light;
+
+  /* Fonds, du plus bas au plus haut */
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-muted: #e8ebf0;
+  --surface-overlay: #ffffff;
+
+  /* `line` sépare, `line-strong` délimite un contrôle (3:1) */
+  --line: #d7dbe0;
+  --line-strong: #7f8690;
+
+  /* Texte */
+  --fg: #11161e;
+  --fg-muted: #525860;
+  --fg-subtle: #636971;
+
+  /* Agir et sélectionner */
+  --accent: #056ab0;
+  --accent-hover: #025086;
+  --on-accent: #ffffff;
+  --accent-soft: #dfefff;
+  --accent-fg: #0269af;
+  --focus: #0269af;
+
+  /* États : fond `soft`, texte `fg`, icône ou pastille sans suffixe */
+  --success: #049667;
+  --success-soft: #d3f7e4;
+  --success-fg: #07734e;
+  --warning: #af7902;
+  --warning-soft: #feeacc;
+  --warning-fg: #885e02;
+  --danger: #da363d;
+  --danger-hover: #ac1825;
+  --on-danger: #ffffff;
+  --danger-soft: #ffe6e4;
+  --danger-fg: #b00921;
+  --info: #056ab0;
+  --info-soft: #dfefff;
+  --info-fg: #0269af;
+
+  /* Toast */
+  --inverse: #1a2027;
+  --on-inverse: #f3f5f8;
+
+  --shadow-card: 0 1px 2px rgb(17 22 30 / 0.08);
+  --shadow-overlay: 0 12px 32px rgb(17 22 30 / 0.18);
+}

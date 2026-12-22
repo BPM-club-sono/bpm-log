@@ -116,7 +116,7 @@ export function CategoriesTab() {
       />
 
       {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
-      {error && !loading && <p className="py-8 text-center text-sm text-danger">{error}</p>}
+      {error && !loading && <p className="py-8 text-center text-sm text-danger-fg">{error}</p>}
       {!loading && !error && vide && (
         <div className="flex flex-col items-center gap-2 py-12 text-fg-muted">
           <Icon name="tune" className="text-4xl" />
@@ -161,7 +161,7 @@ export function CategoriesTab() {
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-fg text-bg shadow-lg"
+          className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on shadow-lg"
           aria-label="Nouvelle catégorie"
         >
           <Icon name="add" className="text-2xl" />

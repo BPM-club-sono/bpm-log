@@ -113,14 +113,14 @@ export function LabelsPage() {
     return <p className="py-12 text-center text-sm text-fg-muted">Génération des QR…</p>;
   }
   if (error) {
-    return <p className="py-12 text-center text-sm text-danger">{error}</p>;
+    return <p className="py-12 text-center text-sm text-danger-fg">{error}</p>;
   }
 
   return (
     <div className="space-y-4">
       <header className="no-print flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Étiquettes</h1>
+          <h1 className="titre-ecran">Étiquettes</h1>
           <p className="text-sm text-fg-muted">{printable.length} sélectionné(s)</p>
         </div>
         <Button onClick={() => window.print()} disabled={printable.length === 0}>
@@ -146,7 +146,7 @@ export function LabelsPage() {
         {cartIds.length > 0 && (
           <button
             onClick={() => labelCart.clear()}
-            className="inline-flex items-center gap-1 font-medium text-danger"
+            className="inline-flex items-center gap-1 font-medium text-danger-fg"
           >
             <Icon name="delete_sweep" className="text-base" />
             Vider le panier ({cartIds.length})
@@ -175,7 +175,7 @@ export function LabelsPage() {
               {dataUrl ? (
                 <img src={dataUrl} alt={equipment.barcode_uid} className="w-full" />
               ) : (
-                <span className="flex aspect-square w-full flex-col items-center justify-center gap-1 border border-dashed border-danger/60 text-danger">
+                <span className="flex aspect-square w-full flex-col items-center justify-center gap-1 border border-dashed border-danger text-danger-fg">
                   <Icon name="error" className="text-2xl" />
                   <span className="px-1 text-[9px] leading-tight">
                     Référence trop longue pour une étiquette

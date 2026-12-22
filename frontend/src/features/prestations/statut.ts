@@ -8,10 +8,10 @@ export const STATUT_LABEL: Record<StatutPrestation, string> = {
 };
 
 export const STATUT_STYLE: Record<StatutPrestation, string> = {
-  Ebauche: "bg-fg-muted/15 text-fg-muted",
-  En_preparation: "bg-warning/15 text-warning",
-  En_cours: "bg-fg text-bg",
-  Terminee: "bg-success/15 text-success",
+  Ebauche: "bg-surface-muted text-fg-muted",
+  En_preparation: "bg-warning-soft text-warning-fg",
+  En_cours: "bg-accent text-accent-on",
+  Terminee: "bg-success-soft text-success-fg",
 };
 
 /**

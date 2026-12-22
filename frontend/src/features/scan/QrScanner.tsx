@@ -66,7 +66,7 @@ export function QrScanner({ onScan, paused = false }: QrScannerProps) {
 
   if (error) {
     return (
-      <div className="rounded-xl border border-line bg-bg-soft p-4 text-center text-sm text-warning">
+      <div className="rounded-xl border border-line bg-surface p-4 text-center text-sm text-warning-fg">
         {error}
       </div>
     );

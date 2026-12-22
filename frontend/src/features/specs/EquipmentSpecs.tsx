@@ -36,7 +36,7 @@ export function EquipmentSpecs({
     void load();
   }, [load]);
 
-  if (error) return <p className="text-sm text-danger">Spécifications indisponibles.</p>;
+  if (error) return <p className="text-sm text-danger-fg">Spécifications indisponibles.</p>;
   if (!specs) return null;
 
   if (editing) {
@@ -56,7 +56,7 @@ export function EquipmentSpecs({
   return (
     <section className="space-y-3 border-t border-line pt-5">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-fg-muted">Spécifications</h2>
+        <h2 className="titre-section">Spécifications</h2>
         {specs.source === "equipement" && canEdit && (
           <Button variant="ghost" className="h-9 px-3" onClick={() => setEditing(true)}>
             Éditer

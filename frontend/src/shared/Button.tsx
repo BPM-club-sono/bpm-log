@@ -7,10 +7,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
 }
 
+// `primary` : l'action de l'écran, une seule à la fois. `ghost` : les autres.
 const variants: Record<Variant, string> = {
-  primary: "bg-fg text-bg hover:bg-fg/90",
-  ghost: "bg-transparent text-fg border border-line hover:bg-bg-elev",
-  danger: "bg-danger text-fg hover:bg-danger/90",
+  primary: "bg-accent text-accent-on hover:bg-accent-hover",
+  ghost: "border border-line-strong bg-transparent text-fg hover:bg-surface-muted",
+  danger: "bg-danger text-danger-on hover:bg-danger-hover",
 };
 
 export function Button({
@@ -23,7 +24,7 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
-      className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`}
+      className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition active:scale-[0.98] disabled:scale-100 disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-muted disabled:text-fg-subtle ${variants[variant]} ${className}`}
       disabled={disabled || loading}
       {...rest}
     >

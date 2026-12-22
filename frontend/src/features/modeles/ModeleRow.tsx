@@ -11,7 +11,7 @@ export function ModeleRow({ modele: m }: { modele: Modele }) {
         to={`/modeles/${m.id}`}
         className="flex items-center gap-3.5 py-4 transition-opacity hover:opacity-70"
       >
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-line bg-bg-elev text-fg-muted">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-muted text-fg-muted">
           <Icon name="category" className="text-xl" />
         </div>
         <div className="min-w-0 flex-1">

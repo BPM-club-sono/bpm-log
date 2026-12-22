@@ -1,7 +1,7 @@
 import type { Emplacement, EquipmentListItem } from "@/lib/types";
 
 const inputCls =
-  "h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg";
+  "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
 
 export type RangementMode = "emplacement" | "contenant";
 
@@ -42,7 +42,7 @@ export function RangementField({
             type="button"
             onClick={() => onModeChange(m)}
             className={`flex-1 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
-              mode === m ? "border-fg bg-fg text-bg" : "border-line bg-bg-elev text-fg"
+              mode === m ? "border-accent-fg bg-accent-soft text-accent-fg" : "border-line bg-surface-muted text-fg"
             }`}
           >
             {m === "emplacement" ? "Emplacement" : "Dans un flight"}

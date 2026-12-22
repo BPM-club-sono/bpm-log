@@ -241,7 +241,7 @@ export function PrestationDetailPage() {
   if (error && !detail) {
     return (
       <div className="space-y-3 py-8 text-center">
-        <p className="text-sm text-danger">{error}</p>
+        <p className="text-sm text-danger-fg">{error}</p>
         <Link to="/prestations" className="text-sm text-fg-muted hover:text-fg">
           ← Retour aux prestations
         </Link>
@@ -259,7 +259,7 @@ export function PrestationDetailPage() {
         >
           <Icon name="arrow_back" className="text-sm" /> Prestations
         </Link>
-        <h1 className="text-2xl font-bold">{detail.nom}</h1>
+        <h1 className="titre-ecran">{detail.nom}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`rounded-full px-2.5 py-1 text-xs font-medium ${STATUT_STYLE[detail.statut]}`}
@@ -271,7 +271,7 @@ export function PrestationDetailPage() {
             <button
               type="button"
               onClick={() => setMode("cloture")}
-              className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2.5 py-1 text-xs font-medium text-warning"
+              className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-xs font-medium text-warning-fg"
             >
               <Icon name="warning" className="text-sm" />
               {anomalies} anomalie{anomalies > 1 ? "s" : ""}
@@ -296,7 +296,7 @@ export function PrestationDetailPage() {
       </header>
 
       {error && (
-        <p className="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
+        <p className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger-fg">
           {error}
         </p>
       )}
@@ -322,7 +322,7 @@ export function PrestationDetailPage() {
             key={m}
             onClick={() => setMode(m)}
             className={`-mb-px h-10 flex-1 border-b-2 text-xs font-medium transition-colors ${
-              mode === m ? "border-fg text-fg" : "border-transparent text-fg-muted"
+              mode === m ? "border-accent-fg text-accent-fg" : "border-transparent text-fg-muted"
             }`}
           >
             {label}

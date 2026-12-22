@@ -115,7 +115,7 @@ export function ScanPage() {
   return (
     <div className="space-y-4">
       <header>
-        <h1 className="text-2xl font-bold">Scanner</h1>
+        <h1 className="titre-ecran">Scanner</h1>
         <p className="text-sm text-fg-muted">Vise un QR code matériel</p>
       </header>
 
@@ -133,7 +133,7 @@ export function ScanPage() {
               value={manual}
               onChange={(e) => setManual(e.target.value)}
               placeholder="BPM-000001"
-              className="h-11 flex-1 rounded-xl border border-line bg-bg-soft px-3 font-mono text-sm outline-none focus:border-fg"
+              className="h-11 flex-1 rounded-xl border border-line-strong bg-surface px-3 font-mono text-base focus:border-accent-fg"
             />
             <Button type="submit" loading={loading} disabled={!manual.trim()}>
               Chercher
@@ -159,7 +159,7 @@ function ResultCard({ result, onReset }: { result: Result; onReset: () => void }
   if (result.kind === "local") {
     const { eq } = result;
     return (
-      <div className="space-y-4 rounded-2xl border border-line bg-bg-soft p-4">
+      <div className="space-y-4 rounded-2xl border border-line bg-surface p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate font-semibold">{eq.nom}</p>
@@ -196,8 +196,8 @@ function ResultCard({ result, onReset }: { result: Result; onReset: () => void }
 
   if (result.kind === "unknown_offline") {
     return (
-      <div className="space-y-4 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-center">
-        <Icon name="cloud_off" className="text-4xl text-warning" />
+      <div className="space-y-4 rounded-2xl border border-warning bg-warning-soft p-4 text-center">
+        <Icon name="cloud_off" className="text-4xl text-warning-fg" />
         <p className="text-sm">
           Code <span className="font-mono">{result.code}</span> absent du parc
           préchargé. Impossible de vérifier hors ligne.
@@ -223,8 +223,8 @@ function ResultCard({ result, onReset }: { result: Result; onReset: () => void }
 
   if (result.kind === "not_found") {
     return (
-      <div className="space-y-4 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-center">
-        <Icon name="error" className="text-4xl text-warning" />
+      <div className="space-y-4 rounded-2xl border border-warning bg-warning-soft p-4 text-center">
+        <Icon name="error" className="text-4xl text-warning-fg" />
         <p className="text-sm">
           Code <span className="font-mono">{result.code}</span> inconnu dans le parc.
         </p>
@@ -248,8 +248,8 @@ function ResultCard({ result, onReset }: { result: Result; onReset: () => void }
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-danger/40 bg-danger/10 p-4 text-center">
-      <p className="text-sm text-danger">{result.message}</p>
+    <div className="space-y-4 rounded-2xl border border-danger bg-danger-soft p-4 text-center">
+      <p className="text-sm text-danger-fg">{result.message}</p>
       <Button variant="ghost" className="w-full" onClick={onReset}>
         Réessayer
       </Button>

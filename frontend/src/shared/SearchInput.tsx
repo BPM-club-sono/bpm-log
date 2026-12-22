@@ -30,7 +30,7 @@ export function SearchInput({
           onClick={onIconClick}
           aria-label={iconLabel}
           title={iconLabel}
-          className="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-fg hover:bg-bg-elev"
+          className="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-fg hover:bg-surface-muted"
         >
           <Icon name={icon} className="text-xl" />
         </button>
@@ -44,7 +44,7 @@ export function SearchInput({
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-11 w-full rounded-xl border border-line bg-bg-soft pl-10 pr-3 text-sm outline-none focus:border-fg"
+        className="h-11 w-full rounded-xl border border-line-strong bg-surface pl-10 pr-3 text-base focus:border-accent-fg"
         {...rest}
       />
     </div>

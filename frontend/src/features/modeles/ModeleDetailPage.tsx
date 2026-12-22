@@ -118,7 +118,7 @@ export function ModeleDetailPage() {
   if (!modele) {
     return (
       <div className="space-y-4">
-        <p className="py-8 text-center text-sm text-danger">{error}</p>
+        <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
         <Link to="/modeles" className="text-sm text-fg-muted hover:text-fg">
           ← Retour aux modèles
         </Link>
@@ -157,7 +157,7 @@ export function ModeleDetailPage() {
       ) : (
         <div className="space-y-3">
           <div className="min-w-0">
-            <h1 className="text-xl font-bold">{modele.nom}</h1>
+            <h1 className="titre-ecran">{modele.nom}</h1>
             {modele.nom_court && (
               <p className="text-sm text-fg-muted" data-testid="fiche-nom-court">
                 Nom court : {modele.nom_court}
@@ -199,7 +199,7 @@ export function ModeleDetailPage() {
       ) : (
         <section className="space-y-3 border-t border-line pt-5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-fg-muted">Spécifications</h2>
+            <h2 className="titre-section">Spécifications</h2>
             {canManage && specs && (
               <Button variant="ghost" className="h-9 px-3" onClick={() => setSpecsEdit(true)}>
                 Éditer
@@ -214,7 +214,7 @@ export function ModeleDetailPage() {
             </p>
           )}
           {specsError ? (
-            <p className="text-sm text-danger">Spécifications indisponibles.</p>
+            <p className="text-sm text-danger-fg">Spécifications indisponibles.</p>
           ) : specs ? (
             <SpecsSheet specs={specs} />
           ) : (
@@ -225,14 +225,14 @@ export function ModeleDetailPage() {
 
       <section className="space-y-2 border-t border-line pt-5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-fg-muted">
+          <h2 className="titre-section">
             Unités{unites ? ` (${unites.length})` : ""}
           </h2>
           <button
             type="button"
             onClick={() => setArchives((v) => !v)}
             data-on={archives}
-            className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-bg-elev data-[on=true]:border-warning data-[on=true]:bg-warning/15 data-[on=true]:text-warning"
+            className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted data-[on=true]:border-warning data-[on=true]:bg-warning-soft data-[on=true]:text-warning-fg"
           >
             <Icon name="archive" className="text-sm" />
             <span>Archives</span>
@@ -242,7 +242,7 @@ export function ModeleDetailPage() {
         {canManage && !archives && (
           <Link
             to={`/inventaire/nouveau?modele=${modele.id}`}
-            className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-bg-elev"
+            className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted"
           >
             <Icon name="add" className="text-base" />
             Ajouter des unités
@@ -265,7 +265,7 @@ export function ModeleDetailPage() {
 
       {isAdmin && (
         <div className="space-y-3 border-t border-line pt-5">
-          <h2 className="text-sm font-semibold text-danger">Zone dangereuse</h2>
+          <h2 className="text-sm font-semibold text-danger-fg">Zone dangereuse</h2>
           <p className="text-xs text-fg-muted">
             {nb > 0
               ? "Suppression impossible tant que des unités utilisent ce modèle."

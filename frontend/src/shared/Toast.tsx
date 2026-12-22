@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Icon } from "./Icon";
 
 type ToastKind = "success" | "error" | "info";
 
@@ -20,10 +21,11 @@ interface ToastApi {
 
 const ToastContext = createContext<ToastApi | null>(null);
 
-const KIND_CLASS: Record<ToastKind, string> = {
-  success: "border-success/40 bg-success/15 text-success",
-  error: "border-danger/40 bg-danger/15 text-danger",
-  info: "border-line bg-bg-elev text-fg",
+// Un seul fond pour tous : l'icône porte la nuance.
+const KIND_ICON: Record<ToastKind, string> = {
+  success: "check_circle",
+  error: "error",
+  info: "info",
 };
 
 let counter = 0;
@@ -46,8 +48,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {items.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto max-w-sm rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg ${KIND_CLASS[t.kind]}`}
+            role={t.kind === "error" ? "alert" : "status"}
+            className="pointer-events-auto flex min-h-12 max-w-sm items-center gap-3 rounded-xl bg-inverse px-4 py-2.5 text-sm font-medium text-inverse-on shadow-overlay"
           >
+            <Icon name={KIND_ICON[t.kind]} className="text-xl" />
             {t.message}
           </div>
         ))}
