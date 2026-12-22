@@ -7,6 +7,7 @@ import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { useToast } from "@/shared/Toast";
 import { ModeleRow } from "@/features/modeles/ModeleRow";
+import { Retour } from "@/shared/Retour";
 import { CategorieForm } from "./CategorieForm";
 import { CategorieRow } from "./CategorieRow";
 import { Champs } from "./Champs";
@@ -143,7 +144,7 @@ export function CategorieDetailPage() {
       <div className="space-y-4">
         <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
         <Link to="/referentiel" className="text-sm text-fg-muted hover:text-fg">
-          ← Retour au référentiel
+          ← Retour aux fiches techniques
         </Link>
       </div>
     );
@@ -167,14 +168,9 @@ export function CategorieDetailPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <Link
-          to={retour ? `/referentiel/categories/${retour.id}` : "/referentiel"}
-          className="inline-flex items-center gap-1 text-sm text-fg-muted"
-        >
-          <Icon name="arrow_back" className="text-base" /> {retour?.nom ?? "Référentiel"}
-        </Link>
+        <Retour to={retour ? `/referentiel/categories/${retour.id}` : "/referentiel"} label={retour?.nom ?? "Fiches techniques"} />
         {canManage && !editing && (
-          <Button variant="ghost" onClick={() => setEditing(true)} className="h-9 px-3">
+          <Button variant="ghost" onClick={() => setEditing(true)} className="px-3">
             <Icon name="edit" className="text-base" />
             Modifier
           </Button>
@@ -196,7 +192,7 @@ export function CategorieDetailPage() {
           <div className="min-w-0 space-y-1">
             <nav aria-label="Fil d'Ariane" className="flex flex-wrap items-center gap-1 text-xs text-fg-muted">
               <Link to="/referentiel" className="hover:text-fg">
-                Référentiel
+                Fiches techniques
               </Link>
               {parents.map((p) => (
                 <span key={p.id} className="inline-flex items-center gap-1">
@@ -336,7 +332,7 @@ export function CategorieDetailPage() {
         {modelesAffiches.length === 0 ? (
           <p className="py-4 text-sm text-fg-muted">Aucun modèle.</p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="liste">
             {modelesAffiches.map((m) => (
               <ModeleRow key={m.id} modele={m} />
             ))}
@@ -371,7 +367,7 @@ export function CategorieDetailPage() {
 function Info({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-fg-muted">{label}</dt>
+      <dt className="text-sm text-fg-muted">{label}</dt>
       <dd className="truncate">{value}</dd>
     </div>
   );

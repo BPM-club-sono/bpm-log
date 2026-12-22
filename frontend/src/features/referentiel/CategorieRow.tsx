@@ -53,9 +53,9 @@ export function CategorieRow({
       )}
       <Link
         to={`/referentiel/categories/${categorie.id}`}
-        className="flex min-w-0 flex-1 items-center gap-3.5 py-3.5 transition-opacity hover:opacity-70"
+        className="flex min-w-0 flex-1 items-center gap-3.5 py-3.5 transition-colors hover:bg-surface-muted"
       >
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-muted text-fg-muted">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface-muted text-fg-muted">
           <Icon name={s.enfants > 0 ? "folder_open" : "folder"} className="text-xl" />
         </div>
         <div className="min-w-0 flex-1">

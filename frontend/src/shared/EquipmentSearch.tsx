@@ -109,7 +109,7 @@ export function EquipmentSearch({
                   type="button"
                   disabled={disabled || raison !== null}
                   onClick={() => onSelect(e)}
-                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-opacity hover:opacity-70 disabled:opacity-50"
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors hover:bg-surface-muted disabled:opacity-50"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 truncate text-sm font-medium">

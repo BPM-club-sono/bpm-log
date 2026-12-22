@@ -15,6 +15,7 @@ import { useToast } from "@/shared/Toast";
 import { EquipmentRow } from "@/features/equipment/EquipmentRow";
 import { SpecsEditor } from "@/features/specs/SpecsEditor";
 import { SpecsSheet } from "@/features/specs/SpecsSheet";
+import { Retour } from "@/shared/Retour";
 import { ModeleForm } from "./ModeleForm";
 
 /** Libellé du résumé des unités, au singulier puis au pluriel. */
@@ -131,11 +132,9 @@ export function ModeleDetailPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <Link to="/modeles" className="inline-flex items-center gap-1 text-sm text-fg-muted">
-          <Icon name="arrow_back" className="text-base" /> Modèles
-        </Link>
+        <Retour to="/modeles" label="Modèles" />
         {canManage && !editing && (
-          <Button variant="ghost" onClick={() => setEditing(true)} className="h-9 px-3">
+          <Button variant="ghost" onClick={() => setEditing(true)} className="px-3">
             <Icon name="edit" className="text-base" />
             Modifier
           </Button>
@@ -201,7 +200,7 @@ export function ModeleDetailPage() {
           <div className="flex items-center justify-between gap-2">
             <h2 className="titre-section">Spécifications</h2>
             {canManage && specs && (
-              <Button variant="ghost" className="h-9 px-3" onClick={() => setSpecsEdit(true)}>
+              <Button variant="ghost" className="px-3" onClick={() => setSpecsEdit(true)}>
                 Éditer
               </Button>
             )}
@@ -255,7 +254,7 @@ export function ModeleDetailPage() {
             {archives ? "Aucune unité archivée." : "Aucune unité."}
           </p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="liste">
             {unites.map((u) => (
               <EquipmentRow key={u.id} item={u} />
             ))}
@@ -290,7 +289,7 @@ export function ModeleDetailPage() {
 function Info({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-fg-muted">{label}</dt>
+      <dt className="text-sm text-fg-muted">{label}</dt>
       <dd className="truncate">{value ?? "—"}</dd>
     </div>
   );

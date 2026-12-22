@@ -126,10 +126,10 @@ export function ClotureView({
                       onClick={() =>
                         setDecisions((prev) => ({ ...prev, [a.id]: d.value }))
                       }
-                      className={`h-8 rounded-lg border text-xs font-medium transition-colors ${
+                      className={`h-11 rounded-xl border text-sm font-medium transition-colors ${
                         (decisions[a.id] ?? "ouvert") === d.value
                           ? "border-accent-fg bg-accent-soft text-accent-fg"
-                          : "border-line text-fg-muted"
+                          : "border-line-strong text-fg-muted"
                       }`}
                     >
                       {d.label}

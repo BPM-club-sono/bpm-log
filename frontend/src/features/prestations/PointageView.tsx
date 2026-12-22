@@ -49,7 +49,7 @@ function trouverFlight(noeuds: Noeud[], id: number): Flight | null {
 }
 
 const BTN =
-  "flex h-9 w-9 items-center justify-center rounded-lg border border-line text-fg disabled:opacity-30";
+  "flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong text-fg disabled:opacity-30";
 
 export function PointageView({
   sens,

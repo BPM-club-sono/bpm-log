@@ -1,41 +1,39 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "@/lib/api";
 import type { AvancementTicket, TicketListItem } from "@/lib/types";
+import { Badge, type Ton } from "@/shared/Badge";
 import { Icon } from "@/shared/Icon";
+import { Puce, Puces } from "@/shared/Puce";
 
 const AVANCEMENT_META: Record<
   AvancementTicket,
-  { label: string; className: string }
+  { label: string; ton: Ton; icon: string }
 > = {
-  A_faire: { label: "À faire", className: "bg-surface-muted text-fg-muted" },
-  En_cours: { label: "En cours", className: "bg-warning-soft text-warning-fg" },
+  A_faire: { label: "À faire", ton: "info", icon: "radio_button_unchecked" },
+  En_cours: { label: "En cours", ton: "info", icon: "engineering" },
   En_attente_de_piece: {
     label: "En attente de pièce",
-    className: "bg-danger-soft text-danger-fg",
+    ton: "warning",
+    icon: "hourglass_empty",
   },
-  Resolu: { label: "Résolu", className: "bg-success-soft text-success-fg" },
+  Resolu: { label: "Résolu", ton: "success", icon: "task_alt" },
 };
 
 export function AvancementBadge({ avancement }: { avancement: AvancementTicket }) {
-  const meta = AVANCEMENT_META[avancement];
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${meta.className}`}
-    >
-      {meta.label}
-    </span>
-  );
+  return <Badge {...AVANCEMENT_META[avancement]} />;
 }
 
-type Filtre = "ouvert" | AvancementTicket | "tous";
+// « sans-responsable » n'existe pas côté API : ce sont les ouvertes non assignées.
+type Filtre = "ouvert" | "sans-responsable" | AvancementTicket | "tous";
 
 const FILTRES: { value: Filtre; label: string }[] = [
   { value: "ouvert", label: "Ouvertes" },
+  { value: "sans-responsable", label: "Sans responsable" },
   { value: "A_faire", label: "À faire" },
   { value: "En_cours", label: "En cours" },
   { value: "En_attente_de_piece", label: "En attente" },
-  { value: "Resolu", label: "Résolu" },
+  { value: "Resolu", label: "Résolues" },
   { value: "tous", label: "Toutes" },
 ];
 
@@ -54,7 +52,11 @@ function membreNom(m: { prenom: string | null; nom: string | null } | null): str
 
 export function PannesListPage() {
   const [tickets, setTickets] = useState<TicketListItem[]>([]);
-  const [filtre, setFiltre] = useState<Filtre>("ouvert");
+  // Filtre dans l'URL : l'accueil ouvre directement les pannes sans responsable.
+  const [params, setParams] = useSearchParams();
+  const demande = params.get("filtre");
+  const filtre = FILTRES.find((f) => f.value === demande)?.value ?? "ouvert";
+  const statut = filtre === "sans-responsable" ? "ouvert" : filtre;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,7 +67,7 @@ export function PannesListPage() {
       setError(null);
       try {
         const data = await api<TicketListItem[]>(
-          `/tickets?statut=${encodeURIComponent(filtre)}`,
+          `/tickets?statut=${encodeURIComponent(statut)}`,
         );
         if (active) setTickets(data);
       } catch (err) {
@@ -83,30 +85,42 @@ export function PannesListPage() {
     return () => {
       active = false;
     };
-  }, [filtre]);
+  }, [statut]);
+
+  const visibles =
+    filtre === "sans-responsable" ? tickets.filter((t) => !t.assigne) : tickets;
 
   return (
     <div className="space-y-4">
-      <header className="space-y-1">
-        <h1 className="titre-ecran">Pannes &amp; réparations</h1>
-        <p className="text-sm text-fg-muted">
-          {tickets.length} ticket{tickets.length > 1 ? "s" : ""}
-        </p>
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="titre-ecran">Pannes</h1>
+          <p className="text-sm text-fg-muted">
+            {visibles.length} ticket{visibles.length > 1 ? "s" : ""}
+          </p>
+        </div>
+        <Link
+          to="/pannes"
+          className="inline-flex h-11 flex-none items-center gap-1 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-on transition-colors hover:bg-accent-hover"
+        >
+          <Icon name="add" className="text-xl" />
+          Déclarer une panne
+        </Link>
       </header>
 
-      <div className="flex flex-wrap gap-2">
+      <Puces label="Avancement">
         {FILTRES.map((f) => (
-          <button
+          <Puce
             key={f.value}
-            type="button"
-            onClick={() => setFiltre(f.value)}
-            data-on={filtre === f.value}
-            className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted data-[on=true]:border-accent-fg data-[on=true]:bg-accent-soft data-[on=true]:text-accent-fg"
+            active={filtre === f.value}
+            onClick={() =>
+              setParams(f.value === "ouvert" ? {} : { filtre: f.value }, { replace: true })
+            }
           >
             {f.label}
-          </button>
+          </Puce>
         ))}
-      </div>
+      </Puces>
 
       {loading && (
         <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>
@@ -116,30 +130,30 @@ export function PannesListPage() {
         <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
       )}
 
-      {!loading && !error && tickets.length === 0 && (
+      {!loading && !error && visibles.length === 0 && (
         <div className="flex flex-col items-center gap-2 py-12 text-fg-muted">
           <Icon name="build" className="text-4xl" />
           <p className="text-sm">Aucune panne dans cette vue.</p>
         </div>
       )}
 
-      {!loading && !error && tickets.length > 0 && (
-        <ul className="divide-y divide-line">
-          {tickets.map((t) => (
+      {!loading && !error && visibles.length > 0 && (
+        <ul className="liste">
+          {visibles.map((t) => (
             <li key={t.id}>
               <Link
                 to={`/pannes/${t.id}`}
-                className="flex flex-col gap-1.5 py-4 transition-opacity hover:opacity-70"
+                className="ligne flex-col !items-stretch !gap-1.5"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="truncate font-medium">{t.equipment_nom_court ?? t.equipment_nom}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate font-semibold">{t.equipment_nom_court ?? t.equipment_nom}</p>
                   <AvancementBadge avancement={t.avancement} />
                 </div>
                 <p className="font-mono text-xs text-fg-muted">
                   {t.equipment_barcode}
                 </p>
                 {t.description_panne && (
-                  <p className="line-clamp-2 text-xs text-fg-muted">
+                  <p className="line-clamp-2 text-sm text-fg-muted">
                     {t.description_panne}
                   </p>
                 )}

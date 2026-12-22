@@ -10,6 +10,8 @@ import type {
 } from "@/lib/types";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
+import { Puce } from "@/shared/Puce";
+import { Retour } from "@/shared/Retour";
 import { PhotoViewer } from "@/shared/PhotoViewer";
 import { useToast } from "@/shared/Toast";
 import { AvancementBadge } from "./PannesListPage";
@@ -230,14 +232,15 @@ export function TicketDetailPage() {
 
   return (
     <div className="space-y-5">
+      <Retour to="/pannes/liste" label="Pannes" />
       <header className="space-y-2">
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <h1 className="titre-ecran">Réparation #{ticket.id}</h1>
           <AvancementBadge avancement={ticket.avancement} />
         </div>
         <Link
           to={`/inventaire/${ticket.equipment_id}`}
-          className="-mx-1 flex items-center gap-2 rounded-lg px-1 py-2 transition-opacity hover:opacity-70"
+          className="ligne rounded-2xl bg-surface shadow-card"
         >
           <Icon name="inventory_2" className="text-xl text-fg-muted" />
           <div className="min-w-0 flex-1">
@@ -282,16 +285,14 @@ export function TicketDetailPage() {
         <h2 className="titre-section">Avancement</h2>
         <div className="flex flex-wrap gap-2">
           {AVANCEMENTS.map((a) => (
-            <button
+            <Puce
               key={a.value}
-              type="button"
+              active={ticket.avancement === a.value}
               disabled={savingStatut}
               onClick={() => changeAvancement(a.value)}
-              data-on={ticket.avancement === a.value}
-              className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted disabled:opacity-50 data-[on=true]:border-accent-fg data-[on=true]:bg-accent-soft data-[on=true]:text-accent-fg"
             >
               {a.label}
-            </button>
+            </Puce>
           ))}
         </div>
       </section>

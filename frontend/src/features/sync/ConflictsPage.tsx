@@ -54,7 +54,7 @@ export function ConflictsPage() {
     return (
       <div className="flex flex-col items-center gap-2 py-16 text-fg-muted">
         <Icon name="task_alt" className="text-5xl text-success-fg" />
-        <p className="text-sm">Aucun conflit à arbitrer.</p>
+        <p className="text-sm">Aucune action refusée.</p>
       </div>
     );
   }
@@ -62,9 +62,9 @@ export function ConflictsPage() {
   return (
     <div className="space-y-4">
       <header>
-        <h1 className="titre-ecran">Conflits</h1>
+        <h1 className="titre-ecran">Actions refusées</h1>
         <p className="text-sm text-fg-muted">
-          {items.length} élément{items.length > 1 ? "s" : ""} à arbitrer
+          Saisies hors ligne que le serveur n'a pas acceptées : corrige et réessaie, ou abandonne.
         </p>
       </header>
 
@@ -72,7 +72,7 @@ export function ConflictsPage() {
         {items.map((item) => (
           <li
             key={item.uuid_client}
-            className="space-y-3 rounded-2xl border border-warning bg-warning-soft p-4"
+            className="space-y-3 rounded-2xl bg-surface p-4 shadow-card"
           >
             <div className="flex items-start justify-between gap-2">
               <div>

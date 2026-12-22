@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/lib/api";
 import type { Modele, SerieCreee } from "@/lib/types";
-import { Icon } from "@/shared/Icon";
 import { useToast } from "@/shared/Toast";
+import { Retour } from "@/shared/Retour";
 import { EquipmentForm } from "./EquipmentForm";
 
 export function EquipmentCreatePage() {
@@ -25,13 +25,7 @@ export function EquipmentCreatePage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <Link
-          to={modeleParam ? `/modeles/${modeleParam}` : "/inventaire"}
-          className="inline-flex items-center gap-1 text-sm text-fg-muted"
-        >
-          <Icon name="arrow_back" className="text-base" />{" "}
-          {modeleParam ? "Modèle" : "Parc"}
-        </Link>
+        <Retour to={modeleParam ? `/modeles/${modeleParam}` : "/inventaire"} label={modeleParam ? "Modèle" : "Parc"} />
       </div>
       <h1 className="titre-ecran">Nouvel équipement</h1>
 

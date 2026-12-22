@@ -33,6 +33,7 @@ import { EquipmentSpecs } from "@/features/specs/EquipmentSpecs";
 import { ModeleField } from "./ModeleField";
 import { RangementField, type RangementMode } from "./RangementField";
 import { CategorieSelect } from "@/shared/CategorieSelect";
+import { Retour } from "@/shared/Retour";
 
 const STATUTS: { value: StatutEquipment; label: string }[] = [
   { value: "Fonctionnel", label: "Fonctionnel" },
@@ -129,14 +130,9 @@ export function EquipmentDetailPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <Link
-          to="/inventaire"
-          className="inline-flex items-center gap-1 text-sm text-fg-muted"
-        >
-          <Icon name="arrow_back" className="text-base" /> Parc
-        </Link>
+        <Retour to="/inventaire" label="Parc" />
         {canEdit && (
-          <Button variant="ghost" onClick={() => setEditing(true)} className="h-9 px-3">
+          <Button variant="ghost" onClick={() => setEditing(true)} className="px-3">
             <Icon name="edit" className="text-base" />
             Modifier
           </Button>
@@ -193,7 +189,7 @@ export function EquipmentDetailPage() {
             {TYPE_LABEL[eq.type]}
           </span>
           {eq.externe && (
-            <span className="inline-flex items-center gap-1 text-warning-fg">
+            <span className="inline-flex items-center gap-1">
               <Icon name="local_shipping" className="text-sm" />
               Location externe
             </span>
@@ -246,6 +242,7 @@ export function EquipmentDetailPage() {
       <div className="grid grid-cols-2 gap-2">
         <Button
           variant="ghost"
+          className="!px-2"
           onClick={() =>
             navigate(`/pannes?barcode=${encodeURIComponent(eq.barcode_uid)}`)
           }
@@ -253,7 +250,11 @@ export function EquipmentDetailPage() {
           <Icon name="build" className="text-xl" />
           Déclarer une panne
         </Button>
-        <Button variant={inCart ? "primary" : "ghost"} onClick={toggleLabel}>
+        <Button
+          variant={inCart ? "primary" : "ghost"}
+          className="!px-2"
+          onClick={toggleLabel}
+        >
           <Icon name={inCart ? "check" : "qr_code_2"} className="text-xl" />
           {inCart ? "Ajouté ✓" : "Imprimer étiquette"}
         </Button>
@@ -290,7 +291,7 @@ export function EquipmentDetailPage() {
 function Info({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-fg-muted">{label}</dt>
+      <dt className="text-sm text-fg-muted">{label}</dt>
       <dd className="truncate">{value ?? "—"}</dd>
     </div>
   );
@@ -428,11 +429,11 @@ function MoveBlock({
             key={m}
             type="button"
             onClick={() => setMode(m)}
-            className={`flex-1 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
-              mode === m ? "border-accent-fg bg-accent-soft text-accent-fg" : "border-line bg-surface-muted text-fg"
+            className={`h-11 flex-1 rounded-xl border px-3 text-sm font-medium transition-colors ${
+              mode === m ? "border-accent-fg bg-accent-soft text-accent-fg" : "border-line-strong text-fg-muted"
             }`}
           >
-            {m === "emplacement" ? "Emplacement" : "Dans un flight"}
+            {m === "emplacement" ? "Lieu" : "Dans un flight"}
           </button>
         ))}
       </div>
@@ -551,7 +552,7 @@ function VracBlock({
       {err && <p className="text-sm text-danger-fg">{err}</p>}
 
       <div className="py-2 text-center">
-        <p className="text-xs uppercase tracking-wide text-fg-muted">Quantité actuelle</p>
+        <p className="text-sm text-fg-muted">Quantité actuelle</p>
         <p className="my-1 text-5xl font-bold tabular-nums">{local.quantite_actuelle}</p>
         <p className="text-sm text-fg-muted">
           {local.quantite_theorique} théorique ·{" "}
@@ -678,7 +679,7 @@ function ConsoBlock({
     <section className="space-y-4 border-t border-line pt-5">
       <h2 className="titre-section">Stock consommable</h2>
       <div className="py-2 text-center">
-        <p className="text-xs uppercase tracking-wide text-fg-muted">Stock actuel</p>
+        <p className="text-sm text-fg-muted">Stock actuel</p>
         <p
           className={`my-1 text-5xl font-bold tabular-nums ${
             local.en_alerte ? "text-danger-fg" : ""
@@ -690,7 +691,7 @@ function ConsoBlock({
         <p className="text-sm text-fg-muted">
           seuil {local.seuil_alerte}
           {local.en_alerte && (
-            <span className="ml-1 font-medium text-danger-fg">⚠ à réappro</span>
+            <span className="ml-1 font-medium text-danger-fg">à réapprovisionner</span>
           )}
         </p>
         <div className="mt-5 flex items-center justify-center gap-4">
@@ -748,7 +749,7 @@ function ConditionalLink({
 }) {
   if (to) {
     return (
-      <Link to={to} className={`${className ?? ""} transition-colors hover:opacity-80`}>
+      <Link to={to} className={`${className ?? ""} hover:underline`}>
         {children}
       </Link>
     );
@@ -1375,7 +1376,7 @@ export function ExterneFields({
                       className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                         active
                           ? "border-accent-fg bg-accent-soft text-accent-fg"
-                          : "border-line bg-surface-muted text-fg"
+                          : "border-line-strong text-fg-muted"
                       }`}
                     >
                       {f.nom}
@@ -1388,7 +1389,7 @@ export function ExterneFields({
                   className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                     showAll || (fournisseurId !== "" && !selectedIsFavori)
                       ? "border-accent-fg bg-accent-soft text-accent-fg"
-                      : "border-line bg-surface-muted text-fg"
+                      : "border-line-strong text-fg-muted"
                   }`}
                 >
                   Autre…

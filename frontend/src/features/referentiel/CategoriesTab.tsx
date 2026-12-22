@@ -39,7 +39,7 @@ export function CategoriesTab() {
       setModeles(mod);
       setError(null);
     } catch {
-      setError("Impossible de charger le référentiel.");
+      setError("Impossible de charger les fiches techniques.");
     } finally {
       setLoading(false);
     }

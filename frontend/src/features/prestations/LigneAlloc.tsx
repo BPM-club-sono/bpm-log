@@ -4,12 +4,13 @@ import type { Allocation } from "@/lib/types";
 import { estHs, nomAlloc, nomAllocAffiche, STATUT_BLOQUANT } from "./presta";
 
 /** Badge loueur : trigramme du fournisseur (« Loc. » sans code), à largeur fixe
- *  pour que les badges s'alignent d'une ligne à l'autre. */
+ *  pour que les badges s'alignent d'une ligne à l'autre. Neutre : louer n'est pas
+ *  une alerte. */
 export function BadgeLocation({ code }: { code?: string | null }) {
   return (
     <span
       data-testid="badge-location"
-      className="inline-block w-10 flex-none rounded-full bg-warning-soft px-1 py-0.5 text-center text-xs font-semibold text-warning-fg"
+      className="inline-block w-10 flex-none rounded-full bg-surface-muted px-1 py-0.5 text-center text-xs font-semibold text-fg-muted"
     >
       {code || "Loc."}
     </span>

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { api, ApiError } from "@/lib/api";
 import type { Fournisseur } from "@/lib/types";
 import { useAuth } from "@/app/AuthContext";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { useToast } from "@/shared/Toast";
+import { Retour } from "@/shared/Retour";
 
 const inputCls =
   "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
@@ -70,14 +70,9 @@ export function FournisseursPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <Link
-          to="/profil"
-          className="inline-flex items-center gap-1 text-sm text-fg-muted"
-        >
-          <Icon name="arrow_back" className="text-base" /> Profil
-        </Link>
+        <Retour to="/prestations" label="Prestations" />
         {canManage && !creating && !editing && (
-          <Button className="h-9 px-3" onClick={() => setCreating(true)}>
+          <Button className="px-3" onClick={() => setCreating(true)}>
             <Icon name="add" className="text-base" />
             Nouveau
           </Button>
@@ -117,7 +112,7 @@ export function FournisseursPage() {
               type="button"
               disabled={!canManage}
               onClick={() => void toggleFavori(f)}
-              className={`flex h-9 w-9 flex-none items-center justify-center rounded-lg ${
+              className={`flex h-11 w-11 flex-none items-center justify-center rounded-lg ${
                 f.favori ? "text-warning-fg" : "text-fg-muted"
               } disabled:opacity-40`}
               aria-label={f.favori ? "Retirer des favoris" : "Mettre en favori"}
@@ -140,7 +135,7 @@ export function FournisseursPage() {
                 <button
                   type="button"
                   onClick={() => setEditing(f)}
-                  className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-fg-muted"
+                  className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong text-fg-muted"
                   aria-label="Modifier"
                 >
                   <Icon name="edit" className="text-lg" />
@@ -148,7 +143,7 @@ export function FournisseursPage() {
                 <button
                   type="button"
                   onClick={() => void remove(f)}
-                  className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger-fg"
+                  className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong text-danger-fg"
                   aria-label="Supprimer"
                 >
                   <Icon name="delete" className="text-lg" />

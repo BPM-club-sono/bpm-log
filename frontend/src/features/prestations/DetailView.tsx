@@ -91,7 +91,7 @@ export function DetailView({
     editable && a.id > 0 ? (
       <button
         onClick={() => removeAllocation(a)}
-        className="flex h-8 w-8 flex-none items-center justify-center rounded-lg text-fg-muted hover:text-danger-fg"
+        className="flex h-11 w-11 flex-none items-center justify-center rounded-lg text-fg-muted hover:text-danger-fg"
         aria-label="Retirer"
       >
         <Icon name="delete" className="text-lg" />
@@ -112,7 +112,7 @@ export function DetailView({
           </div>
           {canManage && (
             <Button
-              className="h-9 shrink-0 px-3 text-xs"
+              className="shrink-0 px-3"
               onClick={rouvrir}
               loading={reopening}
             >
@@ -180,7 +180,7 @@ export function DetailView({
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-muted"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-muted"
                 aria-label="Fermer"
               >
                 <Icon name="close" className="text-xl" />

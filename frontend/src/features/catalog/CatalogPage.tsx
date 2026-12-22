@@ -5,6 +5,7 @@ import { mergeEquipments, replaceEquipments } from "@/lib/equipmentMirror";
 import type { EquipmentListItem, EquipmentType } from "@/lib/types";
 import { useAuth } from "@/app/AuthContext";
 import { Icon } from "@/shared/Icon";
+import { Puce, Puces } from "@/shared/Puce";
 import { SearchInput } from "@/shared/SearchInput";
 import { EquipmentRow } from "@/features/equipment/EquipmentRow";
 import { correspond } from "@/lib/recherche";
@@ -15,8 +16,22 @@ const FILTRES: { value: Filtre; label: string }[] = [
   { value: "tous", label: "Tous" },
   { value: "standard", label: "Standard" },
   { value: "vrac", label: "Vrac" },
-  { value: "consommable", label: "Conso" },
+  { value: "consommable", label: "Consommables" },
   { value: "externe", label: "Externe" },
+];
+
+/** Les autres entrées du domaine « Parc », avec ce qu'on y trouve. */
+const VUES: { to: string; icon: string; label: string; hint: string; staff?: boolean }[] = [
+  { to: "/inventaire/rangement", icon: "shelves", label: "Rangement", hint: "Lieux et caisses" },
+  { to: "/modeles", icon: "category", label: "Modèles", hint: "Unités par modèle" },
+  { to: "/etiquettes", icon: "qr_code_2", label: "Étiquettes", hint: "QR à imprimer" },
+  {
+    to: "/referentiel",
+    icon: "tune",
+    label: "Fiches techniques",
+    hint: "Champs, prises",
+    staff: true,
+  },
 ];
 
 export function CatalogPage() {
@@ -93,49 +108,37 @@ export function CatalogPage() {
     });
   }, [equipments, query, filtre]);
 
+  // Part du parc en état de marche : c'est ici qu'on la cherche d'abord.
+  // Même calcul que `/dashboard` (le matériel réformé ne compte pas).
+  const actifs = equipments.filter((e) => e.statut_actuel !== "Reforme");
+  const sante =
+    !archived && actifs.length > 0
+      ? Math.round(
+          (100 * actifs.filter((e) => e.statut_actuel === "Fonctionnel").length) /
+            actifs.length,
+        )
+      : null;
+
   return (
     <div className="space-y-4">
-      {/* Titre seul sur sa ligne, raccourcis en dessous : côte à côte, ils
-          écrasaient le titre et débordaient sur mobile. */}
-      <header className="space-y-3">
-        <div className="space-y-1">
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="titre-ecran">Parc matériel</h1>
           <p className="text-sm text-fg-muted">
             {filtered.length} équipement{filtered.length > 1 ? "s" : ""}
+            {sante !== null && query === "" && filtre === "tous" && `, ${sante} % en état`}
           </p>
         </div>
-        <div className={`grid gap-2 ${canEdit ? "grid-cols-2" : "grid-cols-3"}`}>
+        {canEdit && (
           <Link
-            to="/inventaire/rangement"
-            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted"
+            to="/inventaire/nouveau"
+            aria-label="Ajouter un matériel"
+            className="inline-flex h-11 flex-none items-center gap-1 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-on transition-colors hover:bg-accent-hover"
           >
-            <Icon name="account_tree" className="text-base" />
-            Rangement
+            <Icon name="add" className="text-xl" />
+            Ajouter
           </Link>
-          <Link
-            to="/modeles"
-            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted"
-          >
-            <Icon name="category" className="text-base" />
-            Modèles
-          </Link>
-          {canEdit && (
-            <Link
-              to="/referentiel"
-              className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted"
-            >
-              <Icon name="tune" className="text-base" />
-              Référentiel
-            </Link>
-          )}
-          <Link
-            to="/etiquettes"
-            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted"
-          >
-            <Icon name="print" className="text-base" />
-            Étiquettes
-          </Link>
-        </div>
+        )}
       </header>
 
       <SearchInput
@@ -144,31 +147,35 @@ export function CatalogPage() {
         placeholder="Nom, code-barres ou modèle…"
       />
 
-      <div className="flex flex-wrap gap-2">
-        {FILTRES.map((f) => (
-          <button
-            key={f.value}
-            type="button"
-            onClick={() => selectFiltre(f.value)}
-            data-on={filtre === f.value}
-            className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted data-[on=true]:border-accent-fg data-[on=true]:bg-accent-soft data-[on=true]:text-accent-fg"
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+      {/* Les autres vues du parc. Elles s'effacent dès qu'on cherche. */}
+      {query === "" && (
+        <nav aria-label="Vues du parc" className="grid grid-cols-2 gap-2">
+          {VUES.filter((v) => canEdit || !v.staff).map((v) => (
+            <Link
+              key={v.to}
+              to={v.to}
+              className="flex min-h-16 items-center gap-3 rounded-2xl last:odd:col-span-2 bg-surface px-3 py-2 shadow-card transition-colors hover:bg-surface-muted"
+            >
+              <Icon name={v.icon} className="text-2xl text-fg-muted" />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">{v.label}</span>
+                <span className="block truncate text-xs text-fg-muted">{v.hint}</span>
+              </span>
+            </Link>
+          ))}
+        </nav>
+      )}
 
-      <div className="flex items-center justify-end">
-        <button
-          type="button"
-          onClick={() => setArchived((v) => !v)}
-          data-on={archived}
-          className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted data-[on=true]:border-warning data-[on=true]:bg-warning-soft data-[on=true]:text-warning-fg"
-        >
-          <Icon name="archive" className="text-sm" />
-          <span>Archives</span>
-        </button>
-      </div>
+      <Puces label="Type de matériel">
+        {FILTRES.map((f) => (
+          <Puce key={f.value} active={filtre === f.value} onClick={() => selectFiltre(f.value)}>
+            {f.label}
+          </Puce>
+        ))}
+        <Puce active={archived} onClick={() => setArchived((v) => !v)}>
+          Archives
+        </Puce>
+      </Puces>
 
       {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
 
@@ -184,22 +191,13 @@ export function CatalogPage() {
       )}
 
       {!loading && !error && filtered.length > 0 && (
-        <ul className="divide-y divide-line">
+        <ul className="liste">
           {filtered.map((e) => (
             <EquipmentRow key={e.id} item={e} />
           ))}
         </ul>
       )}
 
-      {canEdit && (
-        <Link
-          to="/inventaire/nouveau"
-          className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on shadow-lg"
-          aria-label="Nouvel équipement"
-        >
-          <Icon name="add" className="text-2xl" />
-        </Link>
-      )}
     </div>
   );
 }

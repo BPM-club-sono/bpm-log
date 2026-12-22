@@ -41,11 +41,11 @@ export function RangementField({
             key={m}
             type="button"
             onClick={() => onModeChange(m)}
-            className={`flex-1 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
-              mode === m ? "border-accent-fg bg-accent-soft text-accent-fg" : "border-line bg-surface-muted text-fg"
+            className={`h-11 flex-1 rounded-xl border px-3 text-sm font-medium transition-colors ${
+              mode === m ? "border-accent-fg bg-accent-soft text-accent-fg" : "border-line-strong text-fg-muted"
             }`}
           >
-            {m === "emplacement" ? "Emplacement" : "Dans un flight"}
+            {m === "emplacement" ? "Lieu" : "Dans un flight"}
           </button>
         ))}
       </div>

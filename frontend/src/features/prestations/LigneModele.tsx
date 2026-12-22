@@ -37,7 +37,7 @@ export function LigneModele({
           disabled={pending || r.retirables === 0}
           title={titreMoins(r)}
           aria-label={`Retirer un ${r.nom}`}
-          className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line disabled:opacity-40"
+          className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong disabled:opacity-40"
         >
           <Icon name="remove" className="text-lg" />
         </button>
@@ -51,7 +51,7 @@ export function LigneModele({
         disabled={pending || r.dispo === 0}
         title={titrePlus(r)}
         aria-label={`Ajouter un ${r.nom}`}
-        className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line bg-surface-muted disabled:opacity-40"
+        className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong bg-surface-muted disabled:opacity-40"
       >
         <Icon name="add" className="text-lg" />
       </button>

@@ -9,6 +9,7 @@ import { normaliser } from "@/lib/barcode";
 import { Button } from "@/shared/Button";
 import { EquipmentSearch } from "@/shared/EquipmentSearch";
 import { Icon } from "@/shared/Icon";
+import { Retour } from "@/shared/Retour";
 import { PhotoViewer } from "@/shared/PhotoViewer";
 
 interface LocalPhoto {
@@ -174,6 +175,7 @@ export function PannesPage() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">
+      <Retour to="/pannes/liste" label="Pannes" />
       <header>
         <h1 className="titre-ecran">Déclarer une panne</h1>
         <p className="text-sm text-fg-muted">Fonctionne hors-ligne</p>

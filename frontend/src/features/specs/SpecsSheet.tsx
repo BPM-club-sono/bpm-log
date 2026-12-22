@@ -40,7 +40,7 @@ export function SpecsSheet({ specs }: { specs: Specs }) {
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
       {lignes.map(([label, valeur]) => (
         <div key={label}>
-          <dt className="text-xs uppercase tracking-wide text-fg-muted">{label}</dt>
+          <dt className="text-sm text-fg-muted">{label}</dt>
           <dd>{valeur}</dd>
         </div>
       ))}

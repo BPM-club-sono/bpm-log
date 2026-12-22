@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { api, ApiError } from "@/lib/api";
 import type { Emplacement } from "@/lib/types";
 import { useAuth } from "@/app/AuthContext";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { useToast } from "@/shared/Toast";
+import { Retour } from "@/shared/Retour";
 
 const inputCls =
   "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
@@ -39,7 +39,7 @@ export function EmplacementsPage() {
       setItems(await api<Emplacement[]>("/emplacements"));
       setError(null);
     } catch {
-      setError("Impossible de charger les emplacements.");
+      setError("Impossible de charger les lieux.");
     } finally {
       setLoading(false);
     }
@@ -52,11 +52,11 @@ export function EmplacementsPage() {
   const parIndex = useMemo(() => new Map(items.map((e) => [e.id, e])), [items]);
 
   async function remove(em: Emplacement) {
-    if (!window.confirm(`Supprimer l'emplacement « ${em.nom} » ?`)) return;
+    if (!window.confirm(`Supprimer le lieu « ${em.nom} » ?`)) return;
     try {
       await api(`/emplacements/${em.id}`, { method: "DELETE" });
       setItems((prev) => prev.filter((x) => x.id !== em.id));
-      toast("Emplacement supprimé.", "success");
+      toast("Lieu supprimé.", "success");
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         toast(err.message, "error");
@@ -69,21 +69,16 @@ export function EmplacementsPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <Link
-          to="/profil"
-          className="inline-flex items-center gap-1 text-sm text-fg-muted"
-        >
-          <Icon name="arrow_back" className="text-base" /> Profil
-        </Link>
+        <Retour to="/inventaire/rangement" label="Rangement" />
         {canManage && !creating && !editing && (
-          <Button className="h-9 px-3" onClick={() => setCreating(true)}>
+          <Button className="px-3" onClick={() => setCreating(true)}>
             <Icon name="add" className="text-base" />
             Nouveau
           </Button>
         )}
       </div>
 
-      <h1 className="titre-ecran">Emplacements</h1>
+      <h1 className="titre-ecran">Lieux de rangement</h1>
 
       {(creating || editing) && canManage && (
         <EmplacementForm
@@ -107,7 +102,7 @@ export function EmplacementsPage() {
       {error && <p className="text-sm text-danger-fg">{error}</p>}
 
       {!loading && items.length === 0 && (
-        <p className="text-sm text-fg-muted">Aucun emplacement enregistré.</p>
+        <p className="text-sm text-fg-muted">Aucun lieu enregistré.</p>
       )}
 
       <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
@@ -115,7 +110,7 @@ export function EmplacementsPage() {
           const chemin = cheminDe(em, parIndex);
           return (
             <li key={em.id} className="flex items-center gap-3 px-4 py-3">
-              <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg text-fg-muted">
+              <span className="flex h-11 w-11 flex-none items-center justify-center rounded-lg text-fg-muted">
                 <Icon name="pin_drop" className="text-xl" />
               </span>
               <div className="min-w-0 flex-1">
@@ -134,7 +129,7 @@ export function EmplacementsPage() {
                   <button
                     type="button"
                     onClick={() => setEditing(em)}
-                    className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-fg-muted"
+                    className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong text-fg-muted"
                     aria-label="Modifier"
                   >
                     <Icon name="edit" className="text-lg" />
@@ -142,7 +137,7 @@ export function EmplacementsPage() {
                   <button
                     type="button"
                     onClick={() => void remove(em)}
-                    className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger-fg"
+                    className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong text-danger-fg"
                     aria-label="Supprimer"
                   >
                     <Icon name="delete" className="text-lg" />
@@ -207,7 +202,7 @@ function EmplacementForm({
       } else {
         await api("/emplacements", { method: "POST", body });
       }
-      toast(initial ? "Emplacement modifié." : "Emplacement créé.", "success");
+      toast(initial ? "Lieu modifié." : "Lieu créé.", "success");
       await onSaved();
     } catch (error) {
       setErr(
@@ -223,7 +218,7 @@ function EmplacementForm({
   return (
     <div className="space-y-3 rounded-2xl border border-line bg-surface p-4">
       <h2 className="titre-section">
-        {initial ? "Modifier l'emplacement" : "Nouvel emplacement"}
+        {initial ? "Modifier le lieu" : "Nouveau lieu"}
       </h2>
       <label className="block space-y-1">
         <span className="text-xs font-medium text-fg-muted">Nom</span>

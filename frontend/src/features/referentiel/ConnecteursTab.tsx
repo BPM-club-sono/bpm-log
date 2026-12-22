@@ -142,7 +142,7 @@ export function ConnecteursTab() {
                   <button
                     type="button"
                     onClick={() => void rename(c)}
-                    className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line"
+                    className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong"
                     aria-label="Enregistrer"
                   >
                     <Icon name="check" className="text-lg" />
@@ -150,7 +150,7 @@ export function ConnecteursTab() {
                   <button
                     type="button"
                     onClick={() => setEditId(null)}
-                    className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-fg-muted"
+                    className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong text-fg-muted"
                     aria-label="Annuler"
                   >
                     <Icon name="close" className="text-lg" />
@@ -175,7 +175,7 @@ export function ConnecteursTab() {
                           setEditId(c.id);
                           setEditNom(c.nom);
                         }}
-                        className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-fg-muted"
+                        className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong text-fg-muted"
                         aria-label="Renommer"
                       >
                         <Icon name="edit" className="text-lg" />
@@ -183,7 +183,7 @@ export function ConnecteursTab() {
                       <button
                         type="button"
                         onClick={() => void remove(c)}
-                        className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger-fg"
+                        className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong text-danger-fg"
                         aria-label="Supprimer"
                       >
                         <Icon name="delete" className="text-lg" />

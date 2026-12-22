@@ -94,7 +94,10 @@ When adding a new offline action: add the type to `SyncItemType` (db.ts), write 
 - `app/` — `AppRouter` (route table, **all pages lazy-loaded** for per-route code-splitting cached by the SW), `AppLayout`, `AuthContext`, `ProtectedRoute`.
 - `features/<domain>/` — page components (auth, catalog, equipment, prestations, pannes, scan, labels, fournisseurs, profile, sync).
 - `lib/` — `api.ts` (fetch wrapper, silent-renew retry on 401), `oidc.ts` (`oidc-client-ts` UserManager, code+PKCE), `syncEngine.ts`, `db.ts` (Dexie schema), `push.ts`, `useSync.ts`, `types.ts`. Path alias `@/` → `src/`.
-- `shared/` — reusable UI (Button, Icon, StatusBadge, TabBar, Toast, OfflineIndicator).
+- `shared/` — reusable UI (Button, Icon, Badge/StatusBadge, Puce, LigneLien, Retour, TabBar, Toast, OfflineIndicator).
+- `theme.css` — the only place colours are defined (dark by default, `data-theme="clair"` for light). Tailwind's palette is **replaced**: use `bg-surface`, `text-fg-muted`, `bg-danger-soft text-danger-fg`…, never a hard-coded colour.
+- `fonts/` — self-hosted fonts, required offline. New icon: add its name to `fonts/icones.txt`, then run `python3 scripts/icones.py` (a unit test fails if one is missing).
+- Navigation: five tabs, one per domain. Every new route must belong to one (`shared/onglets.ts`, checked by a unit test). Rationale and test results: [docs/navigation.md](docs/navigation.md).
 - PWA via `vite-plugin-pwa` (autoUpdate). `/api/*` uses NetworkFirst (5s timeout) runtime caching; `push-sw.js` is imported into the generated service worker for web-push.
 
 All API access goes through `api()` in [api.ts](frontend/src/lib/api.ts) — it injects the authentik `id_token` as bearer and retries once after a silent renew on 401. Don't call `fetch` directly for API routes.

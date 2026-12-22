@@ -58,7 +58,7 @@ export function EquipmentSpecs({
       <div className="flex items-center justify-between gap-2">
         <h2 className="titre-section">Spécifications</h2>
         {specs.source === "equipement" && canEdit && (
-          <Button variant="ghost" className="h-9 px-3" onClick={() => setEditing(true)}>
+          <Button variant="ghost" className="px-3" onClick={() => setEditing(true)}>
             Éditer
           </Button>
         )}

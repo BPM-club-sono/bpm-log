@@ -6,7 +6,10 @@ import { useAuth } from "@/app/AuthContext";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { formatPeriode } from "@/lib/prestationDate";
-import { STATUT_LABEL, STATUT_STYLE } from "./statut";
+import { Badge } from "@/shared/Badge";
+import { LigneLien } from "@/shared/LigneLien";
+import { Puce, Puces } from "@/shared/Puce";
+import { STATUT_BADGE } from "./statut";
 
 // Tri chronologique : datées d'abord (plus proche en premier), sans date à la fin.
 function compareParDate(a: Prestation, b: Prestation): number {
@@ -27,6 +30,7 @@ export function PrestationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [terminees, setTerminees] = useState(false);
   const [nom, setNom] = useState("");
   const [type, setType] = useState<TypePrestation>("Interne");
   const [clientNom, setClientNom] = useState("");
@@ -39,8 +43,11 @@ export function PrestationsPage() {
 
   // Tri côté client : garantit l'ordre chronologique même sur la liste en cache.
   const triees = useMemo(
-    () => [...prestations].sort(compareParDate),
-    [prestations],
+    () =>
+      prestations
+        .filter((p) => (p.statut === "Terminee") === terminees)
+        .sort((a, b) => (terminees ? -1 : 1) * compareParDate(a, b)),
+    [prestations, terminees],
   );
 
   async function load() {
@@ -94,20 +101,19 @@ export function PrestationsPage() {
 
   return (
     <div className="space-y-4">
-      <header className="flex items-start justify-between gap-3">
-        <div className="space-y-1">
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="titre-ecran">Prestations</h1>
           <p className="text-sm text-fg-muted">
-            {prestations.length} prestation{prestations.length > 1 ? "s" : ""}
+            {triees.length} prestation{triees.length > 1 ? "s" : ""}
           </p>
         </div>
         {canCreate && (
           <Button
-            variant="ghost"
-            className="h-9 px-3 text-xs"
+            variant={showForm ? "ghost" : "primary"}
             onClick={() => setShowForm((v) => !v)}
           >
-            <Icon name={showForm ? "close" : "add"} className="text-base" />
+            <Icon name={showForm ? "close" : "add"} className="text-xl" />
             {showForm ? "Annuler" : "Nouvelle"}
           </Button>
         )}
@@ -162,10 +168,10 @@ export function PrestationsPage() {
                 key={t}
                 type="button"
                 onClick={() => setType(t)}
-                className={`h-9 flex-1 rounded-lg border text-xs font-medium transition-colors ${
+                className={`h-11 flex-1 rounded-xl border text-sm font-medium transition-colors ${
                   type === t
                     ? "border-accent-fg bg-accent-soft text-accent-fg"
-                    : "border-line text-fg-muted"
+                    : "border-line-strong text-fg-muted"
                 }`}
               >
                 {t}
@@ -183,50 +189,59 @@ export function PrestationsPage() {
         </form>
       )}
 
+      <Puces label="Période">
+        <Puce active={!terminees} onClick={() => setTerminees(false)}>
+          En cours et à venir
+        </Puce>
+        <Puce active={terminees} onClick={() => setTerminees(true)}>
+          Terminées
+        </Puce>
+      </Puces>
+
       {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
       {error && !loading && (
         <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
       )}
 
-      {!loading && !error && prestations.length === 0 && (
+      {!loading && !error && triees.length === 0 && (
         <div className="flex flex-col items-center gap-2 py-12 text-fg-muted">
           <Icon name="event" className="text-4xl" />
-          <p className="text-sm">Aucune prestation pour l'instant.</p>
+          <p className="text-sm">{terminees ? "Aucune prestation terminée." : "Aucune prestation prévue."}</p>
         </div>
       )}
 
-      {!loading && prestations.length > 0 && (
-        <ul className="divide-y divide-line">
+      {!loading && triees.length > 0 && (
+        <ul className="liste">
           {triees.map((p) => {
             const periode = formatPeriode(p.date_debut, p.date_fin);
             return (
               <li key={p.id}>
                 <Link
                   to={`/prestations/${p.id}`}
-                  className="flex items-center justify-between gap-3 py-4 transition-opacity hover:opacity-70"
+                  className="ligne justify-between"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-medium">{p.nom}</p>
-                    <p className="text-xs text-fg-muted">
-                      {p.type}
-                      {p.client_nom ? ` · ${p.client_nom}` : ""}
+                    <p className="truncate font-semibold">{p.nom}</p>
+                    <p className="truncate text-sm text-fg-muted">
+                      {[p.client_nom ?? p.type, periode].filter(Boolean).join(", ")}
                     </p>
-                    {periode && (
-                      <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-fg-muted">
-                        <Icon name="event" className="text-sm" />
-                        {periode}
-                      </p>
-                    )}
                   </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${STATUT_STYLE[p.statut]}`}
-                  >
-                    {STATUT_LABEL[p.statut]}
-                  </span>
+                  <Badge {...STATUT_BADGE[p.statut]} />
                 </Link>
               </li>
             );
           })}
+        </ul>
+      )}
+
+      {canCreate && (
+        <ul className="liste">
+          <LigneLien
+            to="/fournisseurs"
+            icon="local_shipping"
+            label="Fournisseurs"
+            hint="Loueurs et vendeurs"
+          />
         </ul>
       )}
     </div>

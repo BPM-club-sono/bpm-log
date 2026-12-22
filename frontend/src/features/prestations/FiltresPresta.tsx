@@ -1,3 +1,4 @@
+import { Puce, Puces } from "@/shared/Puce";
 import type { OptionFiltre } from "./filtrePresta";
 
 /**
@@ -15,21 +16,12 @@ export function FiltresPresta({
 }) {
   if (options.length <= 2) return null;
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <Puces label="Provenance">
       {options.map((o) => (
-        <button
-          key={o.valeur}
-          type="button"
-          onClick={() => onChange(o.valeur)}
-          className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-            valeur === o.valeur
-              ? "border-accent-fg bg-accent-soft text-accent-fg"
-              : "border-line bg-surface text-fg-muted"
-          }`}
-        >
+        <Puce key={o.valeur} active={valeur === o.valeur} onClick={() => onChange(o.valeur)}>
           {o.libelle}
-        </button>
+        </Puce>
       ))}
-    </div>
+    </Puces>
   );
 }

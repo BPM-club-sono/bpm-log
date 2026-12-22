@@ -12,6 +12,7 @@ import { normaliser } from "@/lib/barcode";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { StatusBadge } from "@/shared/StatusBadge";
+import { PointerPrestation } from "./PointerPrestation";
 import { QrScanner } from "./QrScanner";
 
 type Result =
@@ -142,6 +143,8 @@ export function ScanPage() {
         </form>
       )}
 
+      {!result && <PointerPrestation />}
+
       {!result && mirrored !== null && (
         <p className="text-center text-xs text-fg-muted">
           {mirrored > 0
@@ -159,7 +162,7 @@ function ResultCard({ result, onReset }: { result: Result; onReset: () => void }
   if (result.kind === "local") {
     const { eq } = result;
     return (
-      <div className="space-y-4 rounded-2xl border border-line bg-surface p-4">
+      <div className="space-y-4 rounded-2xl bg-surface p-4 shadow-card">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate font-semibold">{eq.nom}</p>
@@ -196,7 +199,7 @@ function ResultCard({ result, onReset }: { result: Result; onReset: () => void }
 
   if (result.kind === "unknown_offline") {
     return (
-      <div className="space-y-4 rounded-2xl border border-warning bg-warning-soft p-4 text-center">
+      <div className="space-y-4 rounded-2xl bg-warning-soft p-4 text-center">
         <Icon name="cloud_off" className="text-4xl text-warning-fg" />
         <p className="text-sm">
           Code <span className="font-mono">{result.code}</span> absent du parc
@@ -223,7 +226,7 @@ function ResultCard({ result, onReset }: { result: Result; onReset: () => void }
 
   if (result.kind === "not_found") {
     return (
-      <div className="space-y-4 rounded-2xl border border-warning bg-warning-soft p-4 text-center">
+      <div className="space-y-4 rounded-2xl bg-warning-soft p-4 text-center">
         <Icon name="error" className="text-4xl text-warning-fg" />
         <p className="text-sm">
           Code <span className="font-mono">{result.code}</span> inconnu dans le parc.
@@ -248,7 +251,7 @@ function ResultCard({ result, onReset }: { result: Result; onReset: () => void }
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-danger bg-danger-soft p-4 text-center">
+    <div className="space-y-4 rounded-2xl bg-danger-soft p-4 text-center">
       <p className="text-sm text-danger-fg">{result.message}</p>
       <Button variant="ghost" className="w-full" onClick={onReset}>
         Réessayer

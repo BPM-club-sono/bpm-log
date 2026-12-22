@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "@/lib/api";
 import { db } from "@/lib/db";
 import { syncEngine } from "@/lib/syncEngine";
@@ -14,14 +14,18 @@ import { deltasScan } from "./pointage";
 import type { ChecklistSens } from "./presta";
 import { formatPeriode } from "@/lib/prestationDate";
 import { useToast } from "@/shared/Toast";
-import { STATUT_LABEL, STATUT_STYLE, derivePrestaStatut } from "./statut";
+import { Retour } from "@/shared/Retour";
+import { Badge } from "@/shared/Badge";
+import { libellesPointage } from "./pointageLibelles";
+import { STATUT_BADGE, derivePrestaStatut } from "./statut";
 import { rapportCloture } from "./rapportCloture";
 
 import { DetailView } from "./DetailView";
 import { ClotureView } from "./ClotureView";
 import { clamp } from "./presta";
 
-type Mode = "info" | "sortie" | "retour" | "cloture";
+const MODES = ["info", "sortie", "retour", "cloture"] as const;
+type Mode = (typeof MODES)[number];
 
 export function PrestationDetailPage() {
   const { id } = useParams();
@@ -31,7 +35,13 @@ export function PrestationDetailPage() {
 
   const [detail, setDetail] = useState<PrestationDetail | null>(null);
   const [allocs, setAllocs] = useState<Allocation[]>([]);
-  const [mode, setMode] = useState<Mode>("info");
+  // Mode dans l'URL : l'accueil et le scanner ouvrent directement un pointage, et un
+  // rechargement hors ligne retombe sur le même écran.
+  const [params, setParams] = useSearchParams();
+  const demande = params.get("mode");
+  const mode: Mode = MODES.find((m) => m === demande) ?? "info";
+  const setMode = (m: Mode) =>
+    setParams(m === "info" ? {} : { mode: m }, { replace: true });
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -253,19 +263,10 @@ export function PrestationDetailPage() {
   return (
     <div className="space-y-4">
       <header className="space-y-1">
-        <Link
-          to="/prestations"
-          className="inline-flex items-center gap-1 text-xs text-fg-muted"
-        >
-          <Icon name="arrow_back" className="text-sm" /> Prestations
-        </Link>
+        <Retour to="/prestations" label="Prestations" />
         <h1 className="titre-ecran">{detail.nom}</h1>
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`rounded-full px-2.5 py-1 text-xs font-medium ${STATUT_STYLE[detail.statut]}`}
-          >
-            {STATUT_LABEL[detail.statut]}
-          </span>
+          <Badge {...STATUT_BADGE[detail.statut]} />
           {/* « Terminée » ne veut pas dire « tout est rentré » : on le signale. */}
           {detail.statut === "Terminee" && anomalies > 0 && (
             <button
@@ -304,24 +305,17 @@ export function PrestationDetailPage() {
       {/* Onglets de mode — libellés adaptés au type de presta */}
       <div className="flex border-b border-line">
         {(
-          (detail.type === "Interne"
-            ? [
-                ["info", "Détail"],
-                ["sortie", "Réception"],
-                ["retour", "Rendu"],
-                ["cloture", "Clôture"],
-              ]
-            : [
-                ["info", "Détail"],
-                ["sortie", "Sortie"],
-                ["retour", "Retour"],
-                ["cloture", "Clôture"],
-              ]) as [Mode, string][]
+          [
+            ["info", "Détail"],
+            ["sortie", libellesPointage(detail.type).sortie],
+            ["retour", libellesPointage(detail.type).retour],
+            ["cloture", "Clôture"],
+          ] as [Mode, string][]
         ).map(([m, label]) => (
           <button
             key={m}
             onClick={() => setMode(m)}
-            className={`-mb-px h-10 flex-1 border-b-2 text-xs font-medium transition-colors ${
+            className={`-mb-px h-11 flex-1 border-b-2 text-sm font-medium transition-colors ${
               mode === m ? "border-accent-fg text-accent-fg" : "border-transparent text-fg-muted"
             }`}
           >
