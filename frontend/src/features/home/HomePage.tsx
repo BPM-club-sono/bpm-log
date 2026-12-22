@@ -178,7 +178,7 @@ function ATraiterSection({ parc }: { parc: ParcStats }) {
           alerte={parc.tickets_non_assignes > 0 ? "danger" : undefined}
         />
         <LigneLien
-          to="/inventaire?type=consommable"
+          to="/inventaire?etat=stock-bas"
           icon="category"
           label="Consommables bas"
           value={parc.consommables_sous_seuil}

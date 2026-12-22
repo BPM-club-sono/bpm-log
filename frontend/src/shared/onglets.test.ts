@@ -7,6 +7,7 @@ describe("ongletActif", () => {
     expect(ongletActif("/")?.label).toBe("Accueil");
     expect(ongletActif("/prestations/12")?.label).toBe("Prestations");
     expect(ongletActif("/modeles/3")?.label).toBe("Parc");
+    expect(ongletActif("/fournisseurs")?.label).toBe("Parc");
     expect(ongletActif("/pannes")?.label).toBe("Pannes");
   });
 

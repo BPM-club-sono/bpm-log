@@ -120,7 +120,7 @@ export function LabelsPage() {
   return (
     <div className="space-y-4">
       <div className="no-print">
-        <Retour to="/inventaire" label="Parc" />
+        <Retour to="/gestion" label="Gérer" />
       </div>
       <header className="no-print flex items-center justify-between gap-3">
         <div>

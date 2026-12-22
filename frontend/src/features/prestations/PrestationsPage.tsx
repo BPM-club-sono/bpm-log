@@ -7,7 +7,6 @@ import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { formatPeriode } from "@/lib/prestationDate";
 import { Badge } from "@/shared/Badge";
-import { LigneLien } from "@/shared/LigneLien";
 import { Puce, Puces } from "@/shared/Puce";
 import { STATUT_BADGE } from "./statut";
 
@@ -231,17 +230,6 @@ export function PrestationsPage() {
               </li>
             );
           })}
-        </ul>
-      )}
-
-      {canCreate && (
-        <ul className="liste">
-          <LigneLien
-            to="/fournisseurs"
-            icon="local_shipping"
-            label="Fournisseurs"
-            hint="Loueurs et vendeurs"
-          />
         </ul>
       )}
     </div>

@@ -73,6 +73,9 @@ const FournisseursPage = lazy(() =>
     default: m.FournisseursPage,
   })),
 );
+const GestionPage = lazy(() =>
+  import("@/features/gestion/GestionPage").then((m) => ({ default: m.GestionPage })),
+);
 const ModelesPage = lazy(() =>
   import("@/features/modeles/ModelesPage").then((m) => ({ default: m.ModelesPage })),
 );
@@ -113,6 +116,7 @@ const router = createBrowserRouter([
           { path: "/", element: lazyRoute(<HomePage />) },
           { path: "/scan", element: lazyRoute(<ScanPage />) },
           { path: "/inventaire", element: lazyRoute(<CatalogPage />) },
+          { path: "/gestion", element: lazyRoute(<GestionPage />) },
           { path: "/inventaire/rangement", element: lazyRoute(<ExplorerPage />) },
           { path: "/inventaire/nouveau", element: lazyRoute(<EquipmentCreatePage />) },
           { path: "/inventaire/:id", element: lazyRoute(<EquipmentDetailPage />) },

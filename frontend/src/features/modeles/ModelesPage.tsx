@@ -93,7 +93,7 @@ export function ModelesPage() {
 
   return (
     <div className="space-y-4">
-      <Retour to="/inventaire" label="Parc" />
+      <Retour to="/gestion" label="Gérer" />
 
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">

@@ -16,7 +16,7 @@ export function ReferentielPage() {
 
   return (
     <div className="space-y-4">
-      <Retour to="/inventaire" label="Parc" />
+      <Retour to="/gestion" label="Gérer" />
       <h1 className="titre-ecran">Fiches techniques</h1>
 
       <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-surface p-1">

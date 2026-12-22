@@ -138,7 +138,7 @@ export function ExplorerPage() {
 
   return (
     <div className="space-y-3">
-      <Retour to="/inventaire" label="Parc" />
+      <Retour to="/gestion" label="Gérer" />
       <header className="flex items-center justify-between gap-3">
         <h1 className="titre-ecran">Rangement</h1>
         {canManage && (

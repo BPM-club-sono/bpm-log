@@ -2,37 +2,21 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "@/lib/api";
 import { mergeEquipments, replaceEquipments } from "@/lib/equipmentMirror";
-import type { EquipmentListItem, EquipmentType } from "@/lib/types";
+import type { Categorie, EquipmentListItem } from "@/lib/types";
 import { useAuth } from "@/app/AuthContext";
 import { Icon } from "@/shared/Icon";
 import { Puce, Puces } from "@/shared/Puce";
 import { SearchInput } from "@/shared/SearchInput";
 import { EquipmentRow } from "@/features/equipment/EquipmentRow";
-import { correspond } from "@/lib/recherche";
-
-type Filtre = "tous" | EquipmentType | "externe";
-
-const FILTRES: { value: Filtre; label: string }[] = [
-  { value: "tous", label: "Tous" },
-  { value: "standard", label: "Standard" },
-  { value: "vrac", label: "Vrac" },
-  { value: "consommable", label: "Consommables" },
-  { value: "externe", label: "Externe" },
-];
-
-/** Les autres entrées du domaine « Parc », avec ce qu'on y trouve. */
-const VUES: { to: string; icon: string; label: string; hint: string; staff?: boolean }[] = [
-  { to: "/inventaire/rangement", icon: "shelves", label: "Rangement", hint: "Lieux et caisses" },
-  { to: "/modeles", icon: "category", label: "Modèles", hint: "Unités par modèle" },
-  { to: "/etiquettes", icon: "qr_code_2", label: "Étiquettes", hint: "QR à imprimer" },
-  {
-    to: "/referentiel",
-    icon: "tune",
-    label: "Fiches techniques",
-    hint: "Champs, prises",
-    staff: true,
-  },
-];
+import {
+  ETATS,
+  filtrerParc,
+  lireCategorie,
+  lireEtat,
+  pucesCategories,
+  type FiltreCategorie,
+  type FiltreEtat,
+} from "./filtreParc";
 
 export function CatalogPage() {
   const { user } = useAuth();
@@ -43,11 +27,21 @@ export function CatalogPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const initial = (params.get("type") as Filtre | null) ?? "tous";
-  const [filtre, setFiltre] = useState<Filtre>(
-    FILTRES.some((f) => f.value === initial) ? initial : "tous",
-  );
-  const [archived, setArchived] = useState(false);
+  const [categories, setCategories] = useState<Categorie[]>([]);
+  // Filtres dans l'URL : le retour depuis une fiche les retrouve.
+  const categorie = lireCategorie(params.get("categorie"));
+  const etat = lireEtat(params.get("etat"));
+  const archived = etat === "archives";
+  const [etatsOuverts, setEtatsOuverts] = useState(false);
+  // Un filtre actif ne se cache jamais.
+  const montrerEtats = etatsOuverts || etat !== null;
+
+  useEffect(() => {
+    // Sans les catégories (première ouverture hors ligne), la liste reste utilisable.
+    void api<Categorie[]>("/categories")
+      .then(setCategories)
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -93,31 +87,25 @@ export function CatalogPage() {
     setParams(next, { replace: true });
   }, [modeleParam, loading, equipments, params, setParams]);
 
-  function selectFiltre(f: Filtre) {
-    setFiltre(f);
-    if (f === "tous") setParams({});
-    else setParams({ type: f });
+  function poser(cle: "categorie" | "etat", valeur: string | null) {
+    const next = new URLSearchParams(params);
+    if (valeur === null) next.delete(cle);
+    else next.set(cle, valeur);
+    setParams(next, { replace: true });
   }
+  const choisirCategorie = (c: FiltreCategorie) =>
+    poser("categorie", c === "toutes" ? null : String(c));
+  const choisirEtat = (e: FiltreEtat) => poser("etat", e === etat ? null : e);
 
-  const filtered = useMemo(() => {
-    return equipments.filter((e) => {
-      if (filtre === "externe" && !e.externe) return false;
-      if (filtre !== "tous" && filtre !== "externe" && e.type !== filtre) return false;
-      if (!correspond(query, e.nom, e.nom_court, e.barcode_uid, e.modele_nom)) return false;
-      return true;
-    });
-  }, [equipments, query, filtre]);
-
-  // Part du parc en état de marche : c'est ici qu'on la cherche d'abord.
-  // Même calcul que `/dashboard` (le matériel réformé ne compte pas).
-  const actifs = equipments.filter((e) => e.statut_actuel !== "Reforme");
-  const sante =
-    !archived && actifs.length > 0
-      ? Math.round(
-          (100 * actifs.filter((e) => e.statut_actuel === "Fonctionnel").length) /
-            actifs.length,
-        )
-      : null;
+  const filtered = useMemo(
+    () => filtrerParc(equipments, categories, { categorie, etat, q: query }),
+    [equipments, categories, categorie, etat, query],
+  );
+  const { lignee, choix } = useMemo(
+    () => pucesCategories(categories, equipments, categorie),
+    [categories, equipments, categorie],
+  );
+  const sansCategorie = equipments.some((e) => e.categorie_id === null);
 
   return (
     <div className="space-y-4">
@@ -126,56 +114,90 @@ export function CatalogPage() {
           <h1 className="titre-ecran">Parc matériel</h1>
           <p className="text-sm text-fg-muted">
             {filtered.length} équipement{filtered.length > 1 ? "s" : ""}
-            {sante !== null && query === "" && filtre === "tous" && `, ${sante} % en état`}
           </p>
         </div>
-        {canEdit && (
+        <div className="flex flex-none gap-2">
           <Link
-            to="/inventaire/nouveau"
-            aria-label="Ajouter un matériel"
-            className="inline-flex h-11 flex-none items-center gap-1 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-on transition-colors hover:bg-accent-hover"
+            to="/gestion"
+            className="inline-flex h-11 items-center gap-2 rounded-xl border border-line-strong px-3 text-sm font-semibold transition-colors hover:bg-surface-muted"
           >
-            <Icon name="add" className="text-xl" />
-            Ajouter
+            <Icon name="settings" className="text-xl" />
+            Gérer
           </Link>
-        )}
+          {canEdit && (
+            <Link
+              to="/inventaire/nouveau"
+              aria-label="Ajouter un matériel"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-accent-on transition-colors hover:bg-accent-hover"
+            >
+              <Icon name="add" className="text-2xl" />
+            </Link>
+          )}
+        </div>
       </header>
 
-      <SearchInput
-        value={query}
-        onChange={setQuery}
-        placeholder="Nom, code-barres ou modèle…"
-      />
+      <div className="flex gap-2">
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder="Nom, code-barres ou modèle…"
+          className="min-w-0 flex-1"
+        />
+        <button
+          type="button"
+          aria-expanded={montrerEtats}
+          onClick={() => {
+            if (etat !== null) poser("etat", null);
+            setEtatsOuverts(!montrerEtats);
+          }}
+          className={`h-11 flex-none rounded-xl border px-3 text-sm font-semibold transition-colors ${
+            montrerEtats
+              ? "border-accent-fg bg-accent-soft text-accent-fg"
+              : "border-line-strong hover:bg-surface-muted"
+          }`}
+        >
+          Filtrer
+        </button>
+      </div>
 
-      {/* Les autres vues du parc. Elles s'effacent dès qu'on cherche. */}
-      {query === "" && (
-        <nav aria-label="Vues du parc" className="grid grid-cols-2 gap-2">
-          {VUES.filter((v) => canEdit || !v.staff).map((v) => (
-            <Link
-              key={v.to}
-              to={v.to}
-              className="flex min-h-16 items-center gap-3 rounded-2xl last:odd:col-span-2 bg-surface px-3 py-2 shadow-card transition-colors hover:bg-surface-muted"
+      <div className="space-y-1">
+        {montrerEtats && (
+          <Puces label="État du matériel">
+            {ETATS.map((e) => (
+              <Puce key={e.value} active={etat === e.value} onClick={() => choisirEtat(e.value)}>
+                {e.label}
+              </Puce>
+            ))}
+          </Puces>
+        )}
+        <Puces label="Catégorie" toutVoir={lignee.length === 0}>
+          {lignee.length === 0 && (
+            <Puce active={categorie === "toutes"} onClick={() => choisirCategorie("toutes")}>
+              Tous
+            </Puce>
+          )}
+          {lignee.map((c) => (
+            <Puce
+              key={c.id}
+              active
+              retirable
+              onClick={() => choisirCategorie(c.parent_id ?? "toutes")}
             >
-              <Icon name={v.icon} className="text-2xl text-fg-muted" />
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold">{v.label}</span>
-                <span className="block truncate text-xs text-fg-muted">{v.hint}</span>
-              </span>
-            </Link>
+              {c.nom}
+            </Puce>
           ))}
-        </nav>
-      )}
-
-      <Puces label="Type de matériel">
-        {FILTRES.map((f) => (
-          <Puce key={f.value} active={filtre === f.value} onClick={() => selectFiltre(f.value)}>
-            {f.label}
-          </Puce>
-        ))}
-        <Puce active={archived} onClick={() => setArchived((v) => !v)}>
-          Archives
-        </Puce>
-      </Puces>
+          {choix.map((c) => (
+            <Puce key={c.id} active={false} onClick={() => choisirCategorie(c.id)}>
+              {c.nom}
+            </Puce>
+          ))}
+          {lignee.length === 0 && sansCategorie && categories.length > 0 && (
+            <Puce active={categorie === "aucune"} onClick={() => choisirCategorie("aucune")}>
+              Sans catégorie
+            </Puce>
+          )}
+        </Puces>
+      </div>
 
       {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
 

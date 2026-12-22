@@ -96,7 +96,7 @@ function Preview({ item }: { item: EquipmentListItem }) {
       {item.externe && (
         <span className="inline-flex items-center gap-1">
           <Icon name="local_shipping" className="text-sm" />
-          Externe
+          Loué
         </span>
       )}
     </div>

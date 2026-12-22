@@ -3,10 +3,12 @@ import { Icon } from "./Icon";
 
 interface PuceProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   active: boolean;
+  /** L'active se retire d'un toucher : croix au lieu de la coche. */
+  retirable?: boolean;
 }
 
 /** Puce de filtre : 36 px à l'œil, 44 px sous le doigt. L'active porte une coche. */
-export function Puce({ active, className = "", children, ...rest }: PuceProps) {
+export function Puce({ active, retirable = false, className = "", children, ...rest }: PuceProps) {
   return (
     <button
       type="button"
@@ -18,19 +20,33 @@ export function Puce({ active, className = "", children, ...rest }: PuceProps) {
       } ${className}`}
       {...rest}
     >
-      {active && <Icon name="check" className="text-base" />}
+      {active && !retirable && <Icon name="check" className="text-base" />}
       {children}
+      {active && retirable && <Icon name="close" className="text-base" />}
     </button>
   );
 }
 
-/** Rangée de puces : une seule ligne, qui défile jusqu'au bord de l'écran. */
-export function Puces({ label, children }: { label: string; children: React.ReactNode }) {
+/** Rangée de puces : une seule ligne, qui défile jusqu'au bord de l'écran.
+ *  `toutVoir` : à la ligne plutôt qu'au défilement, quand rien ne doit se cacher. */
+export function Puces({
+  label,
+  toutVoir = false,
+  children,
+}: {
+  label: string;
+  toutVoir?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div
       role="group"
       aria-label={label}
-      className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]"
+      className={
+        toutVoir
+          ? "flex flex-wrap gap-2 py-1"
+          : "-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]"
+      }
     >
       {children}
     </div>

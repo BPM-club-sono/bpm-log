@@ -70,7 +70,7 @@ export function FournisseursPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <Retour to="/prestations" label="Prestations" />
+        <Retour to="/gestion" label="Gérer" />
         {canManage && !creating && !editing && (
           <Button className="px-3" onClick={() => setCreating(true)}>
             <Icon name="add" className="text-base" />

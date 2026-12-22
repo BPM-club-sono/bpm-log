@@ -18,12 +18,24 @@ test("les cinq onglets mènent à leur domaine, et le gardent allumé en profond
     await expect(nav.getByRole("link", { name: onglet })).toHaveAttribute("aria-current", "page");
   }
 
-  // Gérer les lieux se fait depuis Rangement, donc dans Parc.
-  await nav.getByRole("link", { name: "Parc" }).click();
-  await page.getByRole("link", { name: /^Rangement/ }).click();
-  await page.getByRole("link", { name: "Gérer les lieux" }).click();
-  await expect(page.getByRole("heading", { name: "Lieux de rangement" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Parc" })).toHaveAttribute("aria-current", "page");
+  // Ce qui sert rarement est derrière « Gérer », et reste dans Parc.
+  for (const [entree, titre] of [
+    [/^Étiquettes/, "Étiquettes"],
+    [/^Rangement/, "Rangement"],
+    [/^Gérer les lieux/, "Lieux de rangement"],
+    [/^Modèles/, "Modèles"],
+    [/^Catégories et champs/, "Fiches techniques"],
+    [/^Connecteurs/, "Fiches techniques"],
+    [/^Fournisseurs/, "Fournisseurs"],
+  ] as const) {
+    await nav.getByRole("link", { name: "Parc" }).click();
+    await page.getByRole("link", { name: "Gérer", exact: true }).click();
+    await page.getByRole("link", { name: entree }).click();
+    await expect(page.getByRole("heading", { name: titre, level: 1 })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Parc" })).toHaveAttribute("aria-current", "page");
+    await page.getByRole("link", { name: "Gérer", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Gérer le parc" })).toBeVisible();
+  }
 });
 
 test("déclarer une panne en deux gestes, puis la retrouver sans responsable", async ({
