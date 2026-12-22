@@ -5,6 +5,7 @@ import type { Modele, SerieCreee } from "@/lib/types";
 import { useToast } from "@/shared/Toast";
 import { Retour } from "@/shared/Retour";
 import { EquipmentForm } from "./EquipmentForm";
+import { Squelette } from "@/shared/Squelette";
 
 export function EquipmentCreatePage() {
   const navigate = useNavigate();
@@ -30,7 +31,7 @@ export function EquipmentCreatePage() {
       <h1 className="titre-ecran">Nouvel équipement</h1>
 
       {modele === undefined ? (
-        <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>
+        <Squelette lignes={4} />
       ) : (
         <EquipmentForm
           modeleDefault={modele}

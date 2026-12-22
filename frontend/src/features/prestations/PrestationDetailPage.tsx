@@ -10,8 +10,10 @@ import { findByBarcode, mirrorCount, refreshEquipmentMirror } from "@/lib/equipm
 import { messageInconnu, verifierCodeSortie } from "./codeSortie";
 import { Icon } from "@/shared/Icon";
 import { PointageView } from "./PointageView";
-import { deltasScan } from "./pointage";
-import type { ChecklistSens } from "./presta";
+import { deltasScan, type RetourScan } from "./pointage";
+import { current, nomAllocAffiche, target, type ChecklistSens } from "./presta";
+import { codeExact } from "./filtrePresta";
+import { vibrer } from "@/lib/mouvement";
 import { formatPeriode } from "@/lib/prestationDate";
 import { useToast } from "@/shared/Toast";
 import { Retour } from "@/shared/Retour";
@@ -23,6 +25,7 @@ import { rapportCloture } from "./rapportCloture";
 import { DetailView } from "./DetailView";
 import { ClotureView } from "./ClotureView";
 import { clamp } from "./presta";
+import { Squelette } from "@/shared/Squelette";
 
 const MODES = ["info", "sortie", "retour", "cloture"] as const;
 type Mode = (typeof MODES)[number];
@@ -177,19 +180,41 @@ export function PrestationDetailPage() {
     void refreshEquipmentMirror();
   }, []);
 
+  const [retourScan, setRetourScan] = useState<RetourScan | null>(null);
+  // Un retour de scan ne suit pas d'un mode à l'autre.
+  useEffect(() => setRetourScan(null), [mode]);
+
+  /** On ne regarde pas toujours l'écran en scannant : le résultat se lit et se sent. */
+  function signaler(ok: boolean, texte: string, ids: number[] = []) {
+    vibrer(ok ? "ok" : "echec");
+    setRetourScan({ ok, texte, ids, t: Date.now() });
+  }
+
   async function handleScan(barcode: string, sens: ChecklistSens) {
     // Le code arrive déjà normalisé de PointageView ; on renormalise les deux
     // côtés pour ne pas dépendre de la casse d'un snapshot pris avant la refonte.
     const code = normaliser(barcode);
     const deltas = deltasScan(allocs, code, sens);
     if (deltas) {
-      // [] = déjà au maximum : rien à faire.
+      const vise = codeExact(allocs, code);
+      const nom = vise ? nomAllocAffiche(vise) : barcode;
+      if (deltas.length === 0) {
+        signaler(false, `${nom} : déjà pointé en entier.`);
+        return;
+      }
       for (const d of deltas) applyDelta(d.alloc, sens, d.delta);
-      navigator.vibrate?.(40);
+      const { alloc, delta } = deltas[0];
+      signaler(
+        true,
+        deltas.length > 1
+          ? `${nom} et son contenu`
+          : `${nom}, ${current(alloc, sens) + delta}/${target(alloc, sens)}`,
+        deltas.map((d) => d.alloc.id),
+      );
       return;
     }
     if (sens !== "sortie") {
-      setError(`« ${barcode} » n'est pas dans la prestation.`);
+      signaler(false, `« ${barcode} » n'est pas dans la prestation.`);
       return;
     }
     // Item non alloué scanné en sortie → ligne ad-hoc (créée serveur à la sync),
@@ -211,10 +236,9 @@ export function PrestationDetailPage() {
         tailleMiroir: mirrorCount,
       });
       if (verdict.kind === "inconnu") {
-        setError(messageInconnu(barcode));
+        signaler(false, messageInconnu(barcode));
         return;
       }
-      setError(null);
       const adhoc: Allocation = {
         id: -Date.now(),
         presta_id: prestaId,
@@ -237,7 +261,7 @@ export function PrestationDetailPage() {
         delta: 1,
         barcode_uid: barcode,
       });
-      navigator.vibrate?.(40);
+      signaler(true, `${adhoc.equipment_nom ?? barcode} ajouté et pointé`, [adhoc.id]);
     } finally {
       enVerification.current.delete(code);
     }
@@ -246,7 +270,7 @@ export function PrestationDetailPage() {
   // Rechargement de la même presta (après un ajout…) : on garde l'écran affiché, sinon
   // la barre d'ajout perdrait sa saisie à chaque « + ». Autre presta : écran de chargement.
   if (loading && detail?.id !== prestaId) {
-    return <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>;
+    return <Squelette fiche />;
   }
   if (error && !detail) {
     return (
@@ -303,7 +327,12 @@ export function PrestationDetailPage() {
       )}
 
       {/* Onglets de mode — libellés adaptés au type de presta */}
-      <div className="flex border-b border-line">
+      <div className="relative flex border-b border-line">
+        <span
+          aria-hidden
+          className="glisse absolute -bottom-px left-0 h-0.5 w-1/4 bg-accent-fg"
+          style={{ transform: `translateX(${MODES.indexOf(mode) * 100}%)` }}
+        />
         {(
           [
             ["info", "Détail"],
@@ -315,8 +344,9 @@ export function PrestationDetailPage() {
           <button
             key={m}
             onClick={() => setMode(m)}
-            className={`-mb-px h-11 flex-1 border-b-2 text-sm font-medium transition-colors ${
-              mode === m ? "border-accent-fg text-accent-fg" : "border-transparent text-fg-muted"
+            aria-pressed={mode === m}
+            className={`h-11 flex-1 text-sm font-medium transition-colors ${
+              mode === m ? "text-accent-fg" : "text-fg-muted"
             }`}
           >
             {label}
@@ -339,6 +369,7 @@ export function PrestationDetailPage() {
           allocations={allocs}
           onDelta={(a, d) => applyDelta(a, "sortie", d)}
           onScan={(b) => handleScan(b, "sortie")}
+          retourScan={retourScan}
         />
       )}
       {mode === "retour" && (
@@ -348,6 +379,7 @@ export function PrestationDetailPage() {
           allocations={allocs}
           onDelta={(a, d) => applyDelta(a, "retour", d)}
           onScan={(b) => handleScan(b, "retour")}
+          retourScan={retourScan}
         />
       )}
       {mode === "cloture" && (

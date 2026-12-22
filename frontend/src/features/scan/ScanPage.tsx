@@ -14,6 +14,7 @@ import { Icon } from "@/shared/Icon";
 import { StatusBadge } from "@/shared/StatusBadge";
 import { PointerPrestation } from "./PointerPrestation";
 import { QrScanner } from "./QrScanner";
+import { vibrer } from "@/lib/mouvement";
 
 type Result =
   /** Résolu depuis le miroir local, sans réseau. */
@@ -56,7 +57,7 @@ export function ScanPage() {
 
         // Hors ligne : le miroir est la seule source disponible.
         if (!navigator.onLine) {
-          if (navigator.vibrate && local) navigator.vibrate(60);
+          if (!local) vibrer("echec");
           setResult(
             local
               ? { kind: "local", eq: local }
@@ -70,15 +71,14 @@ export function ScanPage() {
           const equipment = await api<Equipment>(
             `/equipments/by-barcode/${encodeURIComponent(trimmed)}`,
           );
-          if (navigator.vibrate) navigator.vibrate(60);
           navigate(`/inventaire/${equipment.id}`);
         } catch (err) {
           if (err instanceof ApiError && err.status === 404) {
+            vibrer("echec");
             setResult({ kind: "not_found", code: trimmed });
           } else if (local) {
             // `navigator.onLine` ment volontiers (wifi capté, pas d'internet) :
             // le miroir prend le relais plutôt que d'afficher une erreur sèche.
-            if (navigator.vibrate) navigator.vibrate(60);
             setResult({ kind: "local", eq: local });
           } else {
             setResult({ kind: "error", message: "Erreur réseau. Réessaie." });
@@ -96,6 +96,7 @@ export function ScanPage() {
       // Anti-rebond : ignore les lectures répétées du même code.
       if (text === lastCodeRef.current) return;
       lastCodeRef.current = text;
+      vibrer("ok"); // à la lecture, pas à la réponse du serveur
       void resolve(text);
     },
     [resolve],
@@ -122,7 +123,11 @@ export function ScanPage() {
 
       {!result && <QrScanner onScan={onScan} paused={loading} />}
 
-      {result && <ResultCard result={result} onReset={reset} />}
+      {result && (
+        <div className="entree">
+          <ResultCard result={result} onReset={reset} />
+        </div>
+      )}
 
       {!result && (
         <form onSubmit={onManualSubmit} className="space-y-2">

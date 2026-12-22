@@ -5,6 +5,7 @@ import type { AvancementTicket, TicketListItem } from "@/lib/types";
 import { Badge, type Ton } from "@/shared/Badge";
 import { Icon } from "@/shared/Icon";
 import { Puce, Puces } from "@/shared/Puce";
+import { Squelette } from "@/shared/Squelette";
 
 const AVANCEMENT_META: Record<
   AvancementTicket,
@@ -96,12 +97,14 @@ export function PannesListPage() {
         <div className="min-w-0">
           <h1 className="titre-ecran">Pannes</h1>
           <p className="text-sm text-fg-muted">
-            {visibles.length} ticket{visibles.length > 1 ? "s" : ""}
+            {loading && tickets.length === 0
+              ? "\u00a0"
+              : `${visibles.length} ticket${visibles.length > 1 ? "s" : ""}`}
           </p>
         </div>
         <Link
           to="/pannes"
-          className="inline-flex h-11 flex-none items-center gap-1 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-on transition-colors hover:bg-accent-hover"
+          className="appui inline-flex h-11 flex-none items-center gap-1 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-on hover:bg-accent-hover"
         >
           <Icon name="add" className="text-xl" />
           Déclarer une panne
@@ -122,8 +125,8 @@ export function PannesListPage() {
         ))}
       </Puces>
 
-      {loading && (
-        <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>
+      {loading && tickets.length === 0 && (
+        <Squelette />
       )}
 
       {error && !loading && (
@@ -137,8 +140,8 @@ export function PannesListPage() {
         </div>
       )}
 
-      {!loading && !error && visibles.length > 0 && (
-        <ul className="liste">
+      {!error && visibles.length > 0 && (
+        <ul className="rafraichit liste" aria-busy={loading}>
           {visibles.map((t) => (
             <li key={t.id}>
               <Link

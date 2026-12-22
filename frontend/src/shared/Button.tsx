@@ -14,6 +14,9 @@ const variants: Record<Variant, string> = {
   danger: "bg-danger text-danger-on hover:bg-danger-hover",
 };
 
+const INACTIF =
+  "disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-muted disabled:text-fg-subtle";
+
 export function Button({
   variant = "primary",
   loading = false,
@@ -24,11 +27,17 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
-      className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition active:scale-[0.98] disabled:scale-100 disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-muted disabled:text-fg-subtle ${variants[variant]} ${className}`}
+      className={`appui relative inline-flex h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold ${
+        loading ? "cursor-progress" : INACTIF
+      } ${variants[variant]} ${className}`}
       disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...rest}
     >
-      {loading ? "…" : children}
+      <span className={`inline-flex items-center justify-center gap-2 ${loading ? "attend" : ""}`}>
+        {children}
+      </span>
+      {loading && <span aria-hidden className="rond" />}
     </button>
   );
 }

@@ -1,16 +1,46 @@
-import { Outlet } from "react-router-dom";
+import { useLayoutEffect, useRef } from "react";
+import { Outlet, useLocation, useNavigationType } from "react-router-dom";
+import { animer } from "@/lib/mouvement";
 import { OfflineIndicator } from "@/shared/OfflineIndicator";
+import { ongletActif } from "@/shared/onglets";
 import { TabBar } from "@/shared/TabBar";
 
+const position = (): number => window.history.state?.idx ?? 0;
+
 export function AppLayout() {
+  const { pathname, state } = useLocation();
+  const type = useNavigationType();
+  const zone = useRef<HTMLElement>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const prec = useRef({ pathname, idx: position() });
+
+  useLayoutEffect(() => {
+    const avant = prec.current;
+    const idx = position();
+    prec.current = { pathname, idx };
+    // Filtres et modes changent l'URL sans changer d'écran : rien ne bouge.
+    if (avant.pathname === pathname) return;
+    // `main` survit au changement d'écran, son défilement aussi.
+    if (zone.current) zone.current.scrollTop = 0;
+    const recul = type === "POP" ? idx < avant.idx : state?.sens === "arriere";
+    const lie = ongletActif(avant.pathname) === ongletActif(pathname);
+    const dx = !lie ? 0 : recul ? -24 : 24;
+    // Pas depuis 0 : une image vide entre deux écrans se verrait comme un clignotement.
+    animer(
+      page.current,
+      { opacity: 0.35, ...(dx ? { transform: `translateX(${dx}px)` } : {}) },
+      dx ? 240 : 160,
+    );
+  }, [pathname, state, type]);
+
   return (
     <div className="flex h-full flex-col">
-      <OfflineIndicator />
-      <main className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-md px-4 py-4">
+      <main ref={zone} className="flex-1 overflow-y-auto overflow-x-hidden">
+        <div ref={page} className="mx-auto max-w-md px-4 py-4">
           <Outlet />
         </div>
       </main>
+      <OfflineIndicator />
       <TabBar />
     </div>
   );

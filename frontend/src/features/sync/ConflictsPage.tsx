@@ -4,6 +4,7 @@ import type { SyncQueueItem } from "@/lib/db";
 import { normaliser } from "@/lib/barcode";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
+import { Squelette } from "@/shared/Squelette";
 
 const TYPE_LABEL: Record<SyncQueueItem["type"], string> = {
   ticket_reparation: "Déclaration de panne",
@@ -47,7 +48,7 @@ export function ConflictsPage() {
   }
 
   if (loading) {
-    return <p className="py-12 text-center text-sm text-fg-muted">Chargement…</p>;
+    return <Squelette fiche />;
   }
 
   if (items.length === 0) {

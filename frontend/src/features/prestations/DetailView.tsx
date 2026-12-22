@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import type { Allocation, PrestationDetail } from "@/lib/types";
 import { Button } from "@/shared/Button";
+import { Feuille } from "@/shared/Feuille";
 import { Icon } from "@/shared/Icon";
 import { EquipmentForm } from "@/features/equipment/EquipmentForm";
 import { LocationsRendues } from "./LocationsRendues";
@@ -40,6 +41,9 @@ export function DetailView({
     [allocs],
   );
 
+  /** Allocation en cours de retrait : son bouton attend, les autres aussi. */
+  const [retrait, setRetrait] = useState<number | null>(null);
+
   async function removeAllocation(alloc: Allocation) {
     if (
       alloc.statut !== "Planifie" &&
@@ -50,10 +54,15 @@ export function DetailView({
     ) {
       return;
     }
-    await api(`/prestations/${detail.id}/allocations/${alloc.id}`, {
-      method: "DELETE",
-    });
-    await onReload();
+    setRetrait(alloc.id);
+    try {
+      await api(`/prestations/${detail.id}/allocations/${alloc.id}`, { method: "DELETE" });
+      await onReload();
+    } catch {
+      toast("Retrait impossible. Réessaie.", "error");
+    } finally {
+      setRetrait(null);
+    }
   }
 
   async function rouvrir() {
@@ -90,8 +99,10 @@ export function DetailView({
   const deleteBtn = (a: Allocation) =>
     editable && a.id > 0 ? (
       <button
-        onClick={() => removeAllocation(a)}
-        className="flex h-11 w-11 flex-none items-center justify-center rounded-lg text-fg-muted hover:text-danger-fg"
+        onClick={() => void removeAllocation(a)}
+        disabled={retrait !== null}
+        aria-busy={retrait === a.id || undefined}
+        className="touche flex h-11 w-11 flex-none items-center justify-center rounded-lg text-fg-muted transition-opacity hover:text-danger-fg disabled:opacity-40"
         aria-label="Retirer"
       >
         <Icon name="delete" className="text-lg" />
@@ -172,20 +183,7 @@ export function DetailView({
         )}
       </div>
 
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-bg p-4 sm:rounded-2xl">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-bold">Ajouter du matériel</h2>
-              <button
-                type="button"
-                onClick={() => setShowModal(false)}
-                className="flex h-11 w-11 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-muted"
-                aria-label="Fermer"
-              >
-                <Icon name="close" className="text-xl" />
-              </button>
-            </div>
+      <Feuille ouverte={showModal} titre="Ajouter du matériel" onFermer={() => setShowModal(false)}>
             <p className="mb-3 text-xs text-fg-muted">
               Crée une fiche (tous types) et l'alloue automatiquement à la
               prestation.
@@ -201,9 +199,7 @@ export function DetailView({
                 await onReload();
               }}
             />
-          </div>
-        </div>
-      )}
+      </Feuille>
     </div>
   );
 }

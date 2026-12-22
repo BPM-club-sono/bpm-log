@@ -73,9 +73,19 @@ export function QrScanner({ onScan, paused = false }: QrScannerProps) {
   }
 
   return (
-    <div
-      id={REGION_ID}
-      className="overflow-hidden rounded-2xl border border-line bg-black [&_video]:w-full"
-    />
+    <div className="relative">
+      <div
+        id={REGION_ID}
+        className="overflow-hidden rounded-2xl border border-line bg-black [&_video]:w-full"
+      />
+      {/* Code lu : le cadre s'allume pendant la recherche. À côté de la région, que
+          html5-qrcode remplit et vide lui-même. */}
+      <span
+        aria-hidden
+        className={`pointer-events-none absolute inset-0 rounded-2xl ring-4 ring-inset ring-accent transition-opacity duration-100 ${
+          paused ? "opacity-100" : "opacity-0"
+        }`}
+      />
+    </div>
   );
 }

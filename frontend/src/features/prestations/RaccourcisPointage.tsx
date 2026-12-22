@@ -19,7 +19,7 @@ export function RaccourcisPointage({
           key={p.mode}
           to={`/prestations/${presta.id}?mode=${p.mode}`}
           aria-label={`${p.label}, ${presta.nom}`}
-          className="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl border border-line-strong px-1 text-sm font-semibold transition-colors hover:bg-surface-muted"
+          className="appui inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl border border-line-strong px-1 text-sm font-semibold hover:bg-surface-muted"
         >
           {p.label}
         </Link>

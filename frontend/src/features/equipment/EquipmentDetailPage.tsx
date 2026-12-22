@@ -34,6 +34,8 @@ import { ModeleField } from "./ModeleField";
 import { RangementField, type RangementMode } from "./RangementField";
 import { CategorieSelect } from "@/shared/CategorieSelect";
 import { Retour } from "@/shared/Retour";
+import { Squelette } from "@/shared/Squelette";
+import { Saut } from "@/shared/Saut";
 
 const STATUTS: { value: StatutEquipment; label: string }[] = [
   { value: "Fonctionnel", label: "Fonctionnel" },
@@ -100,7 +102,7 @@ export function EquipmentDetailPage() {
   }
 
   if (loading) {
-    return <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>;
+    return <Squelette fiche />;
   }
   if (error && !eq) {
     return (
@@ -553,7 +555,9 @@ function VracBlock({
 
       <div className="py-2 text-center">
         <p className="text-sm text-fg-muted">Quantité actuelle</p>
-        <p className="my-1 text-5xl font-bold tabular-nums">{local.quantite_actuelle}</p>
+        <p className="my-1 text-5xl font-bold tabular-nums">
+          <Saut valeur={local.quantite_actuelle}>{local.quantite_actuelle}</Saut>
+        </p>
         <p className="text-sm text-fg-muted">
           {local.quantite_theorique} théorique ·{" "}
           <span
@@ -574,7 +578,7 @@ function VracBlock({
             onClick={() => void applyDelta(-1)}
             aria-label="Retirer une unité"
             disabled={!canCount}
-            className="flex h-14 w-14 items-center justify-center rounded-full border border-line text-fg disabled:opacity-30"
+            className="touche flex h-14 w-14 items-center justify-center rounded-full border border-line text-fg disabled:opacity-30"
           >
             <Icon name="remove" className="text-2xl" />
           </button>
@@ -583,7 +587,7 @@ function VracBlock({
             onClick={() => void applyDelta(+1)}
             aria-label="Ajouter une unité"
             disabled={!canCount}
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on disabled:opacity-30"
+            className="touche flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on disabled:opacity-30"
           >
             <Icon name="add" className="text-2xl" />
           </button>
@@ -685,7 +689,7 @@ function ConsoBlock({
             local.en_alerte ? "text-danger-fg" : ""
           }`}
         >
-          {local.stock_actuel}
+          <Saut valeur={local.stock_actuel}>{local.stock_actuel}</Saut>
           {local.unite ? <span className="text-lg"> {local.unite}</span> : null}
         </p>
         <p className="text-sm text-fg-muted">
@@ -700,7 +704,7 @@ function ConsoBlock({
             onClick={() => void applyDelta(-1)}
             aria-label="Retirer une unité"
             disabled={local.stock_actuel <= 0}
-            className="flex h-14 w-14 items-center justify-center rounded-full border border-line text-fg disabled:opacity-30"
+            className="touche flex h-14 w-14 items-center justify-center rounded-full border border-line text-fg disabled:opacity-30"
           >
             <Icon name="remove" className="text-2xl" />
           </button>
@@ -708,7 +712,7 @@ function ConsoBlock({
             type="button"
             onClick={() => void applyDelta(+1)}
             aria-label="Ajouter une unité"
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on"
+            className="touche flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on"
           >
             <Icon name="add" className="text-2xl" />
           </button>

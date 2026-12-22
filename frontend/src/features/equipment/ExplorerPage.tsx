@@ -7,6 +7,7 @@ import { useAuth } from "@/app/AuthContext";
 import { Icon } from "@/shared/Icon";
 import { Retour } from "@/shared/Retour";
 import { StatusBadge } from "@/shared/StatusBadge";
+import { Squelette } from "@/shared/Squelette";
 
 /**
  * Explorateur du rangement en navigation par niveaux (drill-down).
@@ -106,7 +107,7 @@ export function ExplorerPage() {
   }, [currentKind, currentId, contenuCache]);
 
   if (loading) {
-    return <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>;
+    return <Squelette fiche />;
   }
   if (error) {
     return <p className="py-8 text-center text-sm text-danger-fg">{error}</p>;
@@ -144,7 +145,7 @@ export function ExplorerPage() {
         {canManage && (
           <Link
             to="/emplacements"
-            className="inline-flex h-11 items-center gap-2 rounded-xl border border-line-strong px-3 text-sm font-semibold transition-colors hover:bg-surface-muted"
+            className="appui inline-flex h-11 items-center gap-2 rounded-xl border border-line-strong px-3 text-sm font-semibold hover:bg-surface-muted"
           >
             <Icon name="edit" className="text-xl" />
             Gérer les lieux
@@ -271,7 +272,7 @@ export function ExplorerPage() {
       </ul>
 
       {currentKind === "contenant" && loadingContenu && (
-        <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>
+        <Squelette />
       )}
 
       {empty && (

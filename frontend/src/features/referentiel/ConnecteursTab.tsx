@@ -7,6 +7,7 @@ import { SearchInput } from "@/shared/SearchInput";
 import { useToast } from "@/shared/Toast";
 import { inputCls, useCanManage, useFail } from "./shared";
 import { correspond } from "@/lib/recherche";
+import { Squelette } from "@/shared/Squelette";
 
 /** Catalogue des connecteurs : recherche, lignes pleine largeur, renommage en place. */
 export function ConnecteursTab() {
@@ -116,7 +117,7 @@ export function ConnecteursTab() {
         aria-label="Rechercher un connecteur"
       />
 
-      {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
+      {loading && <Squelette />}
       {error && <p className="text-sm text-danger-fg">{error}</p>}
       {!loading && !error && filtered.length === 0 && (
         <div className="flex flex-col items-center gap-2 py-12 text-fg-muted">

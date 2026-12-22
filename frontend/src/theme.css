@@ -52,6 +52,18 @@
   /* Relief : porté par la surface en sombre, par l'ombre en clair. */
   --shadow-card: none;
   --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.56);
+
+  /* Mouvement : l'effet est sous le doigt tout de suite, la course est courte, ça s'arrête
+     net. `d-appui` répond au doigt, `d-court` fond et fait sortir, `d-moyen` traverse
+     l'écran. Règles et liste complète : docs/mouvement.md. */
+  --d-appui: 100ms;
+  --d-court: 160ms;
+  --d-moyen: 240ms;
+  --courbe: cubic-bezier(0.2, 0, 0, 1);
+  --pas: 24px;
+  --monte: 100%;
+  --appui: 0.97;
+  --coche: 0.6;
 }
 
 :root[data-theme="clair"] {

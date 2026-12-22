@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { animer } from "@/lib/mouvement";
 import { Link } from "react-router-dom";
 import type { Allocation } from "@/lib/types";
 import { estHs, nomAlloc, nomAllocAffiche, STATUT_BLOQUANT } from "./presta";
@@ -40,6 +41,7 @@ export function LigneAlloc({
   complement,
   droite,
   lien,
+  eclat = 0,
 }: {
   alloc: Allocation;
   complement?: ReactNode;
@@ -47,7 +49,16 @@ export function LigneAlloc({
   /** Nom et complément deviennent un lien (ex. vers la fiche équipement) ; la zone
    *  de droite reste à part (un bouton ne va pas dans un lien). */
   lien?: string;
+  /** Change quand un scan vient de compter cette ligne. */
+  eclat?: number;
 }) {
+  const ligne = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => {
+    // Un scan ancien (retour d'onglet, dépliage) ne se rejoue pas.
+    if (Date.now() - eclat < 500) {
+      animer(ligne.current, { backgroundColor: "var(--accent-soft)" }, 800);
+    }
+  }, [eclat]);
   const texte = (
     <div className="min-w-0 flex-1">
       <p className="flex items-center gap-1.5 text-sm font-medium">
@@ -59,6 +70,7 @@ export function LigneAlloc({
   );
   return (
     <li
+      ref={ligne}
       data-testid={`ligne-${nomAlloc(alloc)}`}
       className="flex items-center justify-between gap-3 py-3"
     >

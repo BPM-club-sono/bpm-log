@@ -17,6 +17,7 @@ import { SpecsEditor } from "@/features/specs/SpecsEditor";
 import { SpecsSheet } from "@/features/specs/SpecsSheet";
 import { Retour } from "@/shared/Retour";
 import { ModeleForm } from "./ModeleForm";
+import { Squelette } from "@/shared/Squelette";
 
 /** Libellé du résumé des unités, au singulier puis au pluriel. */
 const STATUT_LABEL: Record<StatutEquipment, [string, string]> = {
@@ -114,7 +115,7 @@ export function ModeleDetailPage() {
   }
 
   if (loading) {
-    return <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>;
+    return <Squelette fiche />;
   }
   if (!modele) {
     return (
@@ -248,7 +249,7 @@ export function ModeleDetailPage() {
           </Link>
         )}
         {unites === null ? (
-          <p className="py-4 text-center text-sm text-fg-muted">Chargement…</p>
+          <Squelette lignes={3} />
         ) : unites.length === 0 ? (
           <p className="py-4 text-sm text-fg-muted">
             {archives ? "Aucune unité archivée." : "Aucune unité."}

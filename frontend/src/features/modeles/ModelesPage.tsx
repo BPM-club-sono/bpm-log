@@ -12,6 +12,7 @@ import { ModeleForm } from "./ModeleForm";
 import { ModeleRow } from "./ModeleRow";
 import { correspond } from "@/lib/recherche";
 import { Retour } from "@/shared/Retour";
+import { Squelette } from "@/shared/Squelette";
 
 /** Filtre de catégorie : id, « aucune » (modèles sans catégorie) ou tous. */
 type Filtre = "tous" | "aucune" | number;
@@ -99,7 +100,7 @@ export function ModelesPage() {
         <div className="min-w-0">
           <h1 className="titre-ecran">Modèles</h1>
           <p className="text-sm text-fg-muted">
-            {filtered.length} modèle{filtered.length > 1 ? "s" : ""}
+            {loading ? "\u00a0" : `${filtered.length} modèle${filtered.length > 1 ? "s" : ""}`}
           </p>
         </div>
         {canManage && !creating && (
@@ -144,7 +145,7 @@ export function ModelesPage() {
         ))}
       </Puces>
 
-      {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
+      {loading && <Squelette />}
       {error && !loading && <p className="py-8 text-center text-sm text-danger-fg">{error}</p>}
 
       {!loading && !error && filtered.length === 0 && (

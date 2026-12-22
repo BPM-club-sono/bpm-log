@@ -6,6 +6,7 @@ import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { useToast } from "@/shared/Toast";
 import { Retour } from "@/shared/Retour";
+import { Squelette } from "@/shared/Squelette";
 
 const inputCls =
   "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
@@ -97,7 +98,7 @@ export function EmplacementsPage() {
       )}
 
       {loading && (
-        <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>
+        <Squelette />
       )}
       {error && <p className="text-sm text-danger-fg">{error}</p>}
 

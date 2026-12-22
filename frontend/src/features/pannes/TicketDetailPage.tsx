@@ -15,6 +15,7 @@ import { Retour } from "@/shared/Retour";
 import { PhotoViewer } from "@/shared/PhotoViewer";
 import { useToast } from "@/shared/Toast";
 import { AvancementBadge } from "./PannesListPage";
+import { Squelette } from "@/shared/Squelette";
 
 const AVANCEMENTS: { value: AvancementTicket; label: string }[] = [
   { value: "A_faire", label: "À faire" },
@@ -214,7 +215,7 @@ export function TicketDetailPage() {
   }
 
   if (loading) {
-    return <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>;
+    return <Squelette fiche />;
   }
   if (error || !ticket) {
     return (

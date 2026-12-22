@@ -9,6 +9,16 @@ export interface Delta {
   delta: number;
 }
 
+/** Ce que le dernier scan a donné : affiché sous la barre, et sur la ligne touchée. */
+export interface RetourScan {
+  texte: string;
+  ok: boolean;
+  /** Allocations comptées par ce scan. */
+  ids: number[];
+  /** Horodatage : deux scans de suite sur la même ligne la rallument. */
+  t: number;
+}
+
 /** Complète chaque ligne jusqu'à son objectif. */
 function completer(lignes: Allocation[], sens: ChecklistSens): Delta[] {
   const out: Delta[] = [];

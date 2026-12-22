@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { animer } from "@/lib/mouvement";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/app/AuthContext";
 import { api } from "@/lib/api";
@@ -16,6 +17,7 @@ import { Icon } from "@/shared/Icon";
 import { LigneLien } from "@/shared/LigneLien";
 import { Puce, Puces } from "@/shared/Puce";
 import { formatPeriode, temporalite, type Temporalite } from "@/lib/prestationDate";
+import { Squelette } from "@/shared/Squelette";
 
 type Filtre = "tout" | CategorieActivite;
 
@@ -97,14 +99,14 @@ export function HomePage() {
         </div>
         <Link
           to="/profil"
-          className="inline-flex h-11 flex-none items-center gap-2 rounded-xl px-3 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-soft"
+          className="appui inline-flex h-11 flex-none items-center gap-2 rounded-xl px-3 text-sm font-semibold text-accent-fg hover:bg-accent-soft"
         >
           <Icon name="person" className="text-xl" />
           Mon compte
         </Link>
       </header>
 
-      {loading && <p className="text-sm text-fg-muted">Chargement…</p>}
+      {loading && !data && <Squelette lignes={4} />}
 
       {error && !data && (
         <p className="text-sm text-fg-muted">
@@ -297,11 +299,11 @@ function PrestaCard({ presta }: { presta: PrestationApercu }) {
       </Link>
 
       {presta.qte_prevue > 0 && (
-        <Jauge label="Préparé" fait={presta.qte_sortie} total={presta.qte_prevue} />
+        <Jauge cle={`${presta.id}-sortie`} label="Préparé" fait={presta.qte_sortie} total={presta.qte_prevue} />
       )}
       {/* Le retour ne se montre qu'une fois la prestation commencée. */}
       {tempo !== "a_venir" && presta.qte_sortie > 0 && (
-        <Jauge label="Rendu" fait={presta.qte_retournee} total={presta.qte_sortie} />
+        <Jauge cle={`${presta.id}-retour`} label="Rendu" fait={presta.qte_retournee} total={presta.qte_sortie} />
       )}
 
       <RaccourcisPointage presta={presta} />
@@ -309,9 +311,29 @@ function PrestaCard({ presta }: { presta: PrestationApercu }) {
   );
 }
 
+// Dernier remplissage montré, par jauge, pour la session.
+const montre = new Map<string, number>();
+
 /** Compte réel (« 30 sur 42 ») : plus parlant qu'un pourcentage devant un camion. */
-function Jauge({ label, fait, total }: { label: string; fait: number; total: number }) {
+function Jauge({
+  cle,
+  label,
+  fait,
+  total,
+}: {
+  cle: string;
+  label: string;
+  fait: number;
+  total: number;
+}) {
   const pct = Math.min(100, Math.max(0, (fait / total) * 100));
+  const barre = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const avant = montre.get(cle);
+    montre.set(cle, pct);
+    if (avant === undefined || avant === pct) return;
+    animer(barre.current, { transform: `translateX(${avant - 100}%)` }, 400);
+  }, [cle, pct]);
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between text-sm">
@@ -322,8 +344,9 @@ function Jauge({ label, fait, total }: { label: string; fait: number; total: num
       </div>
       <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-surface-muted">
         <div
-          className="h-full rounded-full bg-accent transition-all"
-          style={{ width: `${pct}%` }}
+          ref={barre}
+          className="h-full rounded-full bg-accent"
+          style={{ transform: `translateX(${pct - 100}%)` }}
         />
       </div>
     </div>

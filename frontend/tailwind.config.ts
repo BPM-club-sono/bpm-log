@@ -3,6 +3,8 @@ import type { Config } from "tailwindcss";
 // Les valeurs vivent dans src/theme.css. `colors` REMPLACE la palette de Tailwind :
 // une couleur hors thème ne produit aucun style.
 export default {
+  // Un survol ne reste pas collé après un toucher.
+  future: { hoverOnlyWhenSupported: true },
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     colors: {

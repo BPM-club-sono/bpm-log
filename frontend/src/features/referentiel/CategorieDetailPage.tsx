@@ -13,6 +13,7 @@ import { CategorieRow } from "./CategorieRow";
 import { Champs } from "./Champs";
 import { inputCls, pluriel, resumeChamp, useCanManage, useFail } from "./shared";
 import { statsCategories } from "./stats";
+import { Squelette } from "@/shared/Squelette";
 
 /** Filtre des modèles : tous, ceux d'une sous-catégorie directe (et de ses
  *  descendantes) ou ceux rangés directement dans la catégorie. */
@@ -137,7 +138,7 @@ export function CategorieDetailPage() {
   }
 
   if (loading) {
-    return <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>;
+    return <Squelette fiche />;
   }
   if (!categorie) {
     return (

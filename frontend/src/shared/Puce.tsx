@@ -13,7 +13,7 @@ export function Puce({ active, retirable = false, className = "", children, ...r
     <button
       type="button"
       aria-pressed={active}
-      className={`relative inline-flex h-9 flex-none items-center gap-1 rounded-full border px-3 text-sm font-medium transition-colors after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] ${
+      className={`relative inline-flex h-9 flex-none items-center gap-1 rounded-full border px-3 text-sm font-medium transition-colors active:bg-surface-muted after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] ${
         active
           ? "border-accent-fg bg-accent-soft text-accent-fg"
           : "border-line-strong text-fg-muted hover:bg-surface-muted"

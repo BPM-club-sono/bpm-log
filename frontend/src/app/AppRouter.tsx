@@ -97,7 +97,7 @@ const CategorieDetailPage = lazy(() =>
 );
 
 function PageFallback() {
-  return <p className="p-8 text-center text-sm text-fg-muted">Chargement…</p>;
+  return <p className="squelette p-8 text-center text-sm text-fg-muted">Chargement…</p>;
 }
 
 function lazyRoute(element: React.ReactNode) {
@@ -144,5 +144,6 @@ const router = createBrowserRouter([
 ]);
 
 export function AppRouter() {
-  return <RouterProvider router={router} />;
+  // L'écran quitté reste affiché le temps de charger le suivant, au lieu d'une page vide.
+  return <RouterProvider router={router} future={{ v7_startTransition: true }} />;
 }

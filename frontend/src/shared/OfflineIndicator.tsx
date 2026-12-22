@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSync } from "@/lib/useSync";
 import { Icon } from "./Icon";
+import { useToast } from "./Toast";
+import { useDepuis } from "./usePresence";
 
 export function OfflineIndicator() {
   const [online, setOnline] = useState(navigator.onLine);
@@ -18,11 +20,29 @@ export function OfflineIndicator() {
     };
   }, []);
 
+  const envoiLong = useDepuis(online && pending > 0, 1000);
+
+  // Ce qui a attendu le réseau est confirmé une fois parti ; un envoi immédiat reste muet.
+  const { toast } = useToast();
+  const attente = useRef(0);
+  useEffect(() => {
+    // Un refus se règle dans le bandeau rouge : pas de « envoyées » par-dessus.
+    if (conflicts > 0) {
+      attente.current = 0;
+      return;
+    }
+    if (pending > 0 && (!online || envoiLong)) attente.current = Math.max(attente.current, pending);
+    if (pending > 0 || attente.current === 0) return;
+    const n = attente.current;
+    attente.current = 0;
+    toast(n > 1 ? `${n} actions envoyées.` : "Action envoyée.", "success");
+  }, [online, pending, conflicts, envoiLong, toast]);
+
   if (conflicts > 0) {
     return (
       <Link
         to="/conflits"
-        className="flex min-h-11 items-center justify-center gap-2 bg-danger-soft px-4 py-2 text-sm font-medium text-danger-fg -outline-offset-2"
+        className="bandeau flex min-h-11 items-center justify-center gap-2 bg-danger-soft px-4 py-2 text-sm font-medium text-danger-fg -outline-offset-2"
       >
         <Icon name="error" className="text-xl" />
         {conflicts} action{conflicts > 1 ? "s" : ""} refusée{conflicts > 1 ? "s" : ""}
@@ -33,16 +53,16 @@ export function OfflineIndicator() {
 
   if (!online) {
     return (
-      <div className="flex items-center justify-center gap-2 bg-warning-soft px-4 py-2 text-sm font-medium text-warning-fg">
+      <div className="bandeau flex items-center justify-center gap-2 bg-warning-soft px-4 py-2 text-sm font-medium text-warning-fg">
         <Icon name="cloud_off" className="text-xl" />
         Hors ligne — {pending > 0 ? `${pending} en attente` : "modifications synchronisées plus tard"}
       </div>
     );
   }
 
-  if (pending > 0 || syncing) {
+  if (envoiLong) {
     return (
-      <div className="flex items-center justify-center gap-2 bg-surface-muted px-4 py-2 text-sm font-medium text-fg-muted">
+      <div className="bandeau flex items-center justify-center gap-2 bg-surface-muted px-4 py-2 text-sm font-medium text-fg-muted">
         <Icon
           name="sync"
           className={`text-xl ${syncing ? "animate-spin" : ""}`}

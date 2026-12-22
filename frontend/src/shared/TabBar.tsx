@@ -12,7 +12,14 @@ export function TabBar() {
       aria-label="Navigation principale"
       className="border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="mx-auto flex max-w-md">
+      <ul className="relative mx-auto flex max-w-md">
+        <li
+          aria-hidden
+          className="glisse pointer-events-none absolute left-0 top-[7px] flex w-1/5 justify-center"
+          style={{ transform: `translateX(${actif ? ONGLETS.indexOf(actif) * 100 : 0}%)` }}
+        >
+          <span className={`h-8 w-14 rounded-full bg-accent-soft ${actif ? "" : "hidden"}`} />
+        </li>
         {ONGLETS.map((o) => {
           const on = o === actif;
           return (
@@ -20,14 +27,12 @@ export function TabBar() {
               <Link
                 to={o.to}
                 aria-current={on ? "page" : undefined}
-                className={`flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-medium -outline-offset-2 transition-colors ${
+                className={`relative flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-medium -outline-offset-2 transition-colors ${
                   on ? "text-accent-fg" : "text-fg-muted hover:text-fg"
                 }`}
               >
                 <span
-                  className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
-                    on ? "bg-accent-soft" : ""
-                  }`}
+                  className="flex h-8 w-14 items-center justify-center"
                 >
                   <Icon name={o.icon} filled={on} className="text-2xl" />
                 </span>

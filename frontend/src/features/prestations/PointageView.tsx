@@ -1,12 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Allocation, TypePrestation } from "@/lib/types";
 import { normaliser } from "@/lib/barcode";
+import { vibrer } from "@/lib/mouvement";
 import { Icon } from "@/shared/Icon";
+import { Saut } from "@/shared/Saut";
 import { ArbrePresta } from "./ArbrePresta";
 import { arbrePresta, progression, type Noeud } from "./arbrePresta";
 import { FiltresPresta } from "./FiltresPresta";
 import { codeExact, filtrerPresta, optionsFiltre } from "./filtrePresta";
-import { deltaPile, deltasFlight, type Delta } from "./pointage";
+import { deltaPile, deltasFlight, type Delta, type RetourScan } from "./pointage";
 import { current, target, type ChecklistSens } from "./presta";
 
 
@@ -21,6 +23,8 @@ interface PointageViewProps {
    * pointage de la bonne ligne (ou ligne ad hoc en sortie).
    */
   onScan: (barcode: string) => void;
+  /** Résultat du dernier scan, à montrer sous la barre. */
+  retourScan?: RetourScan | null;
 }
 
 type Flight = Extract<Noeud, { kind: "flight" }>;
@@ -49,7 +53,7 @@ function trouverFlight(noeuds: Noeud[], id: number): Flight | null {
 }
 
 const BTN =
-  "flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong text-fg disabled:opacity-30";
+  "touche flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong text-fg disabled:opacity-30";
 
 export function PointageView({
   sens,
@@ -57,6 +61,7 @@ export function PointageView({
   allocations,
   onDelta,
   onScan,
+  retourScan = null,
 }: PointageViewProps) {
   const [saisie, setSaisie] = useState("");
   const [filtre, setFiltre] = useState("tous");
@@ -82,6 +87,25 @@ export function PointageView({
     (s, a) => s + Math.max(0, target(a, sens) - current(a, sens)),
     0,
   );
+
+  // Un scan réussi laisse vite la place au compte ; un refus reste jusqu'au scan suivant.
+  const [scanLu, setScanLu] = useState(0);
+  useEffect(() => {
+    if (!retourScan?.ok) return;
+    const t = setTimeout(() => setScanLu(retourScan.t), 4000);
+    return () => clearTimeout(t);
+  }, [retourScan]);
+  const scan = retourScan && retourScan.t !== scanLu ? retourScan : null;
+
+  // Dernière unité pointée : le seul moment qui se fête. Changer de loueur peut aussi
+  // amener le compte à zéro, sans que rien n'ait été fini.
+  const fini = sansTexte.length > 0 && restantes === 0;
+  const avant = useRef({ filtre, restantes });
+  useEffect(() => {
+    const a = avant.current;
+    avant.current = { filtre, restantes };
+    if (fini && a.filtre === filtre && a.restantes > 0) vibrer("fini");
+  }, [filtre, restantes, fini]);
 
   function appliquer(deltas: Delta[]) {
     for (const d of deltas) onDelta(d.alloc, d.delta);
@@ -123,7 +147,7 @@ export function PointageView({
         >
           <Icon name="remove" className="text-lg" />
         </button>
-        <span className="w-6 text-center text-sm font-semibold tabular-nums">{val}</span>
+        <Saut valeur={val} className="w-6 text-center text-sm font-semibold tabular-nums">{val}</Saut>
         <button
           type="button"
           onClick={() => onDelta(a, +1)}
@@ -194,7 +218,11 @@ export function PointageView({
           : !caisse
             ? { name: "circle", filled: true, cls: "text-warning-fg" }
             : { name: "check_circle", filled: false, cls: "text-success-fg" };
-    return <Icon name={etat.name} filled={etat.filled} className={`flex-none text-xl ${etat.cls}`} />;
+    return (
+      <Saut valeur={etat.name} className="flex-none leading-none">
+        <Icon name={etat.name} filled={etat.filled} className={`text-xl ${etat.cls}`} />
+      </Saut>
+    );
   };
 
   const resumeFlight = (f: Flight) => {
@@ -230,37 +258,59 @@ export function PointageView({
 
   return (
     <div className="space-y-3">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          valider();
-        }}
-        className="relative"
-      >
-        <Icon
-          name="qr_code_scanner"
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xl text-fg-muted"
-        />
-        <input
-          value={saisie}
-          onChange={(e) => setSaisie(e.target.value)}
-          placeholder="Scanner ou chercher (nom, modèle, code)…"
-          aria-label="Scanner ou chercher"
-          autoComplete="off"
-          enterKeyHint="search"
-          className="h-11 w-full rounded-xl border border-line-strong bg-surface pl-10 pr-10 text-base focus:border-accent-fg"
-        />
-        {saisie !== "" && (
-          <button
-            type="button"
-            onClick={() => setSaisie("")}
-            aria-label="Effacer la recherche"
-            className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-fg-muted hover:text-fg"
-          >
-            <Icon name="close" className="text-xl" />
-          </button>
-        )}
-      </form>
+      {/* Reste en haut en défilant : la douchette et son résultat, toujours sous les yeux. */}
+      <div className="sticky top-0 z-10 -mx-4 bg-bg px-4 py-2">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            valider();
+          }}
+          className="relative"
+        >
+          <Icon
+            name="qr_code_scanner"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xl text-fg-muted"
+          />
+          <input
+            value={saisie}
+            onChange={(e) => setSaisie(e.target.value)}
+            placeholder="Scanner ou chercher (nom, modèle, code)…"
+            aria-label="Scanner ou chercher"
+            autoComplete="off"
+            enterKeyHint="search"
+            className="h-11 w-full rounded-xl border border-line-strong bg-surface pl-10 pr-10 text-base focus:border-accent-fg"
+          />
+          {saisie !== "" && (
+            <button
+              type="button"
+              onClick={() => setSaisie("")}
+              aria-label="Effacer la recherche"
+              className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-fg-muted hover:text-fg"
+            >
+              <Icon name="close" className="text-xl" />
+            </button>
+          )}
+        </form>
+        <p role="status" className="mt-2 min-h-5 text-sm">
+          {scan && !(fini && scan.ok) ? (
+            <span
+              className={`flex items-start gap-1.5 ${scan.ok ? "text-success-fg" : "text-danger-fg"}`}
+            >
+              <Icon name={scan.ok ? "check_circle" : "error"} className="flex-none text-xl" />
+              {scan.texte}
+            </span>
+          ) : fini ? (
+            <span className="flex items-center gap-1.5 text-success-fg">
+              <Icon name="task_alt" className="coche flex-none text-xl" />
+              Tout est pointé.
+            </span>
+          ) : restantes > 0 ? (
+            <span className="text-fg-muted">
+              {restantes} unité{restantes > 1 ? "s" : ""} à pointer
+            </span>
+          ) : null}
+        </p>
+      </div>
 
       <FiltresPresta options={options} valeur={filtre} onChange={setFiltre} />
 
@@ -269,6 +319,7 @@ export function PointageView({
         ouvertsForces={ouvertsForces}
         complementLigne={complementLigne}
         droiteLigne={droiteLigne}
+        eclatLigne={(a) => (retourScan?.ids.includes(a.id) ? retourScan.t : undefined)}
         resumePile={resumePile}
         actionsPile={actionsPile}
         resumeFlight={resumeFlight}
@@ -282,14 +333,8 @@ export function PointageView({
         </p>
       )}
 
-      {sansTexte.length === 0 ? (
+      {sansTexte.length === 0 && (
         <p className="py-8 text-center text-sm text-fg-muted">Aucun matériel à pointer ici.</p>
-      ) : restantes > 0 ? (
-        <p className="text-center text-xs text-fg-muted">
-          {restantes} unité{restantes > 1 ? "s" : ""} à pointer
-        </p>
-      ) : (
-        <p className="text-center text-xs text-success-fg">Tout est pointé.</p>
       )}
     </div>
   );

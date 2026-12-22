@@ -251,7 +251,7 @@ export function BarreAjout({
         <button
           type="button"
           onClick={() => onCreer(q)}
-          className="flex h-11 w-full items-center gap-2 rounded-xl border border-dashed border-line px-3 text-left text-sm font-medium text-fg-muted transition-colors hover:bg-surface-muted"
+          className="appui flex h-11 w-full items-center gap-2 rounded-xl border border-dashed border-line px-3 text-left text-sm font-medium text-fg-muted hover:bg-surface-muted"
         >
           <Icon name="add" className="text-lg" />
           <span className="truncate">Créer « {q} » comme nouvelle fiche…</span>

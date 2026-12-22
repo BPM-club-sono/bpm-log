@@ -10,6 +10,7 @@ import { CategorieRow } from "./CategorieRow";
 import { useCanManage } from "./shared";
 import { statsCategories } from "./stats";
 import { correspond } from "@/lib/recherche";
+import { Squelette } from "@/shared/Squelette";
 
 /** Arbre des catégories, comme le Parc : catégories principales, chevron pour déplier
  *  leurs sous-catégories. En recherche, liste à plat des correspondances, avec le
@@ -115,7 +116,7 @@ export function CategoriesTab() {
         aria-label="Rechercher une catégorie"
       />
 
-      {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
+      {loading && <Squelette />}
       {error && !loading && <p className="py-8 text-center text-sm text-danger-fg">{error}</p>}
       {!loading && !error && vide && (
         <div className="flex flex-col items-center gap-2 py-12 text-fg-muted">

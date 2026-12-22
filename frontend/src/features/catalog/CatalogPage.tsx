@@ -6,6 +6,7 @@ import type { Categorie, EquipmentListItem } from "@/lib/types";
 import { useAuth } from "@/app/AuthContext";
 import { Icon } from "@/shared/Icon";
 import { Puce, Puces } from "@/shared/Puce";
+import { Squelette } from "@/shared/Squelette";
 import { SearchInput } from "@/shared/SearchInput";
 import { EquipmentRow } from "@/features/equipment/EquipmentRow";
 import {
@@ -113,13 +114,15 @@ export function CatalogPage() {
         <div className="min-w-0">
           <h1 className="titre-ecran">Parc matériel</h1>
           <p className="text-sm text-fg-muted">
-            {filtered.length} équipement{filtered.length > 1 ? "s" : ""}
+            {loading && equipments.length === 0
+              ? "\u00a0"
+              : `${filtered.length} équipement${filtered.length > 1 ? "s" : ""}`}
           </p>
         </div>
         <div className="flex flex-none gap-2">
           <Link
             to="/gestion"
-            className="inline-flex h-11 items-center gap-2 rounded-xl border border-line-strong px-3 text-sm font-semibold transition-colors hover:bg-surface-muted"
+            className="appui inline-flex h-11 items-center gap-2 rounded-xl border border-line-strong px-3 text-sm font-semibold hover:bg-surface-muted"
           >
             <Icon name="settings" className="text-xl" />
             Gérer
@@ -128,7 +131,7 @@ export function CatalogPage() {
             <Link
               to="/inventaire/nouveau"
               aria-label="Ajouter un matériel"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-accent-on transition-colors hover:bg-accent-hover"
+              className="appui inline-flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-accent-on hover:bg-accent-hover"
             >
               <Icon name="add" className="text-2xl" />
             </Link>
@@ -145,18 +148,20 @@ export function CatalogPage() {
         />
         <button
           type="button"
+          aria-label="Filtrer"
+          title="Filtrer"
           aria-expanded={montrerEtats}
           onClick={() => {
             if (etat !== null) poser("etat", null);
             setEtatsOuverts(!montrerEtats);
           }}
-          className={`h-11 flex-none rounded-xl border px-3 text-sm font-semibold transition-colors ${
+          className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl border transition-colors ${
             montrerEtats
               ? "border-accent-fg bg-accent-soft text-accent-fg"
               : "border-line-strong hover:bg-surface-muted"
           }`}
         >
-          Filtrer
+          <Icon name="filter_list" className="text-2xl" />
         </button>
       </div>
 
@@ -199,7 +204,7 @@ export function CatalogPage() {
         </Puces>
       </div>
 
-      {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
+      {loading && equipments.length === 0 && <Squelette vignette />}
 
       {error && !loading && (
         <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
@@ -212,8 +217,8 @@ export function CatalogPage() {
         </div>
       )}
 
-      {!loading && !error && filtered.length > 0 && (
-        <ul className="liste">
+      {!error && filtered.length > 0 && (
+        <ul className="rafraichit liste" aria-busy={loading}>
           {filtered.map((e) => (
             <EquipmentRow key={e.id} item={e} />
           ))}

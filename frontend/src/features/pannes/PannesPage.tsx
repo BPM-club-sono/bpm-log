@@ -11,6 +11,7 @@ import { EquipmentSearch } from "@/shared/EquipmentSearch";
 import { Icon } from "@/shared/Icon";
 import { Retour } from "@/shared/Retour";
 import { PhotoViewer } from "@/shared/PhotoViewer";
+import { vibrer } from "@/lib/mouvement";
 
 interface LocalPhoto {
   id: string;
@@ -96,6 +97,7 @@ export function PannesPage() {
         }
         setCreatedId(ticket.id);
         setSubmitted(true);
+        vibrer("fini");
         return;
       } catch (err) {
         // Équipement introuvable côté serveur : on remonte l'erreur.
@@ -132,6 +134,7 @@ export function PannesPage() {
 
     setCreatedId(null);
     setSubmitted(true);
+    vibrer("fini");
     setSaving(false);
   }
 
@@ -147,8 +150,8 @@ export function PannesPage() {
 
   if (submitted) {
     return (
-      <div className="space-y-4 py-8 text-center">
-        <Icon name="check_circle" className="text-5xl text-success-fg" />
+      <div className="entree space-y-4 py-8 text-center">
+        <Icon name="check_circle" className="coche text-5xl text-success-fg" />
         <div>
           <h1 className="text-lg font-semibold">Panne enregistrée</h1>
           <p className="text-sm text-fg-muted">

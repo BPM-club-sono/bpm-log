@@ -3,6 +3,7 @@ import { Icon } from "@/shared/Icon";
 import { nomAffiche } from "@/lib/nomAffiche";
 import { BadgeLocation } from "./LigneAlloc";
 import { libelleDispo, titreMoins, titrePlus } from "./modeleLabels";
+import { Saut } from "@/shared/Saut";
 
 /** Ligne d'un modèle : « MH-100 · 4/6 dispo · [−] 2 [+] ». */
 export function LigneModele({
@@ -37,13 +38,15 @@ export function LigneModele({
           disabled={pending || r.retirables === 0}
           title={titreMoins(r)}
           aria-label={`Retirer un ${r.nom}`}
-          className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong disabled:opacity-40"
+          className="touche flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong disabled:opacity-40"
         >
           <Icon name="remove" className="text-lg" />
         </button>
       )}
       {r.alloues > 0 && (
-        <span className="w-6 text-center text-sm font-semibold tabular-nums">{r.alloues}</span>
+        <Saut valeur={r.alloues} className="w-6 text-center text-sm font-semibold tabular-nums">
+          {r.alloues}
+        </Saut>
       )}
       <button
         type="button"
@@ -51,7 +54,7 @@ export function LigneModele({
         disabled={pending || r.dispo === 0}
         title={titrePlus(r)}
         aria-label={`Ajouter un ${r.nom}`}
-        className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong bg-surface-muted disabled:opacity-40"
+        className="touche flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong bg-surface-muted disabled:opacity-40"
       >
         <Icon name="add" className="text-lg" />
       </button>

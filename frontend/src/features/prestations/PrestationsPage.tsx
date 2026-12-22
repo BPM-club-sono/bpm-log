@@ -9,6 +9,7 @@ import { formatPeriode } from "@/lib/prestationDate";
 import { Badge } from "@/shared/Badge";
 import { Puce, Puces } from "@/shared/Puce";
 import { STATUT_BADGE } from "./statut";
+import { Squelette } from "@/shared/Squelette";
 
 // Tri chronologique : datées d'abord (plus proche en premier), sans date à la fin.
 function compareParDate(a: Prestation, b: Prestation): number {
@@ -197,7 +198,7 @@ export function PrestationsPage() {
         </Puce>
       </Puces>
 
-      {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
+      {loading && prestations.length === 0 && <Squelette />}
       {error && !loading && (
         <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
       )}
@@ -209,7 +210,7 @@ export function PrestationsPage() {
         </div>
       )}
 
-      {!loading && triees.length > 0 && (
+      {triees.length > 0 && (
         <ul className="liste">
           {triees.map((p) => {
             const periode = formatPeriode(p.date_debut, p.date_fin);

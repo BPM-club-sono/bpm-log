@@ -30,7 +30,8 @@
     </script>
     <title>BPM Log</title>
   </head>
-  <body>
+  <!-- ontouchstart : sans lui, Safari iOS ignore `:active`. -->
+  <body ontouchstart="">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
