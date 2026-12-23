@@ -51,7 +51,7 @@ interface Retrait {
  *  Chercher répond aux deux questions à la fois : est-ce déjà là, et sinon le parc en a-t-il ? */
 export function MaterielView({
   detail,
-  allocs,
+  allocs: allocsServeur,
   editable,
   onReload,
 }: {
@@ -64,7 +64,7 @@ export function MaterielView({
   const enLigne = useEnLigne();
   const cats = useCategories();
   const filtres = useFiltresMateriel();
-  const { parc, echec, charger, relire } = useParc(detail.id, editable && enLigne);
+  const { parc: parcServeur, echec, charger, relire } = useParc(detail.id, editable && enLigne);
   const [saisie, setSaisie] = useState("");
   // Les fiches présentes à la dernière frappe (voir `partager`).
   const [ancre, setAncre] = useState<ReadonlySet<number>>(AUCUN);
@@ -74,13 +74,30 @@ export function MaterielView({
   const [plus, setPlus] = useState<Record<string, number>>({});
   const [quantites, setQuantites] = useState<Record<number, number>>({});
 
+  const recharger = () => Promise.all([onReload(), relire()]);
+  const rechargerTout = () => Promise.all([onReload(), charger()]);
+  const { envoyer, vues } = useFileActions(
+    { allocs: allocsServeur, parc: parcServeur },
+    {
+      recharger,
+      finir: () => {
+        setPlus({});
+        setQuantites({});
+        setRetraits((r) => Object.fromEntries(Object.entries(r).filter(([, x]) => x.parti)));
+      },
+      onErreur: (e) => {
+        toast(e instanceof ApiError ? e.message : "Erreur réseau. Réessaie.", "error");
+        setRetraits({});
+      },
+    },
+  );
+  const { allocs, parc } = vues;
+
   const dispos = useMemo(
     () => new Map((parc?.modeles ?? []).map((m) => [cleModele(m), m])),
     [parc],
   );
-  const recharger = () => Promise.all([onReload(), relire()]);
-  const rechargerTout = () => Promise.all([onReload(), charger()]);
-  const entreeCode = useEntreeCode(detail.id, allocs, rechargerTout);
+  const entreeCode = useEntreeCode(detail.id, allocsServeur, rechargerTout);
 
   const idsAlloues = allocs.map((a) => a.equipment_id).join(",");
   // Requête vivante : à la première visite, le miroir du parc arrive après la page.
@@ -89,19 +106,6 @@ export function MaterielView({
       () => quantitatifsParmi(idsAlloues ? idsAlloues.split(",").map(Number) : []),
       [idsAlloues],
     ) ?? AUCUN;
-
-  const envoyer = useFileActions(
-    async () => {
-      await recharger();
-      setPlus({});
-      setQuantites({});
-      setRetraits((r) => Object.fromEntries(Object.entries(r).filter(([, x]) => x.parti)));
-    },
-    (e) => {
-      toast(e instanceof ApiError ? e.message : "Erreur réseau. Réessaie.", "error");
-      setRetraits({});
-    },
-  );
 
   const present = (a: Allocation) => {
     const r = retraits[a.equipment_id];
@@ -444,7 +448,7 @@ export function MaterielView({
                 <ParcListe
                   prestaId={detail.id}
                   lignes={aAjouter}
-                  allocs={allocs}
+                  allocs={allocsServeur}
                   ancre={ancre}
                   onReload={recharger}
                 />

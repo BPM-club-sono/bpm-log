@@ -31,8 +31,8 @@ const icone = (n: number, repos: string) =>
  *  les fiches de `ancre` (comptées ailleurs à l'écran). Chaque ligne garde sa place. */
 export function ParcListe({
   prestaId,
-  lignes,
-  allocs,
+  lignes: lignesServeur,
+  allocs: allocsServeur,
   ancre = AUCUNE,
   onReload,
 }: {
@@ -51,17 +51,25 @@ export function ParcListe({
   /** Allocation de chaque objet, à jour même avant le rechargement. */
   const idsAlloc = useRef(new Map<number, number>());
   useEffect(() => {
-    idsAlloc.current = new Map(allocs.map((a) => [a.equipment_id, a.id]));
-  }, [allocs]);
+    idsAlloc.current = new Map(allocsServeur.map((a) => [a.equipment_id, a.id]));
+  }, [allocsServeur]);
 
-  const envoyer = useFileActions(
-    async () => {
-      await onReload();
-      setEcarts({});
-      setQuantites({});
+  const { envoyer, vues } = useFileActions(
+    { lignes: lignesServeur, allocs: allocsServeur },
+    {
+      recharger: onReload,
+      finir: () => {
+        setEcarts({});
+        setQuantites({});
+      },
+      onErreur: (e) =>
+        toast(e instanceof ApiError ? e.message : "Erreur réseau. Réessaie.", "error"),
     },
-    (e) => toast(e instanceof ApiError ? e.message : "Erreur réseau. Réessaie.", "error"),
   );
+  const { allocs } = vues;
+  // La recherche décide des lignes ; seuls leurs comptes sont figés.
+  const figees = new Map(vues.lignes.map((l) => [l.cle, l]));
+  const lignes = lignesServeur.map((l) => figees.get(l.cle) ?? l);
 
   const comptes = new Map<string, number>();
   const presents = new Set<string>();
