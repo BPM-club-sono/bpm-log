@@ -1,4 +1,5 @@
 import type { Allocation } from "@/lib/types";
+import { empiler } from "@/features/materiel/piles";
 import { current, target, type ChecklistSens } from "./presta";
 
 /**
@@ -90,20 +91,13 @@ export function arbrePresta(allocations: Allocation[]): Noeud[] {
     }
 
     // Regroupement par (modèle, loueur) des unités sans enfant.
-    const groupes = new Map<string, Allocation[]>();
     const lignes: Noeud[] = [];
-    for (const a of feuilles) {
-      if (a.quantite === 1 && a.equipment_modele_id != null) {
-        const k = `${a.equipment_modele_id}|${loueurDe(a)}`;
-        const arr = groupes.get(k) ?? [];
-        arr.push(a);
-        groupes.set(k, arr);
-      } else {
-        lignes.push({ kind: "ligne", alloc: a });
-      }
-    }
     const piles: Noeud[] = [];
-    for (const unites of groupes.values()) {
+    const cleDe = (a: Allocation) =>
+      a.quantite === 1 && a.equipment_modele_id != null
+        ? `${a.equipment_modele_id}|${loueurDe(a)}`
+        : null;
+    for (const { items: unites } of empiler(feuilles, cleDe)) {
       if (unites.length < 2) {
         lignes.push({ kind: "ligne", alloc: unites[0] });
         continue;

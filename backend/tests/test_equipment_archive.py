@@ -15,7 +15,7 @@ from fastapi import HTTPException
 
 from app.models import (
     Equipment,
-    EquipmentVrac,
+    EquipmentQuantite,
     LogScan,
     Membre,
     TicketReparation,
@@ -164,15 +164,15 @@ async def test_delete_avec_historique_de_panne_409(db_session):
     assert exc.value.status_code == 409
 
 
-async def test_delete_ok_supprime_la_ligne_vrac(db_session):
+async def test_delete_ok_supprime_le_comptage(db_session):
     """Seul test qui laisse commiter : il ne crée que l'objet qu'il supprime."""
     session = db_session
-    caisse = await _mk_eq(session, "Caisse Vrac Suppression Test", archive=True)
-    session.add(EquipmentVrac(equipment_id=caisse.id, quantite_theorique=12))
+    caisse = await _mk_eq(session, "Câbles Suppression Test", archive=True)
+    session.add(EquipmentQuantite(equipment_id=caisse.id, quantite_attendue=12))
     await session.flush()
     caisse_id = caisse.id
 
     await delete_equipment(caisse_id, None, session)
 
     assert await session.get(Equipment, caisse_id) is None
-    assert await session.get(EquipmentVrac, caisse_id) is None
+    assert await session.get(EquipmentQuantite, caisse_id) is None

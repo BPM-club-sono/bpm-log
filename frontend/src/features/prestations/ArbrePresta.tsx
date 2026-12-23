@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { BadgeHs, BadgeLocation } from "@/features/materiel/Badges";
+import { LigneMateriel } from "@/features/materiel/LigneMateriel";
+import { useOuverts } from "@/features/materiel/useOuverts";
 import type { Allocation } from "@/lib/types";
 import { allocsDe, cleNoeud, type Noeud } from "./arbrePresta";
-import { BadgeHs, BadgeLocation, BadgesAlloc } from "./BadgesAlloc";
-import { LigneMateriel } from "./LigneMateriel";
+import { BadgesAlloc } from "./BadgesAlloc";
 import { estHs, nomAlloc, nomAllocAffiche } from "./presta";
 
 export type Flight = Extract<Noeud, { kind: "flight" }>;
@@ -38,15 +40,15 @@ export interface ArbrePrestaProps {
  */
 export function ArbrePresta({ noeuds, ouvertsForces, ...rendus }: ArbrePrestaProps) {
   // Ouverture choisie à la main, par clé ; à défaut, ouverture forcée par la recherche.
-  const [manuel, setManuel] = useState<Record<string, boolean>>({});
+  const { ouverts, basculer } = useOuverts();
   if (noeuds.length === 0) return null;
   return (
     <div className="liste">
       <Niveau
         noeuds={noeuds}
         forces={ouvertsForces}
-        manuel={manuel}
-        basculer={(cle, ouvert) => setManuel((m) => ({ ...m, [cle]: ouvert }))}
+        manuel={ouverts}
+        basculer={basculer}
         rendus={rendus}
         enfant={false}
       />

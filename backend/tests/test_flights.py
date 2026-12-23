@@ -8,7 +8,7 @@ import pytest
 from conftest import make_equipment
 from fastapi import HTTPException
 
-from app.models import Equipment, EquipmentVrac
+from app.models import Equipment, EquipmentQuantite
 from app.routers.equipment import _apply_est_contenant, _ensure_flight
 
 
@@ -53,11 +53,11 @@ async def test_apply_est_contenant_transitions(db_session):
     assert exc.value.status_code == 409
     assert flight.est_contenant is True
 
-    # Marquer un vrac : 400 (seul un équipement standard peut être un flight).
-    caisse = await _mk_eq(session, "Caisse Vrac Test")
-    session.add(EquipmentVrac(equipment_id=caisse.id, quantite_theorique=10))
+    # Marquer un matériel compté : 400 (il se compte, il ne contient pas).
+    caisse = await _mk_eq(session, "Câbles Test")
+    session.add(EquipmentQuantite(equipment_id=caisse.id))
     await session.flush()
-    with pytest.raises(HTTPException) as exc_vrac:
+    with pytest.raises(HTTPException) as exc_compte:
         await _apply_est_contenant(session, caisse, True)
-    assert exc_vrac.value.status_code == 400
+    assert exc_compte.value.status_code == 400
     assert caisse.est_contenant is False

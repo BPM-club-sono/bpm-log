@@ -1,25 +1,25 @@
+import { optionsFournisseur, TOUS } from "@/features/materiel/filtreFournisseur";
+import type { Allocation } from "@/lib/types";
 import { Puce, Puces } from "@/shared/Puce";
-import type { OptionFiltre } from "./filtrePresta";
+import { fourniPar } from "./filtrePresta";
 
-/**
- * Chips de filtre par loueur. Masquées s'il y a moins de 2 groupes réels
- * (« Tous » + au moins deux autres options).
- */
+/** Fournisseur en un toucher, pour pointer camion par camion. Masqué s'il n'y en a qu'un. */
 export function FiltresPresta({
-  options,
+  allocs,
   valeur,
   onChange,
 }: {
-  options: OptionFiltre[];
+  allocs: Allocation[];
   valeur: string;
   onChange: (valeur: string) => void;
 }) {
-  if (options.length <= 2) return null;
+  const options = optionsFournisseur(allocs.map(fourniPar));
+  if (options.length < 2) return null;
   return (
-    <Puces label="Provenance">
-      {options.map((o) => (
-        <Puce key={o.valeur} active={valeur === o.valeur} onClick={() => onChange(o.valeur)}>
-          {o.libelle}
+    <Puces label="Fournisseur">
+      {[{ value: TOUS, label: "Tous" }, ...options].map((o) => (
+        <Puce key={o.value} active={valeur === o.value} onClick={() => onChange(o.value)}>
+          {o.label}
         </Puce>
       ))}
     </Puces>

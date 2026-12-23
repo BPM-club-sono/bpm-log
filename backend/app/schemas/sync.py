@@ -10,6 +10,8 @@ SyncItemType = Literal[
     "ticket_reparation",
     "log_scan",
     "presta_check",
+    "quantite_delta",
+    # Anciens noms : des téléphones ont pu garder ces saisies hors ligne.
     "vrac_delta",
     "conso_delta",
     "deplacement",

@@ -24,6 +24,12 @@ async function allocations(api: APIRequestContext, id: number): Promise<Alloc[]>
     .allocations;
 }
 
+async function creerCategorie(api: APIRequestContext, nom: string) {
+  const res = await api.post("categories", { data: { nom } });
+  expect(res.status()).toBe(201);
+  return (await res.json()) as { id: number; nom: string };
+}
+
 const x = async (l: Locator) => Math.round((await l.boundingBox())!.x);
 const y = async (l: Locator) => Math.round((await l.boundingBox())!.y);
 
@@ -157,12 +163,13 @@ test("chercher dans la liste : ce qui est là d'abord, puis ce que le parc peut 
   await expect(ajout.getByText("Ajout de matériel disponible en ligne.")).toBeVisible();
 });
 
-test("filtre : HS et catégorie, gardés au retour d'une fiche", async ({ page, api }) => {
+test("filtrer la liste : catégorie et état, gardés au retour d'une fiche et hors ligne", async ({
+  page,
+  api,
+  context,
+}) => {
   const s = randomUUID().slice(0, 6);
-  const cat = (await (await api.post("categories", { data: { nom: `Lum ${s}` } })).json()) as {
-    id: number;
-    nom: string;
-  };
+  const cat = await creerCategorie(api, `Lum ${s}`);
   const modele = await creerModele(api, "Lyre");
   await api.patch(`modeles/${modele.id}`, { data: { categorie_id: cat.id } });
   const lyre = await creerEquipement(api, "Lyre", { modele_id: modele.id });
@@ -173,14 +180,20 @@ test("filtre : HS et catégorie, gardés au retour d'une fiche", async ({ page, 
   await page.goto(`/prestations/${presta.id}?mode=materiel`);
   await expect(page.getByRole("heading", { name: `${cat.nom} · 1` })).toBeVisible();
   const lignes = [page.getByTestId(`ligne-${lyre.nom}`), page.getByTestId(`ligne-${micro.nom}`)];
+  const menu = page.getByRole("dialog", { name: "Filtrer la liste" });
 
+  // Le bandeau pose le filtre HS, qui se retire sur la page.
   await page.getByText("1 unité HS à remplacer").click();
   await expect(lignes[0]).toHaveCount(0);
   await expect(lignes[1]).toBeVisible();
-  await page.getByRole("button", { name: "1 objet masqué par le filtre. Tout voir" }).click();
+  await expect(page.getByText("1 objet masqué par le filtre. Tout voir")).toBeVisible();
+  await page.getByRole("button", { name: "Retirer le filtre HS" }).click();
+  await expect(lignes[0]).toBeVisible();
 
   await page.getByRole("button", { name: "Filtrer" }).click();
-  await page.getByRole("button", { name: cat.nom, exact: true }).click();
+  await menu.getByRole("button", { name: cat.nom }).click();
+  await menu.getByRole("button", { name: "Voir 1 objet" }).click();
+  await expect(menu).toHaveCount(0);
   await expect(lignes[0]).toBeVisible();
   await expect(lignes[1]).toHaveCount(0);
   await lignes[0].getByRole("link").click();
@@ -188,18 +201,95 @@ test("filtre : HS et catégorie, gardés au retour d'une fiche", async ({ page, 
   await page.goBack();
   await expect(lignes[0]).toBeVisible();
   await expect(lignes[1]).toHaveCount(0);
+
+  // Hors ligne, le menu marche encore. Les deux filtres ensemble ne gardent rien.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect(lignes[0]).toBeVisible();
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Filtrer, 1 filtre actif" }).click();
+  await menu.getByRole("button", { name: /^HS/ }).click();
+  await menu.getByRole("button", { name: "Aucun objet" }).click();
+  await page.getByRole("button", { name: "2 objets masqués par le filtre. Tout voir" }).click();
+  await expect(lignes[0]).toBeVisible();
+  await expect(lignes[1]).toBeVisible();
 });
 
-test("vrac : la quantité se tape, en préparation puis hors ligne au pointage", async ({
+test("filtrer l'ajout : ce qu'on vient d'ajouter reste sous le doigt", async ({ page, api }) => {
+  const s = randomUUID().slice(0, 6);
+  const cat = await creerCategorie(api, `Son ${s}`);
+  const modele = async (nom: string) => {
+    const m = await creerModele(api, nom);
+    await api.patch(`modeles/${m.id}`, { data: { categorie_id: cat.id } });
+    return { ...m, unite: await creerEquipement(api, nom, { modele_id: m.id }) };
+  };
+  const libre = await modele("Console");
+  const enPanne = await modele("Ampli");
+  await api.patch(`equipments/${enPanne.unite.id}`, { data: { statut_actuel: "En_Panne" } });
+  const presta = await creerPresta(api);
+
+  await page.goto(`/prestations/${presta.id}/ajouter`);
+  const ligne = (nom: string) => page.getByTestId(`modele-${nom}`);
+  const menu = page.getByRole("dialog", { name: "Filtrer le parc" });
+  await page.getByRole("button", { name: "Filtrer" }).click();
+  await menu.getByRole("button", { name: cat.nom }).click();
+  await expect(menu.getByRole("button", { name: "Voir 2 résultats" })).toBeVisible();
+  await menu.getByRole("button", { name: /^Disponible/ }).click();
+  await menu.getByRole("button", { name: "Voir 1 résultat" }).click();
+  await expect(ligne(libre.nom)).toBeVisible();
+  await expect(ligne(enPanne.nom)).toHaveCount(0);
+
+  await ligne(libre.nom).getByRole("button", { name: `Ajouter un ${libre.nom}` }).click();
+  await expect.poll(async () => (await allocations(api, presta.id)).length).toBe(1);
+  // Plus « disponible », mais on peut encore changer d'avis sans la chercher.
+  await ligne(libre.nom).getByRole("button", { name: `Retirer un ${libre.nom}` }).click();
+  await expect.poll(async () => (await allocations(api, presta.id)).length).toBe(0);
+});
+
+test("ajouter : le matériel de BPM d'abord, puis celui d'un loueur", async ({ page, api }) => {
+  const s = randomUUID().slice(0, 6);
+  const loueur = `Loueur ${s}`;
+  const m = await creerModele(api, `Wash ${s}`);
+  await creerEquipement(api, "Wash", { modele_id: m.id });
+  await creerEquipement(api, "Wash loc", {
+    modele_id: m.id,
+    externe: true,
+    fournisseur_nom: loueur,
+  });
+  const presta = await creerPresta(api);
+
+  await page.goto(`/prestations/${presta.id}/ajouter`);
+  const bpm = page.getByTestId(`modele-${m.nom}`);
+  const loue = page.getByTestId(`modele-${m.nom} · ${loueur}`);
+  await expect(bpm).toBeVisible();
+  await expect(loue).toHaveCount(0);
+  await page.getByLabel("Chercher du matériel à ajouter").fill(m.nom);
+  await page.getByRole("button", { name: "1 résultat chez un autre fournisseur" }).click();
+  await expect(loue).toBeVisible();
+  await page.getByRole("button", { name: "Filtrer" }).click();
+  const menu = page.getByRole("dialog", { name: "Filtrer le parc" });
+  await menu.getByRole("button", { name: loueur }).click();
+  await menu.getByRole("button", { name: "Voir 1 résultat" }).click();
+  await expect(bpm).toHaveCount(0);
+
+  // La liste, elle, montre le loué sans rien demander.
+  await loue.getByRole("button", { name: /^Ajouter/ }).click();
+  await expect.poll(async () => (await allocations(api, presta.id)).length).toBe(1);
+  await page.goto(`/prestations/${presta.id}?mode=materiel`);
+  await expect(page.getByTestId(/^ligne-Wash loc/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Retirer le filtre/ })).toHaveCount(0);
+});
+
+test("lot : la quantité se tape, en préparation puis hors ligne au pointage", async ({
   page,
   api,
   context,
 }) => {
-  const vrac = await creerEquipement(api, "Câbles", { type: "vrac", quantite_theorique: 60 });
-  const presta = await creerPresta(api, [vrac.id]);
+  const lot = await creerEquipement(api, "Câbles", { quantite: { depart: 60 } });
+  const presta = await creerPresta(api, [lot.id]);
 
   await page.goto(`/prestations/${presta.id}?mode=materiel`);
-  const prevu = page.getByRole("textbox", { name: `Quantité de ${vrac.nom}` });
+  const prevu = page.getByRole("textbox", { name: `Quantité de ${lot.nom}` });
   await prevu.fill("20");
   await prevu.press("Enter");
   await expect.poll(async () => (await allocations(api, presta.id))[0].quantite).toBe(20);
@@ -207,7 +297,7 @@ test("vrac : la quantité se tape, en préparation puis hors ligne au pointage",
   await page.goto(`/prestations/${presta.id}`);
   const etapes = page.getByRole("list", { name: "Étapes" });
   await etapes.getByRole("link", { name: /Pointer la sortie/ }).click();
-  const pointe = page.getByRole("textbox", { name: `Nombre pointé de ${vrac.nom}` });
+  const pointe = page.getByRole("textbox", { name: `Nombre pointé de ${lot.nom}` });
   await expect(pointe).toHaveValue("0");
   await context.setOffline(true);
   await pointe.fill("20");

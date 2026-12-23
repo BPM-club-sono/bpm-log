@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { nomAffiche } from "@/lib/nomAffiche";
 import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
-import type { ContenuChild, Emplacement, EquipmentListItem } from "@/lib/types";
+import type { Emplacement, EquipmentListItem } from "@/lib/types";
 import { useAuth } from "@/app/AuthContext";
+import { LigneMateriel } from "@/features/materiel/LigneMateriel";
+import { ListeFiches } from "@/features/materiel/ListeFiches";
 import { Icon } from "@/shared/Icon";
 import { Entete } from "@/shared/Entete";
 import { LienBouton } from "@/shared/LienBouton";
-import { StatusBadge } from "@/shared/StatusBadge";
 import { Squelette } from "@/shared/Squelette";
 
 /**
@@ -24,39 +24,14 @@ type Frame =
   | { kind: "emplacement"; id: number; nom: string }
   | { kind: "contenant"; id: number; nom: string };
 
-interface EqLike {
-  id: number;
-  nom: string;
-  barcode_uid: string;
-  statut_actuel: ContenuChild["statut_actuel"];
-  est_contenant?: boolean;
-  photo_url?: string | null;
-}
-
-/** Vignette carrée façon Parc : photo si dispo, sinon icône. */
-function Tile({ photo, icon }: { photo?: string | null; icon: string }) {
-  if (photo) {
-    return (
-      <img
-        src={photo}
-        alt=""
-        className="h-14 w-14 shrink-0 rounded-lg border border-line object-cover"
-      />
-    );
-  }
-  return (
-    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-fg-muted">
-      <Icon name={icon} className="text-xl" />
-    </div>
-  );
-}
+const elements = (n: number) => `${n} élément${n > 1 ? "s" : ""}`;
 
 export function ExplorerPage() {
   const { user } = useAuth();
   const canManage = user?.role === "Admin" || user?.role === "Staff";
   const [emplacements, setEmplacements] = useState<Emplacement[]>([]);
   const [racine, setRacine] = useState<EquipmentListItem[]>([]);
-  const [contenuCache, setContenuCache] = useState<Record<number, ContenuChild[]>>(
+  const [contenuCache, setContenuCache] = useState<Record<number, EquipmentListItem[]>>(
     {},
   );
   const [path, setPath] = useState<Frame[]>([]);
@@ -92,7 +67,7 @@ export function ExplorerPage() {
     if (contenuCache[currentId]) return;
     let cancelled = false;
     setLoadingContenu(true);
-    void api<ContenuChild[]>(`/equipments/${currentId}/contenu`)
+    void api<EquipmentListItem[]>(`/equipments/${currentId}/contenu`)
       .then((c) => {
         if (!cancelled) setContenuCache((m) => ({ ...m, [currentId]: c }));
       })
@@ -116,7 +91,7 @@ export function ExplorerPage() {
 
   // Contenu du niveau courant.
   let childEmplacements: Emplacement[] = [];
-  let items: EqLike[] = [];
+  let items: EquipmentListItem[] = [];
   if (current == null) {
     childEmplacements = emplacements.filter((e) => e.parent_id == null);
     items = racine.filter((e) => e.emplacement_id == null && e.contenant_id == null);
@@ -194,81 +169,25 @@ export function ExplorerPage() {
         </Link>
       )}
 
-      <ul className={empty ? "hidden" : "liste"}>
+      <ul className={childEmplacements.length === 0 ? "hidden" : "liste"}>
         {childEmplacements.map((emp) => (
-          <li key={`emp-${emp.id}`}>
-            <button
-              type="button"
-              onClick={() =>
-                setPath((p) => [...p, { kind: "emplacement", id: emp.id, nom: emp.nom }])
-              }
-              className="ligne"
-            >
-              <Tile icon="warehouse" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{emp.nom}</p>
-                <p className="text-xs text-fg-muted">
-                  {empCount(emp.id)} élément{empCount(emp.id) > 1 ? "s" : ""}
-                </p>
-              </div>
-              <Icon name="chevron_right" className="flex-none text-xl text-fg-muted" />
-            </button>
-          </li>
+          <LigneMateriel
+            key={`emp-${emp.id}`}
+            titre={emp.nom}
+            icone={<Icon name="warehouse" className="text-xl" />}
+            sous={<span>{elements(empCount(emp.id))}</span>}
+            onOuvrir={() => setPath((p) => [...p, { kind: "emplacement", id: emp.id, nom: emp.nom }])}
+            droite={<Icon name="chevron_right" className="pr-3 text-xl text-fg-muted" />}
+          />
         ))}
-
-        {items.map((eq) => {
-          const cached = contenuCache[eq.id];
-          if (eq.est_contenant) {
-            return (
-              <li key={`eq-${eq.id}`}>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPath((p) => [...p, { kind: "contenant", id: eq.id, nom: eq.nom }])
-                  }
-                  className="ligne"
-                >
-                  <Tile photo={eq.photo_url} icon="inventory_2" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="truncate font-medium">{nomAffiche(eq)}</p>
-                      {eq.statut_actuel !== "Fonctionnel" && <StatusBadge statut={eq.statut_actuel} />}
-                    </div>
-                    <p className="truncate font-mono text-xs text-fg-muted">
-                      {eq.barcode_uid}
-                    </p>
-                    {cached != null && (
-                      <p className="mt-1 text-xs text-fg-muted">
-                        {cached.length} élément{cached.length > 1 ? "s" : ""}
-                      </p>
-                    )}
-                  </div>
-                  <Icon name="chevron_right" className="flex-none text-xl text-fg-muted" />
-                </button>
-              </li>
-            );
-          }
-          return (
-            <li key={`eq-${eq.id}`}>
-              <Link
-                to={`/inventaire/${eq.id}`}
-                className="ligne"
-              >
-                <Tile photo={eq.photo_url} icon="label" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="truncate font-medium">{nomAffiche(eq)}</p>
-                    {eq.statut_actuel !== "Fonctionnel" && <StatusBadge statut={eq.statut_actuel} />}
-                  </div>
-                  <p className="truncate font-mono text-xs text-fg-muted">
-                    {eq.barcode_uid}
-                  </p>
-                </div>
-              </Link>
-            </li>
-          );
-        })}
       </ul>
+      {items.length > 0 && (
+        <ListeFiches
+          items={items}
+          lieu={false}
+          onOuvrirFlight={(e) => setPath((p) => [...p, { kind: "contenant", id: e.id, nom: e.nom }])}
+        />
+      )}
 
       {currentKind === "contenant" && loadingContenu && (
         <Squelette />

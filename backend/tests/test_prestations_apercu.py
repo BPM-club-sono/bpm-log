@@ -14,7 +14,7 @@ from app.models import (
     Equipment,
     EquipmentLocation,
     Fournisseur,
-    InventaireVrac,
+    MouvementQuantite,
     Prestation,
 )
 from app.models.enums import StatutPrestation, TypePrestation
@@ -24,7 +24,7 @@ from app.routers.dashboard import _prestations_apercu
 async def _clear_prestations(session) -> None:
     from sqlalchemy import delete, update
 
-    await session.execute(update(InventaireVrac).values(presta_id=None))
+    await session.execute(update(MouvementQuantite).values(presta_id=None))
     await session.execute(delete(AllocationPresta))
     await session.execute(delete(Prestation))
     await session.flush()

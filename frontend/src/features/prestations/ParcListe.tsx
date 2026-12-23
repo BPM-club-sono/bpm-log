@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
+import { BadgeLocation } from "@/features/materiel/Badges";
+import { LigneEquipement } from "@/features/materiel/LigneEquipement";
+import { LigneMateriel } from "@/features/materiel/LigneMateriel";
+import { cleModele } from "@/features/materiel/piles";
+import { STATUT_BLOQUANT } from "@/features/materiel/statuts";
 import { api, ApiError } from "@/lib/api";
 import { nomAffiche } from "@/lib/nomAffiche";
 import type { Allocation, EquipmentListItem, ModeleDispo } from "@/lib/types";
 import { Icon } from "@/shared/Icon";
 import { Quantite } from "@/shared/Quantite";
 import { useToast } from "@/shared/Toast";
-import { BadgeHs, BadgeLocation } from "./BadgesAlloc";
-import { LigneMateriel } from "./LigneMateriel";
-import { cleModele, libelleDispo } from "./modeleLabels";
-import { STATUT_BLOQUANT } from "./presta";
+import { libelleDispo } from "./modeleLabels";
 import { cleUnite, type LigneParc } from "./rechercheMateriel";
 import { useAllouer } from "./useAllouer";
 import { useFileActions } from "./useFileActions";
@@ -31,8 +33,8 @@ const icone = (n: number, repos: string) =>
  *  les fiches de `ancre` (comptées ailleurs à l'écran). Chaque ligne garde sa place. */
 export function ParcListe({
   prestaId,
-  lignes,
-  allocs,
+  lignes: lignesServeur,
+  allocs: allocsServeur,
   ancre = AUCUNE,
   onReload,
 }: {
@@ -51,17 +53,25 @@ export function ParcListe({
   /** Allocation de chaque objet, à jour même avant le rechargement. */
   const idsAlloc = useRef(new Map<number, number>());
   useEffect(() => {
-    idsAlloc.current = new Map(allocs.map((a) => [a.equipment_id, a.id]));
-  }, [allocs]);
+    idsAlloc.current = new Map(allocsServeur.map((a) => [a.equipment_id, a.id]));
+  }, [allocsServeur]);
 
-  const envoyer = useFileActions(
-    async () => {
-      await onReload();
-      setEcarts({});
-      setQuantites({});
+  const { envoyer, vues } = useFileActions(
+    { lignes: lignesServeur, allocs: allocsServeur },
+    {
+      recharger: onReload,
+      finir: () => {
+        setEcarts({});
+        setQuantites({});
+      },
+      onErreur: (e) =>
+        toast(e instanceof ApiError ? e.message : "Erreur réseau. Réessaie.", "error"),
     },
-    (e) => toast(e instanceof ApiError ? e.message : "Erreur réseau. Réessaie.", "error"),
   );
+  const { allocs } = vues;
+  // La recherche décide des lignes ; seuls leurs comptes sont figés.
+  const figees = new Map(vues.lignes.map((l) => [l.cle, l]));
+  const lignes = lignesServeur.map((l) => figees.get(l.cle) ?? l);
 
   const comptes = new Map<string, number>();
   const presents = new Set<string>();
@@ -140,28 +150,24 @@ export function ParcListe({
 
   const ligneObjet = (e: EquipmentListItem) => {
     const n = quantites[e.id] ?? allocs.find((a) => a.equipment_id === e.id)?.quantite ?? 0;
-    const enNombre = e.type !== "standard";
+    const enNombre = e.quantite !== null;
     const hs = STATUT_BLOQUANT[e.statut_actuel];
     const pris = !hs && e.occupe_par ? `Pris · ${e.occupe_par.presta_nom}` : null;
     const ajoutable = !hs && !pris && (enNombre || n === 0);
     return (
-      <LigneMateriel
+      <LigneEquipement
         key={`objet-${e.id}`}
         testid={`objet-${e.nom}`}
-        titre={nomAffiche(e)}
+        item={e}
+        lien={null}
         icone={icone(n, e.est_contenant ? "inventory_2" : "label")}
-        sous={
-          <>
-            {hs && <BadgeHs label={hs} />}
-            <span>
-              {pris ??
-                (e.est_contenant
-                  ? "Caisse, contenu inclus"
-                  : enNombre
-                    ? "En quantité"
-                    : e.barcode_uid)}
-            </span>
-          </>
+        texte={
+          pris ??
+          (e.est_contenant
+            ? "Caisse, contenu inclus"
+            : e.quantite
+              ? `${e.quantite.actuelle} ${e.quantite.unite ? `${e.quantite.unite} ` : ""}au parc`
+              : e.barcode_uid)
         }
         droite={
           <Quantite

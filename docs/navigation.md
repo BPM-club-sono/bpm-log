@@ -21,8 +21,9 @@ Les URL n'ont pas changé ; `/gestion`, `/prestations/nouvelle`, `/prestations/:
 - **Le même mot partout** : le raccourci, l'onglet et le titre portent le même nom.
 - **Trois niveaux au plus**, et chaque écran profond nomme son parent dans le lien de retour.
 - **Le fréquent à l'écran, le rare derrière une porte nommée** : la liste du matériel monte le plus haut possible, ce qui sert une fois par mois est dans Gérer.
-- **On filtre par ce qu'est l'objet** (Lights, Son, Structure › Prolyte…), pas par la façon dont la base le compte (unité, vrac, consommable).
+- **On filtre par ce qu'est l'objet** (Lights, Son, Structure › Prolyte…), jamais par la façon dont on le compte. Tout tient dans un menu ouvert par l'icône à droite de la recherche : choisir une catégorie y fait apparaître ses sous-catégories, l'état se cumule, et le bouton du bas dit combien de fiches restent. Sur la page, seuls les filtres actifs s'affichent, et se retirent d'un toucher.
 - **Un écran par tâche** : une prestation s'ouvre sur ses étapes, et chaque étape a son écran. Rien n'est verrouillé, seule la prochaine est signalée.
+- **Une pile par modèle, partout** : Parc, contenu d'un flight, Rangement et prestations montrent les unités d'un modèle sur une ligne avec leur nombre, qui se déplie. Sur l'inventaire réel, le Parc passe d'environ 1140 lignes à 240. Chercher une unité précise la montre directement. Une pile dépliée l'est encore au retour d'une fiche.
 - **L'exception ressort** : « Fonctionnel » n'a pas de badge dans les listes.
 
 Scanner est un écart assumé à la règle d'Apple « la barre sert à naviguer, pas à agir » : c'est un écran à part entière, et le geste le plus fréquent sur le terrain.
@@ -74,6 +75,7 @@ V4 posait quatre tuiles en haut du Parc (Rangement, Modèles, Étiquettes, Fiche
 - Fournisseurs se trouve mieux dans Gérer (8 sur 8) que dans Prestations (5 sur 8).
 - **Filtres** : les cinq tâches du type « montre seulement les ponts Prolyte » échouaient toutes avec Standard, Vrac, Consommables : 0 sur 20, contre 15 sur 20 avec les catégories (P1).
 - Après le test, l'affichage des filtres a changé et **n'a pas été retesté** : toutes les catégories sont visibles sur deux lignes, puis une seule ligne une fois le choix fait. Premier matériel à 248 px, 204 px avec un filtre.
+- Ensuite, les catégories sont passées dans le menu des filtres, **sans nouveau test** : premier matériel à 144 px, contre un toucher de plus pour filtrer.
 - Reste à traiter : pour enregistrer un matériel neuf, 17 testeurs sur 20 ouvrent d'abord Scanner, où rien ne le propose.
 
 ## Troisième test : l'intérieur d'une prestation
@@ -102,7 +104,10 @@ La version testée séparait la liste et l'ajout. À l'usage, on venait surtout 
 - **Une recherche, deux réponses** : « Dans la prestation », puis « À ajouter depuis le parc ». On dose sur les deux, et ce qu'on ajoute garde sa place jusqu'à la recherche suivante.
 - **La liste est rangée par catégorie**, avec le nombre d'objets ; un flight va avec le gros de son contenu.
 - **Filtre et « + » placés comme au Parc.** Le « + » ouvre tout le parc à parcourir ; une coche marque ce qui est déjà pris.
-- Un filtre actif dit toujours combien d'objets il masque.
+- **Le même menu de filtres qu'au Parc**, avec les questions de l'écran. Sur la liste : HS, pas encore sorti, dehors. À l'ajout : disponible, pas encore prévu, déjà prévu. Partout : la catégorie et le fournisseur. Tout se cumule, et une option qui ne trierait rien n'est pas proposée.
+- **BPM d'office au Parc et à l'ajout** : près de la moitié des fiches sont louées. Pas de fournisseur veut dire BPM. Une recherche dit combien de résultats sont chez un autre fournisseur. La liste d'une prestation, elle, montre toujours tout ce qui est prévu.
+- Un filtre actif se lit et se retire sur la page. La liste dit aussi combien d'objets il masque.
+- À l'ajout, « disponible » se juge quand on filtre ou qu'on cherche : la ligne qu'on vient d'ajouter ne disparaît pas sous le doigt.
 
 ### Limites
 

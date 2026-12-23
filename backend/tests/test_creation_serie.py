@@ -25,6 +25,7 @@ from app.routers.equipment import (
 from app.routers.prestations import creer_et_allouer
 from app.schemas.equipment import EquipmentCreate
 from app.schemas.prestation import EquipmentCreatePresta
+from app.schemas.quantite import QuantiteCreate
 from app.services import references
 from app.services.serie import noms_serie, prochain_numero
 
@@ -121,10 +122,10 @@ async def test_serie_nom_vide_refuse(db_session, staff, nombre):
     assert exc.value.status_code == 422
 
 
-async def test_serie_refusee_hors_standard(db_session, staff):
+async def test_serie_refusee_hors_unites(db_session, staff):
     m = await _modele(db_session)
     refusees = [
-        EquipmentCreate(nom="Câbles", type="vrac", nombre=2),
+        EquipmentCreate(nom="Câbles", quantite=QuantiteCreate(depart=5), nombre=2),
         EquipmentCreate(nom="Flight", est_contenant=True, nombre=2),
         EquipmentCreate(nom="Lyre", modele_id=m.id, barcode_uid="BPM-999990", nombre=2),
     ]
@@ -271,11 +272,11 @@ async def test_presta_cree_et_alloue_chaque_exemplaire(db_session, staff):
     assert {a.quantite for a in allocs} == {1}
 
 
-async def test_presta_vrac_quantite_allouee(db_session, staff):
+async def test_presta_materiel_compte_quantite_allouee(db_session, staff):
     presta = await _presta(db_session)
-    nom = f"Vrac {uuid.uuid4().hex[:6]}"
+    nom = f"Câbles {uuid.uuid4().hex[:6]}"
     donnees = EquipmentCreatePresta(
-        nom=nom, type="vrac", quantite_theorique=50, quantite_allouee=12
+        nom=nom, quantite=QuantiteCreate(depart=50), quantite_allouee=12
     ).model_dump_json()
     res = await creer_et_allouer(presta.id, staff, db_session, donnees, None)
     allocs = await _allocations(db_session, presta)
@@ -306,7 +307,7 @@ async def test_presta_echec_apres_creation_supprime_les_photos(db_session, staff
     async def echouer(db, ids):
         raise RuntimeError("panne simulée")
 
-    monkeypatch.setattr(prestations, "_ids_quantitatifs", echouer)
+    monkeypatch.setattr(prestations.quantites, "ids_comptes", echouer)
     donnees = EquipmentCreatePresta(
         nom=f"MH {uuid.uuid4().hex[:6]}", modele_id=m.id, nombre=2
     ).model_dump_json()

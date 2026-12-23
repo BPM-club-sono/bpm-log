@@ -14,8 +14,10 @@ test("Parc : création de 3 exemplaires d'un modèle", async ({ page, api }) => 
   await page.getByRole("button", { name: "Créer l'équipement" }).click();
   // Le lien `?modele=` pré-remplit la recherche avec le nom du modèle.
   await expect(page).toHaveURL(/\/inventaire$/);
-  await expect(page.getByPlaceholder("Nom, code-barres ou modèle…")).toHaveValue(modele.nom);
+  await expect(page.getByPlaceholder("Modèle, nom ou code…")).toHaveValue(modele.nom);
   await expect(page.getByText("3 équipements créés")).toBeVisible();
+  // Une seule ligne pour les trois, qui se déplie.
+  await page.getByRole("button", { name: new RegExp(`^${modele.nom}`) }).click();
   for (const k of [1, 2, 3]) {
     await expect(page.getByText(`${base} ${k}`, { exact: true })).toBeVisible();
   }
@@ -92,7 +94,7 @@ test("Parc : série externe de 2 sans modèle", async ({ page, api }) => {
     label: fournisseur.nom,
   });
   await page.getByRole("button", { name: "Créer l'équipement" }).click();
-  await expect(page).toHaveURL(/\/inventaire$/);
+  await expect(page).toHaveURL(/\/inventaire\?fournisseur=tous$/);
   await expect(page.getByText("2 équipements créés")).toBeVisible();
   for (const k of [1, 2]) {
     await expect(page.getByText(`${base} ${k}`, { exact: true })).toBeVisible();

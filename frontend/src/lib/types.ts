@@ -236,36 +236,24 @@ export interface PrestationDetail extends Prestation {
 
 export type ClotureDecision = "retourne" | "perdu" | "casse" | "ouvert";
 
-export interface Consommable {
-  equipment_id: number;
-  nom: string;
-  barcode_uid: string;
-  stock_actuel: number;
-  seuil_alerte: number;
+// --- Parc unifié & fiche équipement (refonte pré-prod) ---
+
+/** Présent quand le matériel se compte (câbles d'un flight, rouleaux de barnier).
+ *  Sans lui, une fiche = un objet. */
+export interface Quantite {
+  /** Somme des mouvements ; peut passer sous zéro si deux personnes retirent hors ligne. */
+  actuelle: number;
+  quantite_attendue: number | null;
+  /** Actuelle moins attendue. */
+  ecart: number | null;
+  seuil_alerte: number | null;
   unite: string | null;
-  en_alerte: boolean;
+  stock_bas: boolean;
 }
 
-export interface VracLock {
-  membre_id: number;
-  membre_nom: string | null;
-  expires_at: string;
-  is_mine: boolean;
-}
-
-export interface VracCaisse {
-  equipment_id: number;
-  nom: string;
-  barcode_uid: string;
-  quantite_theorique: number;
-  quantite_actuelle: number;
-  ecart: number;
-  lock: VracLock | null;
-}
-
-export interface InventaireEntry {
+export interface Mouvement {
   id: number;
-  membre_id: number;
+  membre_id: number | null;
   membre_nom: string | null;
   delta: number;
   note: string | null;
@@ -273,27 +261,8 @@ export interface InventaireEntry {
   date: string;
 }
 
-export interface VracDetail extends VracCaisse {
-  historique: InventaireEntry[];
-}
-
-// --- Parc unifié & fiche équipement (refonte pré-prod) ---
-
-export type EquipmentType = "standard" | "vrac" | "consommable";
-
-export interface VracPreview {
-  quantite_theorique: number;
-  quantite_actuelle: number;
-  ecart: number;
-  locked: boolean;
-  lock_is_mine: boolean;
-}
-
-export interface ConsoPreview {
-  stock_actuel: number;
-  seuil_alerte: number;
-  unite: string | null;
-  en_alerte: boolean;
+export interface QuantiteDetail extends Quantite {
+  historique: Mouvement[];
 }
 
 export interface EquipmentListItem {
@@ -305,6 +274,7 @@ export interface EquipmentListItem {
   categorie_nom: string | null;
   modele_id?: number | null;
   modele_nom?: string | null;
+  modele_nom_court?: string | null;
   emplacement_id: number | null;
   emplacement_nom: string | null;
   contenant_id?: number | null;
@@ -312,21 +282,16 @@ export interface EquipmentListItem {
   est_contenant?: boolean;
   statut_actuel: StatutEquipment;
   photo_url: string | null;
-  type: EquipmentType;
   externe: boolean;
+  /** Null = matériel BPM. */
+  fournisseur_id?: number | null;
+  fournisseur_nom?: string | null;
+  /** Trigramme du loueur (badge). */
+  fournisseur_code?: string | null;
   archive?: boolean;
-  vrac: VracPreview | null;
-  conso: ConsoPreview | null;
+  quantite: Quantite | null;
   /** Avec `?pour_presta=` : prestation aux dates chevauchantes qui tient l'unité. */
   occupe_par?: { presta_id: number; presta_nom: string } | null;
-}
-
-export interface VracDetailInfo {
-  quantite_theorique: number;
-  quantite_actuelle: number;
-  ecart: number;
-  lock: VracLock | null;
-  historique: InventaireEntry[];
 }
 
 export interface LocationInfo {
@@ -430,17 +395,6 @@ export interface PathSegment {
   nom: string;
 }
 
-export interface ContenuChild {
-  id: number;
-  nom: string;
-  nom_court?: string | null;
-  barcode_uid: string;
-  type: EquipmentType;
-  statut_actuel: StatutEquipment;
-  photo_url: string | null;
-  est_contenant: boolean;
-}
-
 export interface EquipmentDetail {
   id: number;
   barcode_uid: string;
@@ -457,15 +411,13 @@ export interface EquipmentDetail {
   est_contenant?: boolean;
   remarque?: string | null;
   chemin?: PathSegment[];
-  contenu?: ContenuChild[];
+  contenu?: EquipmentListItem[];
   statut_actuel: StatutEquipment;
   photo_url: string | null;
-  type: EquipmentType;
   externe: boolean;
   archive?: boolean;
   created_at: string;
-  vrac: VracDetailInfo | null;
-  conso: ConsoPreview | null;
+  quantite: QuantiteDetail | null;
   location: LocationInfo | null;
   tickets: TicketHistoryItem[];
   scans: ScanHistoryItem[];
@@ -491,7 +443,7 @@ export interface ParcStats {
   pourcentage_sante: number;
   tickets_ouverts: number;
   tickets_non_assignes: number;
-  consommables_sous_seuil: number;
+  stocks_bas: number;
 }
 
 export interface PrestationCourante {

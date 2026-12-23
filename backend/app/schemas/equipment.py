@@ -6,10 +6,8 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
 
 from app.models.enums import AvancementTicket, StatutEquipment, TypeActionScan
-from app.schemas.inventory import InventaireEntry, VracLock
+from app.schemas.quantite import QuantiteCreate, QuantiteDetail, QuantiteRead
 from app.services import barcode
-
-EquipmentType = Literal["standard", "vrac", "consommable"]
 
 
 def build_photo_url(chemin: str | None) -> str | None:
@@ -162,24 +160,6 @@ class EquipmentRead(BaseModel):
     created_at: datetime
 
 
-# --------------------------------------------------------------------------- #
-# Previews par type (vue liste du Parc unifié)
-# --------------------------------------------------------------------------- #
-class VracPreview(BaseModel):
-    quantite_theorique: int
-    quantite_actuelle: int
-    ecart: int
-    locked: bool
-    lock_is_mine: bool
-
-
-class ConsoPreview(BaseModel):
-    stock_actuel: int
-    seuil_alerte: int
-    unite: str | None
-    en_alerte: bool
-
-
 class OccupationPresta(BaseModel):
     presta_id: int
     presta_nom: str
@@ -196,6 +176,7 @@ class EquipmentListItem(BaseModel):
     categorie_nom: str | None
     modele_id: int | None = None
     modele_nom: str | None = None
+    modele_nom_court: str | None = None
     emplacement_id: int | None
     emplacement_nom: str | None
     contenant_id: int | None = None
@@ -203,11 +184,14 @@ class EquipmentListItem(BaseModel):
     est_contenant: bool = False
     statut_actuel: StatutEquipment
     photo_url: str | None
-    type: EquipmentType
     externe: bool
+    # None = matériel BPM.
+    fournisseur_id: int | None = None
+    fournisseur_nom: str | None = None
+    fournisseur_code: str | None = None
     archive: bool = False
-    vrac: VracPreview | None = None
-    conso: ConsoPreview | None = None
+    # None = une unité ; sinon l'équipement se compte.
+    quantite: QuantiteRead | None = None
     # Renseigné seulement avec `?pour_presta=` : prestation aux dates qui se
     # chevauchent qui tient déjà cette unité (elle n'est alors pas allouable).
     occupe_par: OccupationPresta | None = None
@@ -216,14 +200,6 @@ class EquipmentListItem(BaseModel):
 # --------------------------------------------------------------------------- #
 # Fiche détaillée
 # --------------------------------------------------------------------------- #
-class VracDetailInfo(BaseModel):
-    quantite_theorique: int
-    quantite_actuelle: int
-    ecart: int
-    lock: VracLock | None
-    historique: list[InventaireEntry]
-
-
 class LocationInfo(BaseModel):
     fournisseur_id: int | None
     fournisseur_nom: str | None
@@ -256,19 +232,6 @@ class PathSegment(BaseModel):
     nom: str
 
 
-class ContenuChild(BaseModel):
-    """Élément contenu dans un contenant (vue 'contenu d'une caisse')."""
-
-    id: int
-    nom: str
-    nom_court: str | None = None
-    barcode_uid: str
-    type: EquipmentType
-    statut_actuel: StatutEquipment
-    photo_url: str | None = None
-    est_contenant: bool = False
-
-
 class EquipmentDetail(BaseModel):
     id: int
     barcode_uid: str
@@ -284,16 +247,14 @@ class EquipmentDetail(BaseModel):
     contenant_nom: str | None = None
     est_contenant: bool = False
     chemin: list[PathSegment] = []
-    contenu: list[ContenuChild] = []
+    contenu: list[EquipmentListItem] = []
     statut_actuel: StatutEquipment
     photo_url: str | None
-    type: EquipmentType
     externe: bool
     archive: bool = False
     remarque: str | None = None
     created_at: datetime
-    vrac: VracDetailInfo | None = None
-    conso: ConsoPreview | None = None
+    quantite: QuantiteDetail | None = None
     location: LocationInfo | None = None
     tickets: list[TicketHistoryItem]
     scans: list[ScanHistoryItem]
@@ -305,31 +266,26 @@ class EquipmentDetail(BaseModel):
 class EquipmentCreate(BaseModel):
     nom: str
     nom_court: NomCourt = None
-    type: EquipmentType = "standard"
     categorie_id: int | None = None
-    # Obligatoire pour un item unitaire (standard, hors flight et location).
+    # Obligatoire pour une unité (ni comptée, ni flight, ni location).
     modele_id: int | None = None
     emplacement_id: int | None = None
     contenant_id: int | None = None
-    # Flight : équipement contenant (rangement). Réservé au type standard.
+    # Flight : équipement contenant (rangement). Exclut le comptage.
     est_contenant: bool = False
     statut_actuel: StatutEquipment = StatutEquipment.FONCTIONNEL
     # Note libre propre à l'unité (lampe faible, rayure…).
     remarque: str | None = None
     # Laisser vide pour une référence attribuée automatiquement.
     barcode_uid: BarcodeCustom | None = None
-    # Vrac
-    quantite_theorique: int | None = None
-    # Consommable
-    stock_actuel: int | None = None
-    seuil_alerte: int | None = None
-    unite: str | None = None
+    # Présent : l'équipement se compte en quantité.
+    quantite: QuantiteCreate | None = None
     # Location externe (option, pas un type)
     externe: bool = False
     fournisseur_id: int | None = None
     fournisseur_nom: str | None = None
     reference_devis: str | None = None
-    # Création en série : N fiches numérotées « <nom> 1..N » (standard uniquement).
+    # Création en série : N fiches numérotées « <nom> 1..N » (unités seulement).
     nombre: int = Field(default=1, ge=1)
 
 
@@ -354,11 +310,9 @@ class EquipmentUpdate(BaseModel):
     barcode_uid: BarcodeCustom | None = None
     # Fournie (même vide) : remplace la remarque ; blanc = l'effacer.
     remarque: str | None = None
-    # Vrac
-    quantite_theorique: int | None = None
-    # Consommable
-    seuil_alerte: int | None = None
-    unite: str | None = None
+    # Fournie : règle le comptage, ou l'active (`depart` ne sert qu'à ce moment-là : ensuite,
+    # la quantité ne bouge que par mouvements). null = cesser de compter. Absent = inchangé.
+    quantite: QuantiteCreate | None = None
     # Location externe
     externe: bool | None = None
     fournisseur_id: int | None = None

@@ -1,18 +1,25 @@
 import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useAuth } from "@/app/AuthContext";
+import { AutresFournisseurs } from "@/features/materiel/AutresFournisseurs";
+import { BPM, optionsFournisseur, TOUS } from "@/features/materiel/filtreFournisseur";
 import type { Allocation } from "@/lib/types";
 import { useEnLigne } from "@/lib/useEnLigne";
 import { Entete } from "@/shared/Entete";
 import { Squelette } from "@/shared/Squelette";
-import { BarreMateriel, PucesCategorie } from "./BarreMateriel";
+import { BarreMateriel } from "@/features/materiel/BarreMateriel";
 import { HorsLigne, ParcInjoignable } from "./EtatsParc";
+import { ETATS_PARC, filtrerLignes, fourniLigne, photographier } from "./filtresMateriel";
+import { MenuMateriel } from "@/features/materiel/MenuMateriel";
 import { NouvelleFiche } from "./NouvelleFiche";
 import { ParcListe } from "./ParcListe";
-import { chercherParc, dansCategorie, grouper, lignesParc } from "./rechercheMateriel";
+import { grouper } from "@/features/materiel/categories";
+import { Groupes } from "@/features/materiel/Groupes";
+import { chercherParc, lignesParc } from "./rechercheMateriel";
 import { useEntreeCode } from "./useAllouer";
-import { useFiltresMateriel } from "./useFiltresMateriel";
-import { useCategories, useParc } from "./useParc";
+import { useCategories } from "@/features/materiel/useCategories";
+import { useFiltresMateriel } from "@/features/materiel/useFiltresMateriel";
+import { useParc } from "./useParc";
 import { usePrestation } from "./usePrestation";
 
 /** Le « + » : tout le parc à parcourir, sans avoir à savoir quoi taper. Ce qui est déjà dans
@@ -59,18 +66,45 @@ function ParcEntier({
   const enLigne = useEnLigne();
   const cats = useCategories();
   const { parc, echec, charger, relire } = useParc(prestaId, enLigne);
-  const filtres = useFiltresMateriel();
+  const lignes = useMemo(() => (parc ? lignesParc(parc.modeles, parc.fiches) : []), [parc]);
+  const fournisseurs = optionsFournisseur(lignes.map(fourniLigne));
+  const { filtres, actifs, poser, effacer } = useFiltresMateriel(
+    ETATS_PARC,
+    fournisseurs,
+    cats ?? [],
+    BPM,
+  );
+  const [menu, setMenu] = useState(false);
   const [saisie, setSaisie] = useState("");
   const q = saisie.trim();
   const entreeCode = useEntreeCode(prestaId, allocs, () => Promise.all([onReload(), charger()]));
 
-  const lignes = useMemo(() => (parc ? lignesParc(parc.modeles, parc.fiches) : []), [parc]);
-  const groupes = useMemo(() => {
-    if (!parc || !cats) return null;
-    const garde = dansCategorie(cats, filtres.categorie);
-    const vues = chercherParc(lignes, parc.fiches, cats, q).filter((l) => garde(l.categorieId));
-    return grouper(vues, cats, (l) => l.categorieId);
-  }, [lignes, parc, cats, q, filtres.categorie]);
+  // « Disponible » ou « Pas encore prévu » se jugent quand on filtre ou qu'on cherche. Sinon
+  // la ligne qu'on vient d'ajouter disparaîtrait sous le doigt.
+  const moment = `${JSON.stringify(filtres)}|${q}|${menu}|${parc !== null}`;
+  const [photo, setPhoto] = useState({ moment: "", etats: photographier([], []) });
+  if (photo.moment !== moment) {
+    setPhoto({ moment, etats: photographier(lignes, allocs) });
+  }
+  const cherchees = useMemo(
+    () => (parc && cats ? chercherParc(lignes, parc.fiches, cats, q) : null),
+    [lignes, parc, cats, q],
+  );
+  const rangeables = (f: typeof filtres) =>
+    filtrerLignes(cherchees ?? [], f, cats ?? [], photo.etats).map((l) => ({
+      categorie_id: l.categorieId,
+    }));
+  const ailleurs =
+    q && filtres.fournisseur !== TOUS
+      ? rangeables({ ...filtres, fournisseur: TOUS }).length - rangeables(filtres).length
+      : 0;
+  const groupes =
+    cherchees &&
+    grouper(
+      filtrerLignes(cherchees, filtres, cats ?? [], photo.etats),
+      cats ?? [],
+      (l) => l.categorieId,
+    );
 
   if (!enLigne) return <HorsLigne />;
   return (
@@ -80,33 +114,55 @@ function ParcEntier({
         onQ={setSaisie}
         onEntree={() => void entreeCode(q).then((ok) => ok && setSaisie(""))}
         label="Chercher du matériel à ajouter"
-        filtre={filtres.categorie !== "toutes"}
-        onEffacer={filtres.effacer}
-      >
-        <PucesCategorie
-          cats={cats ?? []}
-          ids={lignes.map((l) => l.categorieId)}
-          valeur={filtres.categorie}
-          onChange={(categorie) => filtres.poser({ categorie })}
-        />
-      </BarreMateriel>
+        actifs={actifs}
+        onFiltrer={() => setMenu(true)}
+      />
+      <MenuMateriel
+        ouvert={menu}
+        titre="Filtrer le parc"
+        mot="résultat"
+        cats={cats ?? []}
+        filtres={filtres}
+        etats={ETATS_PARC}
+        fournisseurs={fournisseurs}
+        tout={(cherchees ?? []).map((l) => ({ categorie_id: l.categorieId }))}
+        avec={rangeables}
+        onPoser={poser}
+        onEffacer={effacer}
+        onFermer={() => setMenu(false)}
+      />
       {!groupes && (echec ? <ParcInjoignable onReessayer={charger} /> : <Squelette />)}
       {groupes?.length === 0 && (
-        <p className="py-4 text-center text-sm text-fg-muted">
-          {q ? `Rien au parc pour « ${q} ».` : "Le parc est vide."}
-        </p>
+        <div className="py-4 text-center text-sm text-fg-muted">
+          {q ? `Rien au parc pour « ${q} »` : actifs.length > 0 ? "Rien au parc" : "Le parc est vide"}
+          {actifs.length > 0 && " avec ces filtres"}.
+          {actifs.length > 0 && ailleurs === 0 && (
+            <button
+              type="button"
+              onClick={effacer}
+              className="mx-auto block h-11 font-medium text-accent-fg"
+            >
+              Effacer les filtres
+            </button>
+          )}
+          <div>
+            <AutresFournisseurs nb={ailleurs} onVoir={() => poser({ fournisseur: TOUS })} />
+          </div>
+        </div>
       )}
-      {groupes?.map((g) => (
-        <section key={g.cle} className="space-y-2">
-          {g.nom && <h2 className="text-sm font-medium text-fg-muted">{g.nom}</h2>}
+      <Groupes groupes={groupes ?? []}>
+        {(items) => (
           <ParcListe
             prestaId={prestaId}
-            lignes={g.items}
+            lignes={items}
             allocs={allocs}
             onReload={() => Promise.all([onReload(), relire()])}
           />
-        </section>
-      ))}
+        )}
+      </Groupes>
+      {!!groupes?.length && (
+        <AutresFournisseurs nb={ailleurs} onVoir={() => poser({ fournisseur: TOUS })} />
+      )}
       <NouvelleFiche
         prestaId={prestaId}
         q={q}

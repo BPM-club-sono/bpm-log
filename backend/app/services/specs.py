@@ -227,3 +227,25 @@ async def effacer_specs_propres(db: DbSession, eq: Equipment) -> None:
         setattr(eq, colonne, None)
     await db.execute(delete(ValeurSpecification).where(ValeurSpecification.equipment_id == eq.id))
     await db.execute(delete(Connectique).where(Connectique.equipment_id == eq.id))
+
+
+async def detacher_modele(db: DbSession, eq: Equipment) -> None:
+    """Retire le modèle de `eq` en gardant ses specs : elles deviennent les siennes."""
+    modele = await db.get(Modele, eq.modele_id) if eq.modele_id is not None else None
+    if modele is None:
+        return
+    await effacer_specs_propres(db, eq)
+    for colonne in _COLONNES:
+        setattr(eq, colonne, getattr(modele, colonne))
+    for v in await db.scalars(
+        select(ValeurSpecification).where(ValeurSpecification.modele_id == modele.id)
+    ):
+        db.add(ValeurSpecification(champ_id=v.champ_id, equipment_id=eq.id, valeur=v.valeur))
+    for c in await db.scalars(select(Connectique).where(Connectique.modele_id == modele.id)):
+        db.add(
+            Connectique(
+                connecteur_id=c.connecteur_id, sens=c.sens, quantite=c.quantite, equipment_id=eq.id
+            )
+        )
+    eq.modele_id = None
+    await db.flush()

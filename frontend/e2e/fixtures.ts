@@ -88,8 +88,7 @@ export async function creerEquipement(
   nom: string,
   extra: Record<string, unknown> = {},
 ): Promise<Equipement> {
-  const unitaire =
-    (extra.type ?? "standard") === "standard" && !extra.est_contenant && !extra.externe;
+  const unitaire = !extra.quantite && !extra.est_contenant && !extra.externe;
   const data: Record<string, unknown> = { nom: `${nom} ${randomUUID().slice(0, 8)}`, ...extra };
   if (unitaire && data.modele_id === undefined) data.modele_id = (await creerModele(api, nom)).id;
   const res = await api.post("equipments", { data });

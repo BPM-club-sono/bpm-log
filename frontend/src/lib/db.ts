@@ -1,11 +1,13 @@
 import Dexie, { type Table } from "dexie";
-import type { Allocation, EquipmentType, PrestationDetail, StatutEquipment } from "./types";
+import type { Allocation, PrestationDetail, StatutEquipment } from "./types";
 
 /** Type d'évènement métier mis en file pour synchronisation. */
 export type SyncItemType =
   | "ticket_reparation"
   | "log_scan"
   | "presta_check"
+  | "quantite_delta"
+  // Noms d'avant la fusion : plus jamais créés, mais une file peut encore en contenir.
   | "vrac_delta"
   | "conso_delta"
   | "deplacement";
@@ -46,8 +48,8 @@ export interface EquipmentMirrorRow {
   barcode_uid: string;
   nom: string;
   statut_actuel: StatutEquipment;
-  /** Absent des lignes écrites avant son ajout. */
-  type?: EquipmentType;
+  /** La fiche se compte en quantité. Absent sinon. */
+  compte?: boolean;
   /** ISO 8601 — date du dernier rafraîchissement, pour diagnostic. */
   mirrored_at: string;
 }

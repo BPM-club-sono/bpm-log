@@ -1,6 +1,6 @@
 """Totaux d'une prestation : poids, prix au tarif de son type, connectiques.
 
-Chaque allocation compte pour `unité × quantite` (un vrac ou un consommable alloué
+Chaque allocation compte pour `unité × quantite` (un matériel compté alloué
 en nombre compte autant de fois ; une unité standard a `quantite = 1`). Les specs
 d'une unité sont celles de son modèle s'il en a un, sinon les siennes (même règle
 que `services/specs.py`). Le contenu d'un flight alloué a ses propres allocations :

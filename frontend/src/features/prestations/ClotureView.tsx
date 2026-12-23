@@ -7,7 +7,7 @@ import { Button } from "@/shared/Button";
 import { Choix } from "@/shared/Champ";
 import { Icon } from "@/shared/Icon";
 import { FiltresPresta } from "./FiltresPresta";
-import { filtrerPresta, optionsFiltre } from "./filtrePresta";
+import { filtrerPresta } from "./filtrePresta";
 import { BadgesAlloc } from "./BadgesAlloc";
 import { nomAlloc, nomAllocAffiche } from "./presta";
 import { RapportClotureView } from "./RapportClotureView";
@@ -51,9 +51,8 @@ export function ClotureView({
   // Filtre par loueur : trancher les écarts un prestataire à la fois.
   const [filter, setFilter] = useState<string>("tous");
 
-  const options = useMemo(() => optionsFiltre(ecarts), [ecarts]);
   const visibleEcarts = useMemo(
-    () => filtrerPresta(ecarts, { filtre: filter, q: "" }).visibles,
+    () => filtrerPresta(ecarts, { fournisseur: filter, q: "" }).visibles,
     [ecarts, filter],
   );
 
@@ -120,7 +119,7 @@ export function ClotureView({
           <p className="text-sm text-fg-muted">
             {ecarts.length} ligne{ecarts.length > 1 ? "s" : ""} avec un écart. Dis ce qu'il en est :
           </p>
-          <FiltresPresta options={options} valeur={filter} onChange={setFilter} />
+          <FiltresPresta allocs={ecarts} valeur={filter} onChange={setFilter} />
           <ul className="liste">
             {visibleEcarts.map((a) => (
               <li key={a.id} data-testid={`ligne-${nomAlloc(a)}`} className="space-y-3 p-4">
