@@ -15,7 +15,8 @@ import { useToast } from "@/shared/Toast";
 import { EquipmentRow } from "@/features/equipment/EquipmentRow";
 import { SpecsEditor } from "@/features/specs/SpecsEditor";
 import { SpecsSheet } from "@/features/specs/SpecsSheet";
-import { Retour } from "@/shared/Retour";
+import { Entete } from "@/shared/Entete";
+import { LienBouton } from "@/shared/LienBouton";
 import { ModeleForm } from "./ModeleForm";
 import { Squelette } from "@/shared/Squelette";
 
@@ -132,15 +133,25 @@ export function ModeleDetailPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <Retour to="/modeles" label="Modèles" />
-        {canManage && !editing && (
-          <Button variant="ghost" onClick={() => setEditing(true)} className="px-3">
-            <Icon name="edit" className="text-base" />
-            Modifier
-          </Button>
+      <Entete
+        retour={{ to: "/modeles", label: "Modèles" }}
+        titre={editing ? "Modifier le modèle" : modele.nom}
+        action={
+          canManage &&
+          !editing && (
+            <Button variant="ghost" onClick={() => setEditing(true)}>
+              <Icon name="edit" className="text-xl" />
+              Modifier
+            </Button>
+          )
+        }
+      >
+        {!editing && modele.nom_court && (
+          <p className="text-sm text-fg-muted" data-testid="fiche-nom-court">
+            Nom court : {modele.nom_court}
+          </p>
         )}
-      </div>
+      </Entete>
 
       {editing && canManage ? (
         <ModeleForm
@@ -155,16 +166,7 @@ export function ModeleDetailPage() {
           }}
         />
       ) : (
-        <div className="space-y-3">
-          <div className="min-w-0">
-            <h1 className="titre-ecran">{modele.nom}</h1>
-            {modele.nom_court && (
-              <p className="text-sm text-fg-muted" data-testid="fiche-nom-court">
-                Nom court : {modele.nom_court}
-              </p>
-            )}
-            {modele.marque && <p className="text-sm text-fg-muted">{modele.marque}</p>}
-          </div>
+        <div>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             <Info
               label="Catégorie"
@@ -201,13 +203,13 @@ export function ModeleDetailPage() {
           <div className="flex items-center justify-between gap-2">
             <h2 className="titre-section">Spécifications</h2>
             {canManage && specs && (
-              <Button variant="ghost" className="px-3" onClick={() => setSpecsEdit(true)}>
+              <Button variant="ghost" onClick={() => setSpecsEdit(true)}>
                 Éditer
               </Button>
             )}
           </div>
           {nb > 0 && (
-            <p className="text-xs text-fg-muted">
+            <p className="text-sm text-fg-muted">
               {nb > 1
                 ? `Partagées par les ${nb} unités de ce modèle.`
                 : "S'appliquent à l'unité de ce modèle."}
@@ -232,21 +234,22 @@ export function ModeleDetailPage() {
             type="button"
             onClick={() => setArchives((v) => !v)}
             data-on={archives}
-            className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted data-[on=true]:border-warning data-[on=true]:bg-warning-soft data-[on=true]:text-warning-fg"
+            aria-pressed={archives}
+            className="inline-flex h-11 items-center gap-2 rounded-full border border-line-strong px-4 text-sm font-medium text-fg-muted transition-colors hover:bg-surface-muted data-[on=true]:border-warning data-[on=true]:bg-warning-soft data-[on=true]:text-warning-fg"
           >
-            <Icon name="archive" className="text-sm" />
+            <Icon name="archive" className="text-xl" />
             <span>Archives</span>
           </button>
         </div>
-        {resume && <p className="text-xs text-fg-muted">{resume}</p>}
+        {resume && <p className="text-sm text-fg-muted">{resume}</p>}
         {canManage && !archives && (
-          <Link
+          <LienBouton
             to={`/inventaire/nouveau?modele=${modele.id}`}
-            className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-muted"
+            icon="add"
+            className="w-full"
           >
-            <Icon name="add" className="text-base" />
             Ajouter des unités
-          </Link>
+          </LienBouton>
         )}
         {unites === null ? (
           <Squelette lignes={3} />
@@ -266,7 +269,7 @@ export function ModeleDetailPage() {
       {isAdmin && (
         <div className="space-y-3 border-t border-line pt-5">
           <h2 className="text-sm font-semibold text-danger-fg">Zone dangereuse</h2>
-          <p className="text-xs text-fg-muted">
+          <p className="text-sm text-fg-muted">
             {nb > 0
               ? "Suppression impossible tant que des unités utilisent ce modèle."
               : "Le modèle n'a aucune unité : il peut être supprimé."}

@@ -70,17 +70,17 @@ test("un scan dit ce qu'il a compté, et un second refuse d'aller plus loin", as
 
 test("feuille : Échap la ferme et rend la main à la page", async ({ page, api }) => {
   const id = await creerPresta(api, []);
-  await page.goto(`/prestations/${id}`);
-  await page.getByPlaceholder("Ajouter : modèle, nom ou code…").fill("Machine à fumée");
+  await page.goto(`/prestations/${id}/ajouter`);
+  await page.getByPlaceholder("Modèle, nom ou code…").fill("Machine à fumée");
   const ouvrir = page.getByRole("button", { name: /Créer « Machine à fumée »/ });
   await ouvrir.click();
-  const feuille = page.getByRole("dialog", { name: "Ajouter du matériel" });
+  const feuille = page.getByRole("dialog", { name: "Nouvelle fiche" });
   await expect(feuille).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(feuille).toHaveCount(0);
   await expect(page.locator(".voile")).toHaveCount(0);
-  await page.getByRole("button", { name: "Sortie" }).click();
-  await expect(page).toHaveURL(/mode=sortie/);
+  await page.getByRole("link", { name: /^Mouvement/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/prestations/${id}$`));
 });
 
 test("hors ligne puis de retour : l'envoi est confirmé", async ({ page, api, context }) => {

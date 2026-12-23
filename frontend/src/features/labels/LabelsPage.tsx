@@ -5,7 +5,7 @@ import type { Equipment } from "@/lib/types";
 import { labelCart } from "@/lib/labelCart";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
-import { Retour } from "@/shared/Retour";
+import { Entete } from "@/shared/Entete";
 import { SearchInput } from "@/shared/SearchInput";
 import { correspond } from "@/lib/recherche";
 
@@ -120,18 +120,21 @@ export function LabelsPage() {
   return (
     <div className="space-y-4">
       <div className="no-print">
-        <Retour to="/gestion" label="Gérer" />
+        <Entete
+          retour={{ to: "/gestion", label: "Gérer" }}
+          titre="Étiquettes"
+          action={
+            <Button onClick={() => window.print()} disabled={printable.length === 0}>
+              <Icon name="print" className="text-xl" />
+              Imprimer
+            </Button>
+          }
+        >
+          <p className="text-sm text-fg-muted">
+            {printable.length} sélectionnée{printable.length > 1 ? "s" : ""}
+          </p>
+        </Entete>
       </div>
-      <header className="no-print flex items-center justify-between gap-3">
-        <div>
-          <h1 className="titre-ecran">Étiquettes</h1>
-          <p className="text-sm text-fg-muted">{printable.length} sélectionné(s)</p>
-        </div>
-        <Button onClick={() => window.print()} disabled={printable.length === 0}>
-          <Icon name="print" className="text-xl" />
-          Imprimer
-        </Button>
-      </header>
 
       <SearchInput
         className="no-print"

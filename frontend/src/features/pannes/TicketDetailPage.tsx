@@ -11,7 +11,7 @@ import type {
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { Puce } from "@/shared/Puce";
-import { Retour } from "@/shared/Retour";
+import { Entete } from "@/shared/Entete";
 import { PhotoViewer } from "@/shared/PhotoViewer";
 import { useToast } from "@/shared/Toast";
 import { AvancementBadge } from "./PannesListPage";
@@ -233,12 +233,13 @@ export function TicketDetailPage() {
 
   return (
     <div className="space-y-5">
-      <Retour to="/pannes/liste" label="Pannes" />
-      <header className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="titre-ecran">Réparation #{ticket.id}</h1>
+      <div className="space-y-4">
+        <Entete
+          retour={{ to: "/pannes/liste", label: "Pannes" }}
+          titre={`Réparation #${ticket.id}`}
+        >
           <AvancementBadge avancement={ticket.avancement} />
-        </div>
+        </Entete>
         <Link
           to={`/inventaire/${ticket.equipment_id}`}
           className="ligne rounded-2xl bg-surface shadow-card"
@@ -252,7 +253,7 @@ export function TicketDetailPage() {
           </div>
           <Icon name="chevron_right" className="text-fg-muted" />
         </Link>
-      </header>
+      </div>
 
       {/* Méta-données */}
       <section className="divide-y divide-line text-sm">
@@ -334,16 +335,16 @@ export function TicketDetailPage() {
               €
             </span>
           </div>
-          {coutChanged && (
-            <Button
-              type="button"
-              className="w-auto px-4"
-              loading={savingCout}
-              onClick={saveCout}
-            >
-              Enregistrer
-            </Button>
-          )}
+          {/* Toujours là : le champ ne rétrécit pas sous le doigt. */}
+          <Button
+            type="button"
+            variant="ghost"
+            loading={savingCout}
+            disabled={!coutChanged}
+            onClick={saveCout}
+          >
+            Enregistrer
+          </Button>
         </div>
       </section>
 

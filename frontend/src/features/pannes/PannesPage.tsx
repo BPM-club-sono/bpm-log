@@ -9,7 +9,7 @@ import { normaliser } from "@/lib/barcode";
 import { Button } from "@/shared/Button";
 import { EquipmentSearch } from "@/shared/EquipmentSearch";
 import { Icon } from "@/shared/Icon";
-import { Retour } from "@/shared/Retour";
+import { Entete } from "@/shared/Entete";
 import { PhotoViewer } from "@/shared/PhotoViewer";
 import { vibrer } from "@/lib/mouvement";
 
@@ -178,11 +178,9 @@ export function PannesPage() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">
-      <Retour to="/pannes/liste" label="Pannes" />
-      <header>
-        <h1 className="titre-ecran">Déclarer une panne</h1>
-        <p className="text-sm text-fg-muted">Fonctionne hors-ligne</p>
-      </header>
+      <Entete retour={{ to: "/pannes/liste", label: "Pannes" }} titre="Déclarer une panne">
+        <p className="text-sm text-fg-muted">Marche aussi hors ligne.</p>
+      </Entete>
 
       <div className="space-y-1.5">
         <label className="block text-xs font-medium text-fg-muted">

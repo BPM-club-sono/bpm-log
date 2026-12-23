@@ -34,40 +34,37 @@ export function CategorieRow({
   ].filter(Boolean);
 
   return (
-    <li className="flex items-center gap-1" style={{ paddingLeft: `${niveau * 1.25}rem` }}>
+    <li className="flex items-stretch" style={{ paddingLeft: `${niveau * 1.25}rem` }}>
       {onToggle ? (
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={ouvert}
           aria-label={`${ouvert ? "Replier" : "Déplier"} ${categorie.nom}`}
-          className="flex h-10 w-8 shrink-0 items-center justify-center text-fg-muted"
+          className="flex w-12 flex-none items-center justify-center text-fg-muted"
         >
-          <Icon
-            name="chevron_right"
-            className={`text-xl transition-transform ${ouvert ? "rotate-90" : ""}`}
-          />
+          <Icon name="chevron_right" className={`tourne text-xl ${ouvert ? "rotate-90" : ""}`} />
         </button>
       ) : (
-        arbre && <span className="w-8 shrink-0" aria-hidden />
+        arbre && (
+          <span className="flex w-12 flex-none items-center justify-center text-fg-muted" aria-hidden>
+            <Icon name="folder" className="text-xl" />
+          </span>
+        )
       )}
       <Link
         to={`/referentiel/categories/${categorie.id}`}
-        className="flex min-w-0 flex-1 items-center gap-3.5 py-3.5 transition-colors hover:bg-surface-muted"
+        className={`ligne min-h-16 min-w-0 flex-1 ${arbre ? "pl-0" : ""}`}
       >
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface-muted text-fg-muted">
-          <Icon name={s.enfants > 0 ? "folder_open" : "folder"} className="text-xl" />
-        </div>
-        <div className="min-w-0 flex-1">
-          {surTitre && <p className="truncate text-xs text-fg-muted">{surTitre}</p>}
-          <div className="flex items-start justify-between gap-2">
-            <p className="truncate font-medium">{categorie.nom}</p>
-            <span className="shrink-0 text-xs tabular-nums text-fg-muted">
-              {pluriel(s.modeles, "modèle")}
-            </span>
-          </div>
-          <p className="mt-0.5 truncate text-xs text-fg-muted">{details.join(" · ")}</p>
-        </div>
+        {!arbre && <Icon name="folder" className="text-xl text-fg-muted" />}
+        <span className="min-w-0 flex-1">
+          {surTitre && <span className="block truncate text-sm text-fg-muted">{surTitre}</span>}
+          <span className="block truncate font-medium">{categorie.nom}</span>
+          <span className="block truncate text-sm text-fg-muted">{details.join(", ")}</span>
+        </span>
+        <span className="flex-none text-sm tabular-nums text-fg-muted">
+          {pluriel(s.modeles, "modèle")}
+        </span>
       </Link>
     </li>
   );

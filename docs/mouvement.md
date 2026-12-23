@@ -33,7 +33,7 @@ BPM bouge comme un bon fader : l'effet est sous le doigt tout de suite, la cours
 
 ## Règles
 
-- **Seulement `transform` et `opacity`** (une couleur à la rigueur). Exception : le pliage de `Repliable`.
+- **Seulement `transform` et `opacity`** (une couleur à la rigueur). Exception : le pliage de `Repliable`. Son chevron tourne (`.tourne`), sauf en mouvement réduit.
 - **Ne jamais faire attendre** : tout reste touchable pendant le mouvement.
 - **Ne jamais déplacer un bouton qu'on est en train d'utiliser.** Un e2e le vérifie pendant la synchro.
 - **Plus c'est fréquent, plus c'est discret.** Les + et − servent des centaines de fois par soirée.

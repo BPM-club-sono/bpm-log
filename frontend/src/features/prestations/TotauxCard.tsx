@@ -1,4 +1,5 @@
 import { formatConnectiques, formatNombre, formatPrix } from "@/features/specs/format";
+import { Icon } from "@/shared/Icon";
 import type { TotauxPresta } from "@/lib/types";
 import { libelleManquants } from "./totaux";
 
@@ -6,10 +7,8 @@ function Partiel({ nb, quoi }: { nb: number; quoi: "poids" | "prix" }) {
   const libelle = libelleManquants(nb, quoi);
   if (!libelle) return null;
   return (
-    <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
-      <span className="rounded-full bg-warning-soft px-1.5 py-0.5 text-xs font-semibold text-warning-fg">
-        partiel
-      </span>
+    <span className="mt-0.5 flex items-start gap-1 text-sm text-fg-muted">
+      <Icon name="warning" className="mt-0.5 text-base text-warning-fg" />
       {libelle}
     </span>
   );
@@ -23,19 +22,19 @@ export function TotauxCard({ totaux }: { totaux?: TotauxPresta }) {
   const sorties = totaux.connectiques.filter((c) => c.sens === "sortie");
   return (
     <section
-      className="space-y-3 rounded-xl border border-line bg-surface p-3"
+      className="space-y-3 rounded-2xl bg-surface p-4 shadow-card"
       data-testid="totaux-card"
     >
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col">
-          <span className="text-xs text-fg-muted">Poids total</span>
+          <span className="text-sm text-fg-muted">Poids total</span>
           <span className="text-base font-semibold" data-testid="totaux-poids">
             {formatNombre(totaux.poids_total, "kg")}
           </span>
           <Partiel nb={totaux.nb_sans_poids} quoi="poids" />
         </div>
         <div className="flex flex-col">
-          <span className="text-xs text-fg-muted">
+          <span className="text-sm text-fg-muted">
             Prix total · tarif {totaux.tarif}
           </span>
           <span className="text-base font-semibold" data-testid="totaux-prix">
@@ -45,7 +44,7 @@ export function TotauxCard({ totaux }: { totaux?: TotauxPresta }) {
         </div>
       </div>
       {(entrees.length > 0 || sorties.length > 0) && (
-        <dl className="space-y-1 text-xs">
+        <dl className="space-y-1 text-sm">
           {entrees.length > 0 && (
             <div className="flex gap-2">
               <dt className="w-14 flex-none text-fg-muted">Entrées</dt>
@@ -61,7 +60,7 @@ export function TotauxCard({ totaux }: { totaux?: TotauxPresta }) {
         </dl>
       )}
       {totaux.fige && (
-        <p className="text-xs italic text-fg-muted">Figé à la clôture</p>
+        <p className="text-xs text-fg-muted">Figé à la clôture</p>
       )}
     </section>
   );

@@ -9,7 +9,14 @@ import { Icon } from "./Icon";
 
 type ToastKind = "success" | "error" | "info";
 
-interface ToastItem {
+interface ToastOptions {
+  /** Bouton dans le toast, en général « Annuler ». Il reste alors 6 s au lieu de 3. */
+  action?: { label: string; faire: () => void };
+  /** Un nouveau toast de même clé remplace l'ancien au lieu de s'empiler. */
+  cle?: string;
+}
+
+interface ToastItem extends ToastOptions {
   id: number;
   message: string;
   kind: ToastKind;
@@ -18,7 +25,7 @@ interface ToastItem {
 }
 
 interface ToastApi {
-  toast: (message: string, kind?: ToastKind) => void;
+  toast: (message: string, kind?: ToastKind, options?: ToastOptions) => void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -35,16 +42,22 @@ let counter = 0;
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
 
-  const toast = useCallback((message: string, kind: ToastKind = "info") => {
-    const id = ++counter;
-    setItems((prev) => [...prev, { id, message, kind }]);
-    setTimeout(() => {
-      setItems((prev) => prev.map((t) => (t.id === id ? { ...t, sort: true } : t)));
-    }, 3000);
-    setTimeout(() => {
-      setItems((prev) => prev.filter((t) => t.id !== id));
-    }, 3160);
+  const retirer = useCallback((id: number) => {
+    setItems((prev) => prev.map((t) => (t.id === id ? { ...t, sort: true } : t)));
+    setTimeout(() => setItems((prev) => prev.filter((t) => t.id !== id)), 160);
   }, []);
+
+  const toast = useCallback(
+    (message: string, kind: ToastKind = "info", options: ToastOptions = {}) => {
+      const id = ++counter;
+      setItems((prev) => [
+        ...prev.filter((t) => !options.cle || t.cle !== options.cle),
+        { id, message, kind, ...options },
+      ]);
+      setTimeout(() => retirer(id), options.action ? 6000 : 3000);
+    },
+    [retirer],
+  );
 
   return (
     <ToastContext.Provider value={{ toast }}>
@@ -58,7 +71,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             className="toast flex min-h-12 max-w-sm items-center gap-3 rounded-xl bg-inverse px-4 py-2.5 text-sm font-medium text-inverse-on shadow-overlay"
           >
             <Icon name={KIND_ICON[t.kind]} className="text-xl" />
-            {t.message}
+            <span className="min-w-0 whitespace-pre-line">{t.message}</span>
+            {t.action && (
+              <button
+                type="button"
+                disabled={t.sort}
+                onClick={() => {
+                  t.action?.faire();
+                  retirer(t.id);
+                }}
+                className="pointer-events-auto -my-2.5 -mr-2 h-11 flex-none rounded-lg px-2 font-semibold underline underline-offset-4"
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>

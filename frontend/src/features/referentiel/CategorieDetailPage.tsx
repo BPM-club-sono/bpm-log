@@ -7,7 +7,7 @@ import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { useToast } from "@/shared/Toast";
 import { ModeleRow } from "@/features/modeles/ModeleRow";
-import { Retour } from "@/shared/Retour";
+import { Entete } from "@/shared/Entete";
 import { CategorieForm } from "./CategorieForm";
 import { CategorieRow } from "./CategorieRow";
 import { Champs } from "./Champs";
@@ -168,15 +168,46 @@ export function CategorieDetailPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <Retour to={retour ? `/referentiel/categories/${retour.id}` : "/referentiel"} label={retour?.nom ?? "Fiches techniques"} />
-        {canManage && !editing && (
-          <Button variant="ghost" onClick={() => setEditing(true)} className="px-3">
-            <Icon name="edit" className="text-base" />
-            Modifier
-          </Button>
+      <Entete
+        retour={
+          retour
+            ? { to: `/referentiel/categories/${retour.id}`, label: retour.nom }
+            : { to: "/referentiel", label: "Fiches techniques" }
+        }
+        titre={editing ? "Modifier la catégorie" : categorie.nom}
+        action={
+          canManage &&
+          !editing && (
+            <Button variant="ghost" onClick={() => setEditing(true)}>
+              <Icon name="edit" className="text-xl" />
+              Modifier
+            </Button>
+          )
+        }
+      >
+        {/* Le lien de retour nomme déjà le parent : le chemin ne sert qu'au-delà. */}
+        {!editing && parents.length > 1 && (
+          <nav
+            aria-label="Fil d'Ariane"
+            className="flex flex-wrap items-center gap-x-1 text-sm text-fg-muted"
+          >
+            {parents.map((p, i) => (
+              <span key={p.id} className="inline-flex items-center gap-1">
+                {i > 0 && <Icon name="chevron_right" className="text-base" />}
+                <Link
+                  to={`/referentiel/categories/${p.id}`}
+                  className="inline-flex h-11 items-center hover:text-fg"
+                >
+                  {p.nom}
+                </Link>
+              </span>
+            ))}
+          </nav>
         )}
-      </div>
+        {!editing && categorie.description && (
+          <p className="text-sm text-fg-muted">{categorie.description}</p>
+        )}
+      </Entete>
 
       {editing && canManage ? (
         <CategorieForm
@@ -189,26 +220,7 @@ export function CategorieDetailPage() {
           }}
         />
       ) : (
-        <div className="space-y-3">
-          <div className="min-w-0 space-y-1">
-            <nav aria-label="Fil d'Ariane" className="flex flex-wrap items-center gap-1 text-xs text-fg-muted">
-              <Link to="/referentiel" className="hover:text-fg">
-                Fiches techniques
-              </Link>
-              {parents.map((p) => (
-                <span key={p.id} className="inline-flex items-center gap-1">
-                  <Icon name="chevron_right" className="text-sm" />
-                  <Link to={`/referentiel/categories/${p.id}`} className="hover:text-fg">
-                    {p.nom}
-                  </Link>
-                </span>
-              ))}
-            </nav>
-            <h1 className="titre-ecran">{categorie.nom}</h1>
-            {categorie.description && (
-              <p className="text-sm text-fg-muted">{categorie.description}</p>
-            )}
-          </div>
+        <div>
           <dl className="grid grid-cols-3 gap-x-4 gap-y-3 text-sm">
             <Info label="Sous-cat." value={sousCats.length} />
             <Info label="Champs" value={lignee.length} />
@@ -224,7 +236,7 @@ export function CategorieDetailPage() {
         {sousCats.length === 0 ? (
           <p className="text-sm text-fg-muted">Aucune sous-catégorie.</p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="liste">
             {sousCats.map((c) => (
               <CategorieRow key={c.id} categorie={c} stats={stats.get(c.id)} />
             ))}

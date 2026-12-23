@@ -11,7 +11,7 @@ import { SearchInput } from "@/shared/SearchInput";
 import { ModeleForm } from "./ModeleForm";
 import { ModeleRow } from "./ModeleRow";
 import { correspond } from "@/lib/recherche";
-import { Retour } from "@/shared/Retour";
+import { Entete } from "@/shared/Entete";
 import { Squelette } from "@/shared/Squelette";
 
 /** Filtre de catégorie : id, « aucune » (modèles sans catégorie) ou tous. */
@@ -94,22 +94,23 @@ export function ModelesPage() {
 
   return (
     <div className="space-y-4">
-      <Retour to="/gestion" label="Gérer" />
-
-      <header className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="titre-ecran">Modèles</h1>
-          <p className="text-sm text-fg-muted">
-            {loading ? "\u00a0" : `${filtered.length} modèle${filtered.length > 1 ? "s" : ""}`}
-          </p>
-        </div>
-        {canManage && !creating && (
-          <Button onClick={() => setCreating(true)}>
-            <Icon name="add" className="text-xl" />
-            Nouveau modèle
-          </Button>
-        )}
-      </header>
+      <Entete
+        retour={{ to: "/gestion", label: "Gérer" }}
+        titre="Modèles"
+        action={
+          canManage &&
+          !creating && (
+            <Button onClick={() => setCreating(true)}>
+              <Icon name="add" className="text-xl" />
+              Nouveau modèle
+            </Button>
+          )
+        }
+      >
+        <p className="text-sm text-fg-muted">
+          {loading ? "\u00a0" : `${filtered.length} modèle${filtered.length > 1 ? "s" : ""}`}
+        </p>
+      </Entete>
 
       {creating && canManage && (
         <div ref={formRef}>

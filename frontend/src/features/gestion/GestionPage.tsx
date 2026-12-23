@@ -1,6 +1,6 @@
 import { useAuth } from "@/app/AuthContext";
 import { LigneLien } from "@/shared/LigneLien";
-import { Retour } from "@/shared/Retour";
+import { Entete } from "@/shared/Entete";
 
 interface Entree {
   to: string;
@@ -67,8 +67,7 @@ export function GestionPage() {
   const canEdit = user?.role === "Admin" || user?.role === "Staff";
   return (
     <div className="space-y-5">
-      <Retour to="/inventaire" label="Parc" />
-      <h1 className="titre-ecran">Gérer le parc</h1>
+      <Entete retour={{ to: "/inventaire", label: "Parc" }} titre="Gérer le parc" />
       {GROUPES.map((g) => {
         const visibles = g.entrees.filter((e) => canEdit || !e.staff);
         if (visibles.length === 0) return null;

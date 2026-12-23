@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EquipmentListItem, ModeleDispo } from "@/lib/types";
@@ -12,9 +11,9 @@ const toast = vi.fn();
 vi.mock("@/shared/Toast", () => ({ useToast: () => ({ toast }) }));
 
 const { api, ApiError } = await import("@/lib/api");
-const { BarreAjout } = await import("./BarreAjout");
+const { AjoutMateriel } = await import("./AjoutMateriel");
 
-const PH = "Ajouter : modèle, nom ou code…";
+const PH = "Modèle, nom ou code…";
 
 const modele: ModeleDispo = {
   modele_id: 1,
@@ -52,19 +51,10 @@ const unite = eq(10, "MH-100 unité", { modele_id: 1 });
 const flight = eq(11, "Flight MH", { est_contenant: true });
 const sansModele = eq(12, "Pied MH");
 
+const alloue = vi.fn(async () => {});
+
 function Harness({ onCreer = () => {} }: { onCreer?: (n: string) => void }) {
-  const [q, setQ] = useState("");
-  return (
-    <BarreAjout
-      prestaId={5}
-      value={q}
-      onChange={setQ}
-      version=""
-      allocatedIds={new Set()}
-      onChanged={async () => {}}
-      onCreer={onCreer}
-    />
-  );
+  return <AjoutMateriel prestaId={5} allocs={[]} onReload={alloue} onCreer={onCreer} />;
 }
 
 function type(text: string) {
@@ -85,7 +75,7 @@ beforeEach(() => {
   });
 });
 
-describe("BarreAjout", () => {
+describe("AjoutMateriel", () => {
   it("barre vide : aucun résultat, aucune requête", () => {
     render(<Harness />);
     expect(screen.queryByText("Modèles")).toBeNull();
@@ -141,5 +131,24 @@ describe("BarreAjout", () => {
     );
     expect(posts()).toHaveLength(0);
     expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("+ sur un flight l'ajoute, la ligne reste et compte 1", async () => {
+    vi.mocked(api).mockImplementation(async (path: string, o?: unknown) => {
+      if (path.startsWith("/equipments?")) return [flight];
+      if ((o as { method?: string })?.method === "POST") return { id: 99 };
+      return [];
+    });
+    render(<Harness />);
+    type("Flight");
+    const ligne = await screen.findByTestId("objet-Flight MH");
+    expect(screen.getByRole("button", { name: "Retirer Flight MH" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter Flight MH" }));
+    expect(ligne).toHaveTextContent("1");
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0][1]).toMatchObject({
+      body: { equipment_id: 11, quantite: 1, inclure_contenu: true },
+    });
+    expect(screen.getByTestId("objet-Flight MH")).toBeInTheDocument();
   });
 });

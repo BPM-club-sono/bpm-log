@@ -27,13 +27,15 @@ import { BarcodeInput } from "@/shared/BarcodeInput";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { PhotoViewer } from "@/shared/PhotoViewer";
+import { Badge } from "@/shared/Badge";
 import { StatusBadge } from "@/shared/StatusBadge";
 import { useToast } from "@/shared/Toast";
 import { EquipmentSpecs } from "@/features/specs/EquipmentSpecs";
 import { ModeleField } from "./ModeleField";
 import { RangementField, type RangementMode } from "./RangementField";
 import { CategorieSelect } from "@/shared/CategorieSelect";
-import { Retour } from "@/shared/Retour";
+import { Entete } from "@/shared/Entete";
+import { Feuille } from "@/shared/Feuille";
 import { Squelette } from "@/shared/Squelette";
 import { Saut } from "@/shared/Saut";
 
@@ -131,15 +133,30 @@ export function EquipmentDetailPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <Retour to="/inventaire" label="Parc" />
-        {canEdit && (
-          <Button variant="ghost" onClick={() => setEditing(true)} className="px-3">
-            <Icon name="edit" className="text-base" />
-            Modifier
-          </Button>
+      <Entete
+        retour={{ to: "/inventaire", label: "Parc" }}
+        titre={eq.nom}
+        action={
+          canEdit && (
+            <Button variant="ghost" onClick={() => setEditing(true)}>
+              <Icon name="edit" className="text-xl" />
+              Modifier
+            </Button>
+          )
+        }
+      >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted">
+          <StatusBadge statut={eq.statut_actuel} />
+          {eq.archive && <Badge ton="warning" icon="archive" label="Archivé" />}
+          {eq.externe && <Badge ton="neutre" label="Loué" />}
+          <span className="font-mono">{eq.barcode_uid}</span>
+        </div>
+        {eq.nom_court && (
+          <p className="mt-1 text-sm text-fg-muted" data-testid="fiche-nom-court">
+            Nom court : {eq.nom_court}
+          </p>
         )}
-      </div>
+      </Entete>
 
       {eq.photo_url && (
         <>
@@ -152,7 +169,7 @@ export function EquipmentDetailPage() {
             <img
               src={eq.photo_url}
               alt={eq.nom}
-              className="aspect-video w-full rounded-2xl border border-line object-cover"
+              className="aspect-video w-full rounded-2xl object-cover"
             />
           </button>
           <PhotoViewer
@@ -165,38 +182,6 @@ export function EquipmentDetailPage() {
 
       <div className="space-y-3 border-b border-line pb-5">
         {eq.chemin && eq.chemin.length > 0 && <Chemin segments={eq.chemin} />}
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="titre-ecran">{eq.nom}</h1>
-            {eq.nom_court && (
-              <p className="text-sm text-fg-muted" data-testid="fiche-nom-court">
-                Nom court : {eq.nom_court}
-              </p>
-            )}
-            <p className="font-mono text-xs text-fg-muted">{eq.barcode_uid}</p>
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-1">
-            <StatusBadge statut={eq.statut_actuel} />
-            {eq.archive && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-warning px-2 py-0.5 text-xs font-semibold text-warning-fg">
-                <Icon name="archive" className="text-xs" />
-                Archivé
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
-          <span className="inline-flex items-center gap-1">
-            <Icon name="label" className="text-sm" />
-            {TYPE_LABEL[eq.type]}
-          </span>
-          {eq.externe && (
-            <span className="inline-flex items-center gap-1">
-              <Icon name="local_shipping" className="text-sm" />
-              Location externe
-            </span>
-          )}
-        </div>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
           {eq.modele_nom && (
             <Info
@@ -215,6 +200,7 @@ export function EquipmentDetailPage() {
               }
             />
           )}
+          <Info label="Type" value={TYPE_LABEL[eq.type]} />
           <Info label="Catégorie" value={eq.categorie_nom} />
           <Info
             label="Rangement"
@@ -241,38 +227,28 @@ export function EquipmentDetailPage() {
         </dl>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          variant="ghost"
-          className="!px-2"
-          onClick={() =>
-            navigate(`/pannes?barcode=${encodeURIComponent(eq.barcode_uid)}`)
-          }
-        >
-          <Icon name="build" className="text-xl" />
-          Déclarer une panne
-        </Button>
-        <Button
-          variant={inCart ? "primary" : "ghost"}
-          className="!px-2"
+      <ul className="liste">
+        <Action
+          icon="build"
+          label="Déclarer une panne"
+          onClick={() => navigate(`/pannes?barcode=${encodeURIComponent(eq.barcode_uid)}`)}
+        />
+        <Action icon="move_up" label="Déplacer" onClick={() => setMoving(true)} />
+        <Action
+          icon={inCart ? "check" : "qr_code_2"}
+          label={inCart ? "Étiquette à imprimer" : "Imprimer l'étiquette"}
           onClick={toggleLabel}
-        >
-          <Icon name={inCart ? "check" : "qr_code_2"} className="text-xl" />
-          {inCart ? "Ajouté ✓" : "Imprimer étiquette"}
-        </Button>
-      </div>
+          actif={inCart}
+        />
+      </ul>
 
-      <Button variant="ghost" onClick={() => setMoving((v) => !v)} className="w-full">
-        <Icon name="move_up" className="text-xl" />
-        Déplacer / ranger
-      </Button>
-      {moving && (
+      <Feuille ouverte={moving} titre="Déplacer" onFermer={() => setMoving(false)}>
         <MoveBlock
           equipmentId={equipmentId}
           currentName={eq.nom}
           onDone={() => setMoving(false)}
         />
-      )}
+      </Feuille>
 
       <EquipmentSpecs
         key={`${eq.modele_id ?? "sans-modele"}-${eq.categorie_id ?? ""}`}
@@ -287,6 +263,30 @@ export function EquipmentDetailPage() {
 
       <ActivityTimeline tickets={eq.tickets} scans={eq.scans} />
     </div>
+  );
+}
+
+/** Une action de la fiche : même ligne pour toutes, le libellé ne se coupe pas. */
+function Action({
+  icon,
+  label,
+  onClick,
+  actif,
+}: {
+  icon: string;
+  label: string;
+  onClick: () => void;
+  /** Défini : l'action se bascule. */
+  actif?: boolean;
+}) {
+  return (
+    <li>
+      <button type="button" onClick={onClick} aria-pressed={actif} className="ligne">
+        <Icon name={icon} className={`text-xl ${actif ? "text-success-fg" : "text-fg-muted"}`} />
+        <span className="min-w-0 flex-1 font-medium">{label}</span>
+        {actif === undefined && <Icon name="chevron_right" className="text-xl text-fg-muted" />}
+      </button>
+    </li>
   );
 }
 
@@ -340,35 +340,32 @@ function ContenuBlock({ contenu }: { contenu: ContenuChild[] }) {
         <button
           type="button"
           onClick={addAllToCart}
-          className="inline-flex items-center gap-1 text-xs text-fg-muted hover:text-fg"
+          className="-my-2 inline-flex h-11 items-center gap-1.5 text-sm font-medium text-accent-fg"
         >
-          <Icon name="qr_code_2" className="text-sm" />
-          Pack list
+          <Icon name="qr_code_2" className="text-xl" />
+          Étiqueter tout
         </button>
       </div>
-      <div className="divide-y divide-line rounded-xl border border-line">
+      <ul className="liste">
         {contenu.map((c) => (
-          <Link
-            key={c.id}
-            to={`/inventaire/${c.id}`}
-            className="flex items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-surface"
-          >
-            <div className="flex min-w-0 items-center gap-2">
+          <li key={c.id}>
+            <Link to={`/inventaire/${c.id}`} className="ligne min-h-16">
               <Icon
                 name={c.est_contenant ? "inventory_2" : "label"}
-                className="flex-none text-base text-fg-muted"
+                className="flex-none text-xl text-fg-muted"
               />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{nomAffiche(c)}</p>
-                <p className="truncate font-mono text-xs text-fg-muted">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{nomAffiche(c)}</span>
+                <span className="block truncate font-mono text-sm text-fg-muted">
                   {c.barcode_uid}
-                </p>
-              </div>
-            </div>
-            <StatusBadge statut={c.statut_actuel} />
-          </Link>
+                </span>
+              </span>
+              {/* L'exception ressort ; « Fonctionnel » partout n'apprend rien. */}
+              {c.statut_actuel !== "Fonctionnel" && <StatusBadge statut={c.statut_actuel} />}
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
@@ -424,12 +421,13 @@ function MoveBlock({
   }
 
   return (
-    <section className="space-y-3 rounded-xl border border-line bg-surface p-3">
-      <div className="flex gap-1.5">
+    <section className="space-y-4">
+      <div className="flex gap-2">
         {(["emplacement", "contenant"] as const).map((m) => (
           <button
             key={m}
             type="button"
+            aria-pressed={mode === m}
             onClick={() => setMode(m)}
             className={`h-11 flex-1 rounded-xl border px-3 text-sm font-medium transition-colors ${
               mode === m ? "border-accent-fg bg-accent-soft text-accent-fg" : "border-line-strong text-fg-muted"
@@ -440,11 +438,12 @@ function MoveBlock({
         ))}
       </div>
       <select
+        aria-label="Destination"
         value={target}
         onChange={(e) => setTarget(e.target.value === "" ? "" : Number(e.target.value))}
         className={inputCls}
       >
-        <option value="">— choisir —</option>
+        <option value="">Choisir…</option>
         {mode === "emplacement"
           ? emplacements.map((em) => (
               <option key={em.id} value={em.id}>
@@ -457,20 +456,52 @@ function MoveBlock({
               </option>
             ))}
       </select>
-      <div className="flex gap-2">
-        <Button variant="ghost" onClick={onDone} className="flex-1">
-          Annuler
-        </Button>
-        <Button
-          onClick={() => void confirm()}
-          loading={busy}
-          disabled={target === ""}
-          className="flex-1"
-        >
-          Déplacer
-        </Button>
-      </div>
+      <Button
+        onClick={() => void confirm()}
+        loading={busy}
+        disabled={target === ""}
+        className="w-full"
+      >
+        Déplacer
+      </Button>
     </section>
+  );
+}
+
+/** − et + d'un stock : de part et d'autre du centre, même taille dans les deux blocs. */
+function Compteur({
+  onDelta,
+  moins,
+  plus,
+}: {
+  onDelta: (delta: 1 | -1) => void;
+  moins: boolean;
+  plus: boolean;
+}) {
+  const cls =
+    "touche flex h-14 w-20 items-center justify-center rounded-xl border border-line-strong " +
+    "disabled:border-line disabled:text-fg-subtle";
+  return (
+    <div className="mt-4 flex items-center justify-center gap-3">
+      <button
+        type="button"
+        onClick={() => onDelta(-1)}
+        aria-label="Retirer une unité"
+        disabled={!moins}
+        className={cls}
+      >
+        <Icon name="remove" className="text-2xl" />
+      </button>
+      <button
+        type="button"
+        onClick={() => onDelta(1)}
+        aria-label="Ajouter une unité"
+        disabled={!plus}
+        className={cls}
+      >
+        <Icon name="add" className="text-2xl" />
+      </button>
+    </div>
   );
 }
 
@@ -572,26 +603,11 @@ function VracBlock({
             {local.ecart > 0 ? `+${local.ecart}` : local.ecart} d'écart
           </span>
         </p>
-        <div className="mt-5 flex items-center justify-center gap-4">
-          <button
-            type="button"
-            onClick={() => void applyDelta(-1)}
-            aria-label="Retirer une unité"
-            disabled={!canCount}
-            className="touche flex h-14 w-14 items-center justify-center rounded-full border border-line text-fg disabled:opacity-30"
-          >
-            <Icon name="remove" className="text-2xl" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void applyDelta(+1)}
-            aria-label="Ajouter une unité"
-            disabled={!canCount}
-            className="touche flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on disabled:opacity-30"
-          >
-            <Icon name="add" className="text-2xl" />
-          </button>
-        </div>
+        <Compteur
+          onDelta={(d) => void applyDelta(d)}
+          moins={canCount}
+          plus={canCount}
+        />
       </div>
 
       {!canCount ? (
@@ -599,12 +615,12 @@ function VracBlock({
           {lock ? (
             <p className="text-sm text-fg-muted">
               <Icon name="lock" className="mr-1 text-base" />
-              Verrouillée par {lock.membre_nom ?? "un autre membre"} jusqu'à{" "}
+              Verrouillée par {lock.membre_nom ?? "un autre membre"} jusqu'au{" "}
               {formatDate(lock.expires_at)}.
             </p>
           ) : (
             <p className="text-sm text-fg-muted">
-              Prenez le verrou pour démarrer une session d'inventaire.
+              Prends le verrou pour compter : personne d'autre ne pourra modifier.
             </p>
           )}
           <Button
@@ -698,25 +714,7 @@ function ConsoBlock({
             <span className="ml-1 font-medium text-danger-fg">à réapprovisionner</span>
           )}
         </p>
-        <div className="mt-5 flex items-center justify-center gap-4">
-          <button
-            type="button"
-            onClick={() => void applyDelta(-1)}
-            aria-label="Retirer une unité"
-            disabled={local.stock_actuel <= 0}
-            className="touche flex h-14 w-14 items-center justify-center rounded-full border border-line text-fg disabled:opacity-30"
-          >
-            <Icon name="remove" className="text-2xl" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void applyDelta(+1)}
-            aria-label="Ajouter une unité"
-            className="touche flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on"
-          >
-            <Icon name="add" className="text-2xl" />
-          </button>
-        </div>
+        <Compteur onDelta={(d) => void applyDelta(d)} moins={local.stock_actuel > 0} plus />
       </div>
     </section>
   );

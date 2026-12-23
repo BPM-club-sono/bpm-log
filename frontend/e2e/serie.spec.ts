@@ -54,8 +54,8 @@ test("Prestation : créer et allouer 2 locations", async ({ page, api }) => {
   ).json();
   const base = `Lyre loc ${randomUUID().slice(0, 6)}`;
 
-  await page.goto(`/prestations/${presta.id}`);
-  await page.getByPlaceholder("Ajouter : modèle, nom ou code…").fill(base);
+  await page.goto(`/prestations/${presta.id}/ajouter`);
+  await page.getByPlaceholder("Modèle, nom ou code…").fill(base);
   await page.getByRole("button", { name: /Créer « .* » comme nouvelle fiche/ }).click();
   // Le nom tapé dans la barre est repris par le formulaire.
   await expect(page.getByPlaceholder("Lyre Beam 7R…")).toHaveValue(base);
@@ -63,7 +63,9 @@ test("Prestation : créer et allouer 2 locations", async ({ page, api }) => {
   await page.locator("select").filter({ hasText: "— choisir —" }).selectOption({
     label: fournisseur.nom,
   });
-  await page.getByRole("button", { name: "Créer et allouer" }).click();
+  await page.getByRole("button", { name: "Créer et ajouter" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goto(`/prestations/${presta.id}?mode=materiel`);
 
   for (const k of [1, 2]) {
     const ligne = page.getByText(`${base} ${k}`, { exact: true });
@@ -71,7 +73,6 @@ test("Prestation : créer et allouer 2 locations", async ({ page, api }) => {
   }
   // Loueur sans trigramme : badge de repli « Loc. ».
   await expect(page.getByTestId("badge-location")).toHaveText(["Loc.", "Loc."]);
-  await expect(page.getByText("Planifié", { exact: true })).toHaveCount(2);
 
   const detail = await (await api.get(`prestations/${presta.id}`)).json();
   expect(detail.allocations).toHaveLength(2);
