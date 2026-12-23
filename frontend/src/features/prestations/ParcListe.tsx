@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
+import { BadgeLocation } from "@/features/materiel/Badges";
+import { LigneEquipement } from "@/features/materiel/LigneEquipement";
+import { LigneMateriel } from "@/features/materiel/LigneMateriel";
+import { cleModele } from "@/features/materiel/piles";
+import { STATUT_BLOQUANT } from "@/features/materiel/statuts";
 import { api, ApiError } from "@/lib/api";
 import { nomAffiche } from "@/lib/nomAffiche";
 import type { Allocation, EquipmentListItem, ModeleDispo } from "@/lib/types";
 import { Icon } from "@/shared/Icon";
 import { Quantite } from "@/shared/Quantite";
 import { useToast } from "@/shared/Toast";
-import { BadgeHs, BadgeLocation } from "./BadgesAlloc";
-import { LigneMateriel } from "./LigneMateriel";
-import { cleModele, libelleDispo } from "./modeleLabels";
-import { STATUT_BLOQUANT } from "./presta";
+import { libelleDispo } from "./modeleLabels";
 import { cleUnite, type LigneParc } from "./rechercheMateriel";
 import { useAllouer } from "./useAllouer";
 import { useFileActions } from "./useFileActions";
@@ -153,23 +155,19 @@ export function ParcListe({
     const pris = !hs && e.occupe_par ? `Pris · ${e.occupe_par.presta_nom}` : null;
     const ajoutable = !hs && !pris && (enNombre || n === 0);
     return (
-      <LigneMateriel
+      <LigneEquipement
         key={`objet-${e.id}`}
         testid={`objet-${e.nom}`}
-        titre={nomAffiche(e)}
+        item={e}
+        lien={null}
         icone={icone(n, e.est_contenant ? "inventory_2" : "label")}
-        sous={
-          <>
-            {hs && <BadgeHs label={hs} />}
-            <span>
-              {pris ??
-                (e.est_contenant
-                  ? "Caisse, contenu inclus"
-                  : e.quantite
-                    ? `${e.quantite.actuelle} ${e.quantite.unite ? `${e.quantite.unite} ` : ""}au parc`
-                    : e.barcode_uid)}
-            </span>
-          </>
+        texte={
+          pris ??
+          (e.est_contenant
+            ? "Caisse, contenu inclus"
+            : e.quantite
+              ? `${e.quantite.actuelle} ${e.quantite.unite ? `${e.quantite.unite} ` : ""}au parc`
+              : e.barcode_uid)
         }
         droite={
           <Quantite

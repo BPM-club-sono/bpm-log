@@ -23,6 +23,7 @@ Les URL n'ont pas changé ; `/gestion`, `/prestations/nouvelle`, `/prestations/:
 - **Le fréquent à l'écran, le rare derrière une porte nommée** : la liste du matériel monte le plus haut possible, ce qui sert une fois par mois est dans Gérer.
 - **On filtre par ce qu'est l'objet** (Lights, Son, Structure › Prolyte…), jamais par la façon dont on le compte. Tout tient dans un menu ouvert par l'icône à droite de la recherche : choisir une catégorie y fait apparaître ses sous-catégories, l'état se cumule, et le bouton du bas dit combien de fiches restent. Sur la page, seuls les filtres actifs s'affichent, et se retirent d'un toucher.
 - **Un écran par tâche** : une prestation s'ouvre sur ses étapes, et chaque étape a son écran. Rien n'est verrouillé, seule la prochaine est signalée.
+- **Une pile par modèle, partout** : Parc, contenu d'un flight, Rangement et prestations montrent les unités d'un modèle sur une ligne avec leur nombre, qui se déplie. Sur l'inventaire réel, le Parc passe d'environ 1140 lignes à 240. Chercher une unité précise la montre directement. Une pile dépliée l'est encore au retour d'une fiche.
 - **L'exception ressort** : « Fonctionnel » n'a pas de badge dans les listes.
 
 Scanner est un écart assumé à la règle d'Apple « la barre sert à naviguer, pas à agir » : c'est un écran à part entière, et le geste le plus fréquent sur le terrain.

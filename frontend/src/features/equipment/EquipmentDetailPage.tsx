@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { NomCourtField } from "@/shared/NomCourtField";
-import { nomAffiche } from "@/lib/nomAffiche";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "@/lib/api";
 import { syncEngine } from "@/lib/syncEngine";
@@ -10,7 +9,6 @@ import { compressImage } from "@/lib/image";
 import { versApi, type SaisieQuantite } from "@/lib/quantite";
 import type {
   Categorie,
-  ContenuChild,
   Emplacement,
   EquipmentDetail,
   EquipmentListItem,
@@ -29,6 +27,7 @@ import { Badge } from "@/shared/Badge";
 import { StatusBadge } from "@/shared/StatusBadge";
 import { useToast } from "@/shared/Toast";
 import { EquipmentSpecs } from "@/features/specs/EquipmentSpecs";
+import { ListeFiches } from "@/features/materiel/ListeFiches";
 import { ModeleField } from "./ModeleField";
 import { RangementField, type RangementMode } from "./RangementField";
 import { CategorieSelect } from "@/shared/CategorieSelect";
@@ -315,7 +314,7 @@ function Chemin({ segments }: { segments: PathSegment[] }) {
 // --------------------------------------------------------------------------- //
 // Contenu d'un contenant (flight case) : enfants directs + pack list
 // --------------------------------------------------------------------------- //
-function ContenuBlock({ contenu }: { contenu: ContenuChild[] }) {
+function ContenuBlock({ contenu }: { contenu: EquipmentListItem[] }) {
   const { toast } = useToast();
   function addAllToCart() {
     contenu.forEach((c) => labelCart.add(c.id));
@@ -336,26 +335,7 @@ function ContenuBlock({ contenu }: { contenu: ContenuChild[] }) {
           Étiqueter tout
         </button>
       </div>
-      <ul className="liste">
-        {contenu.map((c) => (
-          <li key={c.id}>
-            <Link to={`/inventaire/${c.id}`} className="ligne min-h-16">
-              <Icon
-                name={c.est_contenant ? "inventory_2" : "label"}
-                className="flex-none text-xl text-fg-muted"
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{nomAffiche(c)}</span>
-                <span className="block truncate font-mono text-sm text-fg-muted">
-                  {c.barcode_uid}
-                </span>
-              </span>
-              {/* L'exception ressort ; « Fonctionnel » partout n'apprend rien. */}
-              {c.statut_actuel !== "Fonctionnel" && <StatusBadge statut={c.statut_actuel} />}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <ListeFiches items={contenu} lieu={false} />
     </section>
   );
 }
@@ -733,7 +713,7 @@ function EditForm({
     let contenuSuffixe = "";
     if (eq.est_contenant) {
       try {
-        const contenu = await api<ContenuChild[]>(
+        const contenu = await api<EquipmentListItem[]>(
           `/equipments/${eq.id}/contenu?recursif=true`,
         );
         if (contenu.length > 0) {

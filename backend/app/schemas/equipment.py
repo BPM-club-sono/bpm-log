@@ -176,6 +176,7 @@ class EquipmentListItem(BaseModel):
     categorie_nom: str | None
     modele_id: int | None = None
     modele_nom: str | None = None
+    modele_nom_court: str | None = None
     emplacement_id: int | None
     emplacement_nom: str | None
     contenant_id: int | None = None
@@ -187,6 +188,7 @@ class EquipmentListItem(BaseModel):
     # None = matériel BPM.
     fournisseur_id: int | None = None
     fournisseur_nom: str | None = None
+    fournisseur_code: str | None = None
     archive: bool = False
     # None = une unité ; sinon l'équipement se compte.
     quantite: QuantiteRead | None = None
@@ -230,18 +232,6 @@ class PathSegment(BaseModel):
     nom: str
 
 
-class ContenuChild(BaseModel):
-    """Élément contenu dans un contenant (vue 'contenu d'une caisse')."""
-
-    id: int
-    nom: str
-    nom_court: str | None = None
-    barcode_uid: str
-    statut_actuel: StatutEquipment
-    photo_url: str | None = None
-    est_contenant: bool = False
-
-
 class EquipmentDetail(BaseModel):
     id: int
     barcode_uid: str
@@ -257,7 +247,7 @@ class EquipmentDetail(BaseModel):
     contenant_nom: str | None = None
     est_contenant: bool = False
     chemin: list[PathSegment] = []
-    contenu: list[ContenuChild] = []
+    contenu: list[EquipmentListItem] = []
     statut_actuel: StatutEquipment
     photo_url: str | None
     externe: bool

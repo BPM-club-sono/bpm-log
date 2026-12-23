@@ -3,7 +3,7 @@ import type { Allocation } from "@/lib/types";
 import { Icon } from "@/shared/Icon";
 import { NombreSeul } from "@/shared/Quantite";
 import { BadgesAlloc } from "./BadgesAlloc";
-import { LigneMateriel } from "./LigneMateriel";
+import { LigneMateriel } from "@/features/materiel/LigneMateriel";
 import { nomAlloc, nomAllocAffiche } from "./presta";
 import { rapportCloture, type LigneRapport } from "./rapportCloture";
 

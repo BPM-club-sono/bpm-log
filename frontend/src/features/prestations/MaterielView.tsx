@@ -1,7 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, useState } from "react";
 import { api, ApiError } from "@/lib/api";
-import { optionsFournisseur, TOUS } from "@/features/catalog/filtreFournisseur";
+import { optionsFournisseur, TOUS } from "@/features/materiel/filtreFournisseur";
 import { cheminDe } from "@/lib/categories";
 import { quantitatifsParmi } from "@/lib/equipmentMirror";
 import type { Allocation, PrestationDetail } from "@/lib/types";
@@ -13,19 +13,20 @@ import { Squelette } from "@/shared/Squelette";
 import { useToast } from "@/shared/Toast";
 import { ArbrePresta, type ArbrePrestaProps, type Flight, type Pile } from "./ArbrePresta";
 import { allocsDe, arbrePresta, indexDescendants } from "./arbrePresta";
-import { BarreMateriel } from "./BarreMateriel";
+import { grouper } from "@/features/materiel/categories";
+import { Groupes } from "@/features/materiel/Groupes";
+import { BarreMateriel } from "@/features/materiel/BarreMateriel";
 import { HorsLigne, ParcInjoignable } from "./EtatsParc";
-import { filtrerPresta } from "./filtrePresta";
+import { filtrerPresta, fourniPar } from "./filtrePresta";
 import {
   categoriesDe,
   ETATS_PRESTA,
-  fourniPar,
   gardePresta,
   type EtatPresta,
-  type FiltresMateriel,
 } from "./filtresMateriel";
-import { MenuMateriel } from "./MenuMateriel";
-import { cleModele } from "./modeleLabels";
+import type { FiltresMateriel } from "@/features/materiel/filtres";
+import { MenuMateriel } from "@/features/materiel/MenuMateriel";
+import { cleModele } from "@/features/materiel/piles";
 import { NouvelleFiche } from "./NouvelleFiche";
 import { ParcListe } from "./ParcListe";
 import { estHs, nomAllocAffiche, STATUT_ALLOC_LABEL } from "./presta";
@@ -33,14 +34,14 @@ import {
   categorieNoeud,
   chercherParc,
   cleUnite,
-  grouper,
   lignesParc,
   partager,
 } from "./rechercheMateriel";
 import { useEntreeCode } from "./useAllouer";
 import { useFileActions } from "./useFileActions";
-import { useFiltresMateriel } from "./useFiltresMateriel";
-import { useCategories, useParc } from "./useParc";
+import { useCategories } from "@/features/materiel/useCategories";
+import { useFiltresMateriel } from "@/features/materiel/useFiltresMateriel";
+import { useParc } from "./useParc";
 
 const CONFIRM_POINTE =
   "Ce matériel est déjà reçu ou sorti. Le retirer de la prestation ? " +
@@ -313,7 +314,7 @@ export function MaterielView({
   );
   const selon = (f: FiltresMateriel<EtatPresta> | null) =>
     filtrerPresta(prevus, {
-      filtre: "tous",
+      fournisseur: TOUS,
       q,
       categorieDe: (a) =>
         a.equipment_categorie_id ? cheminDe(cats ?? [], a.equipment_categorie_id) : null,
@@ -400,16 +401,14 @@ export function MaterielView({
 
       {cats && !q && (
         <>
-          {groupes.map((g) => (
-            <section key={g.cle} className="space-y-2">
-              {g.nom && (
-                <h2 className="text-sm font-medium text-fg-muted">
-                  {g.nom} · {nbObjets(g.items.flatMap(allocsDe).filter((a) => idsTrouves.has(a.id)))}
-                </h2>
-              )}
-              <ArbrePresta noeuds={g.items} {...rendus} />
-            </section>
-          ))}
+          <Groupes
+            groupes={groupes}
+            compter={(items) =>
+              nbObjets(items.flatMap(allocsDe).filter((a) => idsTrouves.has(a.id)))
+            }
+          >
+            {(items) => <ArbrePresta noeuds={items} {...rendus} />}
+          </Groupes>
           {noeuds.length === 0 && caches === 0 && (
             <p className="py-8 text-center text-sm text-fg-muted">
               Aucun matériel prévu.

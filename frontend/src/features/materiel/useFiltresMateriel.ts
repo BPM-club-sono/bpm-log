@@ -1,10 +1,10 @@
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { lireFournisseur, TOUS } from "@/features/catalog/filtreFournisseur";
-import { lireCategorie } from "@/features/catalog/filtreParc";
 import type { Categorie } from "@/lib/types";
 import type { FiltreActif } from "@/shared/Filtres";
-import type { Choix, FiltresMateriel } from "./filtresMateriel";
+import { lireCategorie } from "./categories";
+import { BPM, lireFournisseur, TOUS } from "./filtreFournisseur";
+import type { Choix, FiltresMateriel } from "./filtres";
 
 /** Filtres gardés dans l'URL : revenir d'une fiche les retrouve. */
 export function useFiltresMateriel<E extends string>(
@@ -62,7 +62,10 @@ export function useFiltresMateriel<E extends string>(
   if (filtres.fournisseur !== TOUS) {
     actifs.push({
       cle: "fournisseur",
-      label: fournisseurs.find((f) => f.value === filtres.fournisseur)?.label ?? "Fournisseur",
+      label:
+        filtres.fournisseur === BPM
+          ? "BPM"
+          : (fournisseurs.find((f) => f.value === filtres.fournisseur)?.label ?? "Fournisseur"),
       retirer: () => poser({ fournisseur: TOUS }),
     });
   }

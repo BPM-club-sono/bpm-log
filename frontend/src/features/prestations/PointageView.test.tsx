@@ -1,7 +1,11 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render as rendre, screen, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { Allocation } from "@/lib/types";
+import { VisiteNeuve } from "@/test/VisiteNeuve";
 import { PointageView } from "./PointageView";
+
+const render = (ui: ReactElement) => rendre(ui, { wrapper: VisiteNeuve });
 
 let seq = 0;
 function alloc(extra: Partial<Allocation>): Allocation {

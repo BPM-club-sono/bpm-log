@@ -8,7 +8,7 @@ import { Saut } from "@/shared/Saut";
 import { ArbrePresta, type Flight, type Pile } from "./ArbrePresta";
 import { arbrePresta, indexDescendants, progression, type Noeud } from "./arbrePresta";
 import { FiltresPresta } from "./FiltresPresta";
-import { codeExact, filtrerPresta, optionsFiltre } from "./filtrePresta";
+import { codeExact, filtrerPresta } from "./filtrePresta";
 import { deltaPile, deltasFlight, pointables, type Delta, type RetourScan } from "./pointage";
 import { current, nomAllocAffiche, target, type ChecklistSens } from "./presta";
 
@@ -71,12 +71,11 @@ export function PointageView({
     return lignes.filter((a) => target(a, sens) > 0 || contenu(a).some((c) => target(c, sens) > 0));
   }, [prestaType, allocations, sens]);
 
-  const options = optionsFiltre(base);
   const recherche = saisie.trim() !== "";
-  const { visibles, ouvertsForces } = filtrerPresta(base, { filtre, q: saisie });
+  const { visibles, ouvertsForces } = filtrerPresta(base, { fournisseur: filtre, q: saisie });
   const noeuds = arbrePresta(visibles);
   // Compteur : sur la liste filtrée par loueur mais pas par le texte.
-  const { visibles: sansTexte } = filtrerPresta(base, { filtre, q: "" });
+  const { visibles: sansTexte } = filtrerPresta(base, { fournisseur: filtre, q: "" });
   // Un flight se pointe et se mesure en entier, même si la recherche n'en montre
   // qu'une partie : on retrouve son nœud complet dans l'arbre sans filtre texte.
   const arbreComplet = arbrePresta(sansTexte);
@@ -116,7 +115,7 @@ export function PointageView({
     const exact = codeExact(allocations, saisie) !== null;
     // Texte qui correspond à une ligne de la presta (même masquée par un chip) :
     // on garde le filtre, aucun ajout parasite.
-    if (!exact && filtrerPresta(base, { filtre: "tous", q: saisie }).visibles.length > 0) return;
+    if (!exact && filtrerPresta(base, { fournisseur: "tous", q: saisie }).visibles.length > 0) return;
     onScan(code);
     setSaisie("");
   }
@@ -276,7 +275,7 @@ export function PointageView({
         </p>
       </div>
 
-      <FiltresPresta options={options} valeur={filtre} onChange={setFiltre} />
+      <FiltresPresta allocs={base} valeur={filtre} onChange={setFiltre} />
 
       <ArbrePresta
         noeuds={noeuds}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Categorie, EquipmentListItem, ModeleDispo } from "@/lib/types";
+import type { FiltresMateriel } from "@/features/materiel/filtres";
 import { alloc } from "./allocFactice";
 import { arbrePresta } from "./arbrePresta";
 import { filtrerPresta } from "./filtrePresta";
@@ -10,7 +11,6 @@ import {
   photographier,
   type EtatParc,
   type EtatPresta,
-  type FiltresMateriel,
 } from "./filtresMateriel";
 import { lignesParc } from "./rechercheMateriel";
 
@@ -31,7 +31,7 @@ describe("filtres de la liste d'une prestation", () => {
   const categorieDe = categoriesDe(arbrePresta(allocs), CATS);
   const filtrer = (f: Partial<FiltresMateriel<EtatPresta>>, q = "") =>
     filtrerPresta(allocs, {
-      filtre: "tous",
+      fournisseur: "tous",
       q,
       garde: gardePresta({ ...AUCUN, etats: [], ...f }, CATS, categorieDe),
     });

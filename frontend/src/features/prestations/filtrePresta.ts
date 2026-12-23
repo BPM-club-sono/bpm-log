@@ -1,56 +1,11 @@
+import { chezFournisseur, type Fourni } from "@/features/materiel/filtreFournisseur";
 import { normaliser } from "@/lib/barcode";
 import { correspond } from "@/lib/recherche";
 import type { Allocation } from "@/lib/types";
 import { indexDescendants } from "./arbrePresta";
 
-export interface OptionFiltre {
-  valeur: string;
-  libelle: string;
-}
-
-export interface FournisseurChip {
-  id: number;
-  nom: string;
-}
-
-/**
- * Prestataires de location distincts présents dans les allocations, triés par
- * nom. Le `fournisseur_nom` peut manquer sur un vieux snapshot offline →
- * libellé de repli « Location ».
- */
-export function fournisseurChips(allocations: Allocation[]): FournisseurChip[] {
-  const byId = new Map<number, string>();
-  for (const a of allocations) {
-    if (!a.equipment_externe || a.fournisseur_id == null) continue;
-    if (!byId.has(a.fournisseur_id)) {
-      byId.set(a.fournisseur_id, a.fournisseur_nom ?? "Location");
-    }
-  }
-  return [...byId.entries()]
-    .map(([id, nom]) => ({ id, nom }))
-    .sort((a, b) => a.nom.localeCompare(b.nom));
-}
-
-/**
- * Options du filtre par loueur : « Tous », « Matériel BPM » (si présent), puis
- * un loueur par fournisseur. À l'écran de décider s'il y a assez de groupes.
- */
-export function optionsFiltre(allocs: Allocation[]): OptionFiltre[] {
-  const options: OptionFiltre[] = [{ valeur: "tous", libelle: "Tous" }];
-  if (allocs.some((a) => !a.equipment_externe)) {
-    options.push({ valeur: "interne", libelle: "Matériel BPM" });
-  }
-  for (const f of fournisseurChips(allocs)) {
-    options.push({ valeur: String(f.id), libelle: f.nom });
-  }
-  return options;
-}
-
-function passeChip(a: Allocation, filtre: string): boolean {
-  if (filtre === "tous") return true;
-  if (filtre === "interne") return !a.equipment_externe;
-  return !!a.equipment_externe && String(a.fournisseur_id) === filtre;
-}
+/** À qui est la ligne : rien = BPM. */
+export const fourniPar = (a: Allocation): Fourni => (a.equipment_externe ? a : {});
 
 /**
  * Filtre par loueur, par texte, puis par le menu. Garde les contenants ancêtres des
@@ -60,13 +15,14 @@ function passeChip(a: Allocation, filtre: string): boolean {
 export function filtrerPresta(
   allocs: Allocation[],
   {
-    filtre,
+    fournisseur,
     q,
     categorieDe,
     aussi,
     garde,
   }: {
-    filtre: string;
+    /** Voir filtreFournisseur. */
+    fournisseur: string;
     q: string;
     /** Chemin de la catégorie, cherché comme les noms. */
     categorieDe?: (a: Allocation) => string | null | undefined;
@@ -81,7 +37,7 @@ export function filtrerPresta(
   /** Sans les flights gardés seulement parce qu'ils portent un résultat. */
   trouves: Allocation[];
 } {
-  const base = allocs.filter((a) => passeChip(a, filtre));
+  const base = allocs.filter((a) => chezFournisseur(fourniPar(a), fournisseur));
   if (!q.trim() && !garde) return { visibles: base, ouvertsForces: new Set(), trouves: base };
 
   const parEquip = new Map<number, Allocation>();

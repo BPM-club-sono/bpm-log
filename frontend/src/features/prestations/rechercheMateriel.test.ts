@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Categorie, EquipmentListItem, ModeleDispo } from "@/lib/types";
+import { dansCategorie, grouper } from "@/features/materiel/categories";
 import { alloc } from "./allocFactice";
 import { arbrePresta } from "./arbrePresta";
 import {
   categorieNoeud,
   chercherParc,
-  dansCategorie,
-  grouper,
   lignesParc,
   partager,
 } from "./rechercheMateriel";

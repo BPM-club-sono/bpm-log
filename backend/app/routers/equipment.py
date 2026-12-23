@@ -29,7 +29,6 @@ from app.models import (
 from app.models.enums import StatutEquipment, TypeActionScan
 from app.schemas.equipment import (
     CategorieRead,
-    ContenuChild,
     EmplacementCreate,
     EmplacementRead,
     EmplacementUpdate,
@@ -258,31 +257,91 @@ async def _compute_chemin(db: DbSession, eq: Equipment) -> list[PathSegment]:
     return segments
 
 
-async def _build_contenu(db: DbSession, container_id: int) -> list[ContenuChild]:
-    """Enfants directs d'un contenant, avec leur photo."""
-    children = list(
-        (
-            await db.scalars(
-                select(Equipment)
-                .where(Equipment.contenant_id == container_id)
-                .order_by(Equipment.nom)
+async def _en_liste(
+    db: DbSession, equipments: list[Equipment], pour_presta: int | None = None
+) -> list[EquipmentListItem]:
+    """Les lignes de toutes les listes : parc, contenu d'un flight, rangement."""
+    # Maps en masse (parc de petite taille).
+    cat_map = {c.id: c.nom for c in (await db.scalars(select(Categorie))).all()}
+    modele_map = {m.id: m for m in (await db.scalars(select(Modele))).all()}
+    emp_map = {e.id: e.nom for e in (await db.scalars(select(Emplacement))).all()}
+    # Nom de chaque équipement (pour contenant_nom).
+    eq_rows = (await db.execute(select(Equipment.id, Equipment.nom))).all()
+    eq_nom_map = {i: n for i, n in eq_rows}
+    compte_map = {q.equipment_id: q for q in (await db.scalars(select(EquipmentQuantite))).all()}
+    actuelles = await quantites.actuelles(db)
+    loc_map = {
+        eid: loueur
+        for eid, *loueur in (
+            await db.execute(
+                select(
+                    EquipmentLocation.equipment_id,
+                    Fournisseur.id,
+                    Fournisseur.nom,
+                    Fournisseur.code,
+                ).join(Fournisseur, Fournisseur.id == EquipmentLocation.fournisseur_id)
             )
         ).all()
-    )
-    if not children:
-        return []
-    return [
-        ContenuChild(
-            id=c.id,
-            nom=c.nom,
-            nom_court=c.nom_court,
-            barcode_uid=c.barcode_uid,
-            statut_actuel=c.statut_actuel,
-            photo_url=build_photo_url(c.photo_chemin),
-            est_contenant=c.est_contenant,
+    }
+    occupation_map: dict[int, tuple[int, str]] = {}
+    if pour_presta is not None:
+        presta = await db.get(Prestation, pour_presta)
+        if presta is not None:
+            unitaires = [e.id for e in equipments if e.id not in compte_map]
+            occupation_map = await disponibilite.occupations(db, presta, unitaires)
+
+    items: list[EquipmentListItem] = []
+    for eq in equipments:
+        fournisseur = loc_map.get(eq.id)
+        modele = modele_map.get(eq.modele_id)
+        is_externe = fournisseur is not None
+
+        items.append(
+            EquipmentListItem(
+                id=eq.id,
+                barcode_uid=eq.barcode_uid,
+                nom=eq.nom,
+                nom_court=eq.nom_court,
+                categorie_id=eq.categorie_id,
+                categorie_nom=cat_map.get(eq.categorie_id) if eq.categorie_id else None,
+                modele_id=eq.modele_id,
+                modele_nom=modele.nom if modele else None,
+                modele_nom_court=modele.nom_court if modele else None,
+                emplacement_id=eq.emplacement_id,
+                emplacement_nom=emp_map.get(eq.emplacement_id) if eq.emplacement_id else None,
+                contenant_id=eq.contenant_id,
+                contenant_nom=eq_nom_map.get(eq.contenant_id) if eq.contenant_id else None,
+                est_contenant=eq.est_contenant,
+                statut_actuel=eq.statut_actuel,
+                photo_url=build_photo_url(eq.photo_chemin),
+                externe=is_externe,
+                fournisseur_id=fournisseur[0] if fournisseur else None,
+                fournisseur_nom=fournisseur[1] if fournisseur else None,
+                fournisseur_code=fournisseur[2] if fournisseur else None,
+                archive=eq.archive,
+                quantite=(
+                    quantites.lire(compte, actuelles[eq.id])
+                    if (compte := compte_map.get(eq.id))
+                    else None
+                ),
+                occupe_par=(
+                    OccupationPresta(presta_id=occ[0], presta_nom=occ[1])
+                    if (occ := occupation_map.get(eq.id))
+                    else None
+                ),
+            )
         )
-        for c in children
-    ]
+    return items
+
+
+async def _build_contenu(db: DbSession, container_id: int) -> list[EquipmentListItem]:
+    """Enfants directs d'un contenant."""
+    enfants = (
+        await db.scalars(
+            select(Equipment).where(Equipment.contenant_id == container_id).order_by(Equipment.nom)
+        )
+    ).all()
+    return await _en_liste(db, list(enfants)) if enfants else []
 
 
 async def _build_detail(db: DbSession, eq: Equipment, membre_id: int) -> EquipmentDetail:
@@ -455,74 +514,8 @@ async def list_equipments(
 
     equipments = list((await db.scalars(stmt)).all())
 
-    # Maps en masse (parc de petite taille).
-    cat_map = {c.id: c.nom for c in (await db.scalars(select(Categorie))).all()}
-    modele_map = {m.id: m.nom for m in (await db.scalars(select(Modele))).all()}
-    emp_map = {e.id: e.nom for e in (await db.scalars(select(Emplacement))).all()}
-    # Nom de chaque équipement (pour contenant_nom).
-    eq_rows = (await db.execute(select(Equipment.id, Equipment.nom))).all()
-    eq_nom_map = {i: n for i, n in eq_rows}
-    compte_map = {q.equipment_id: q for q in (await db.scalars(select(EquipmentQuantite))).all()}
-    actuelles = await quantites.actuelles(db)
-    loc_map = {
-        eid: (fid, nom)
-        for eid, fid, nom in (
-            await db.execute(
-                select(EquipmentLocation.equipment_id, Fournisseur.id, Fournisseur.nom).join(
-                    Fournisseur, Fournisseur.id == EquipmentLocation.fournisseur_id
-                )
-            )
-        ).all()
-    }
-    occupation_map: dict[int, tuple[int, str]] = {}
-    if pour_presta is not None:
-        presta = await db.get(Prestation, pour_presta)
-        if presta is not None:
-            unitaires = [e.id for e in equipments if e.id not in compte_map]
-            occupation_map = await disponibilite.occupations(db, presta, unitaires)
-
-    items: list[EquipmentListItem] = []
-    for eq in equipments:
-        fournisseur = loc_map.get(eq.id)
-        is_externe = fournisseur is not None
-
-        if externe is not None and is_externe != externe:
-            continue
-
-        items.append(
-            EquipmentListItem(
-                id=eq.id,
-                barcode_uid=eq.barcode_uid,
-                nom=eq.nom,
-                nom_court=eq.nom_court,
-                categorie_id=eq.categorie_id,
-                categorie_nom=cat_map.get(eq.categorie_id) if eq.categorie_id else None,
-                modele_id=eq.modele_id,
-                modele_nom=modele_map.get(eq.modele_id) if eq.modele_id else None,
-                emplacement_id=eq.emplacement_id,
-                emplacement_nom=emp_map.get(eq.emplacement_id) if eq.emplacement_id else None,
-                contenant_id=eq.contenant_id,
-                contenant_nom=eq_nom_map.get(eq.contenant_id) if eq.contenant_id else None,
-                est_contenant=eq.est_contenant,
-                statut_actuel=eq.statut_actuel,
-                photo_url=build_photo_url(eq.photo_chemin),
-                externe=is_externe,
-                fournisseur_id=fournisseur[0] if fournisseur else None,
-                fournisseur_nom=fournisseur[1] if fournisseur else None,
-                archive=eq.archive,
-                quantite=(
-                    quantites.lire(compte, actuelles[eq.id])
-                    if (compte := compte_map.get(eq.id))
-                    else None
-                ),
-                occupe_par=(
-                    OccupationPresta(presta_id=occ[0], presta_nom=occ[1])
-                    if (occ := occupation_map.get(eq.id))
-                    else None
-                ),
-            )
-        )
-    return items
+    items = await _en_liste(db, equipments, pour_presta)
+    return items if externe is None else [i for i in items if i.externe == externe]
 
 
 @router.get("/equipments/by-barcode/{barcode_uid}", response_model=EquipmentRead)
@@ -569,13 +562,13 @@ async def get_equipment(equipment_id: int, user: CurrentUser, db: DbSession) -> 
     return await _build_detail(db, eq, user.id)
 
 
-@router.get("/equipments/{equipment_id}/contenu", response_model=list[ContenuChild])
+@router.get("/equipments/{equipment_id}/contenu", response_model=list[EquipmentListItem])
 async def get_equipment_contenu(
     equipment_id: int,
     _user: CurrentUser,
     db: DbSession,
     recursif: bool = Query(default=False, description="true = tout le sous-arbre"),
-) -> list[ContenuChild]:
+) -> list[EquipmentListItem]:
     """Contenu d'un contenant : enfants directs, ou tout le sous-arbre si `recursif`."""
     eq = await db.get(Equipment, equipment_id)
     if eq is None:
@@ -586,7 +579,7 @@ async def get_equipment_contenu(
         return await _build_contenu(db, equipment_id)
 
     # Parcours en largeur, garde anti-boucle.
-    out: list[ContenuChild] = []
+    out: list[EquipmentListItem] = []
     queue: list[int] = [equipment_id]
     seen: set[int] = {equipment_id}
     for _ in range(_DEPTH_GUARD):

@@ -274,6 +274,7 @@ export interface EquipmentListItem {
   categorie_nom: string | null;
   modele_id?: number | null;
   modele_nom?: string | null;
+  modele_nom_court?: string | null;
   emplacement_id: number | null;
   emplacement_nom: string | null;
   contenant_id?: number | null;
@@ -285,6 +286,8 @@ export interface EquipmentListItem {
   /** Null = matériel BPM. */
   fournisseur_id?: number | null;
   fournisseur_nom?: string | null;
+  /** Trigramme du loueur (badge). */
+  fournisseur_code?: string | null;
   archive?: boolean;
   quantite: Quantite | null;
   /** Avec `?pour_presta=` : prestation aux dates chevauchantes qui tient l'unité. */
@@ -392,16 +395,6 @@ export interface PathSegment {
   nom: string;
 }
 
-export interface ContenuChild {
-  id: number;
-  nom: string;
-  nom_court?: string | null;
-  barcode_uid: string;
-  statut_actuel: StatutEquipment;
-  photo_url: string | null;
-  est_contenant: boolean;
-}
-
 export interface EquipmentDetail {
   id: number;
   barcode_uid: string;
@@ -418,7 +411,7 @@ export interface EquipmentDetail {
   est_contenant?: boolean;
   remarque?: string | null;
   chemin?: PathSegment[];
-  contenu?: ContenuChild[];
+  contenu?: EquipmentListItem[];
   statut_actuel: StatutEquipment;
   photo_url: string | null;
   externe: boolean;

@@ -1,9 +1,8 @@
-import { ancetres, cheminDe, descendantsIds } from "@/lib/categories";
+import { ancetres, cheminDe } from "@/lib/categories";
 import { correspond } from "@/lib/recherche";
 import type { Allocation, Categorie, EquipmentListItem, ModeleDispo } from "@/lib/types";
-import type { FiltreCategorie } from "@/features/catalog/filtreParc";
 import { allocsDe, type Noeud } from "./arbrePresta";
-import { cleModele } from "./modeleLabels";
+import { cleModele } from "@/features/materiel/piles";
 
 /** Clé (modèle, loueur) d'une unité allouée ; null pour une fiche sans modèle. */
 export const cleUnite = (a: Allocation) =>
@@ -95,14 +94,6 @@ export function chercherParc(
   });
 }
 
-/** Une catégorie couvre ses sous-catégories, à toute profondeur. */
-export function dansCategorie(cats: Categorie[], choisie: FiltreCategorie) {
-  if (choisie === "toutes") return () => true;
-  if (choisie === "aucune") return (id: number | null) => id === null;
-  const ids = descendantsIds(cats, choisie);
-  return (id: number | null) => id !== null && ids.has(id);
-}
-
 /** Où ranger un flight sans catégorie : là où est le gros de son contenu. */
 export function categorieNoeud(n: Noeud, cats: Categorie[]): number | null {
   if (n.kind !== "flight") return allocsDe(n)[0].equipment_categorie_id ?? null;
@@ -113,33 +104,4 @@ export function categorieNoeud(n: Noeud, cats: Categorie[]): number | null {
     if (racine) parRacine.set(racine, (parRacine.get(racine) ?? 0) + a.quantite);
   }
   return [...parRacine].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-}
-
-export interface Groupe<T> {
-  cle: string;
-  /** Null quand il n'y a qu'un groupe : un titre n'apprendrait rien. */
-  nom: string | null;
-  items: T[];
-}
-
-/** Range par catégorie racine, dans l'ordre alphabétique, « Sans catégorie » à la fin. */
-export function grouper<T>(
-  items: T[],
-  cats: Categorie[],
-  categorieDe: (item: T) => number | null,
-): Groupe<T>[] {
-  const groupes = new Map<string, Groupe<T>>();
-  for (const item of items) {
-    const id = categorieDe(item);
-    const racine = id === null ? undefined : ancetres(cats, id)[0];
-    const cle = racine ? String(racine.id) : "aucune";
-    const g = groupes.get(cle) ?? { cle, nom: racine?.nom ?? "Sans catégorie", items: [] };
-    g.items.push(item);
-    groupes.set(cle, g);
-  }
-  const tries = [...groupes.values()].sort(
-    (a, b) =>
-      Number(a.cle === "aucune") - Number(b.cle === "aucune") || a.nom!.localeCompare(b.nom!, "fr"),
-  );
-  return tries.length === 1 ? [{ ...tries[0], nom: null }] : tries;
 }

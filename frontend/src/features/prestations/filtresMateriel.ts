@@ -1,22 +1,12 @@
-import { chezFournisseur, type Fourni } from "@/features/catalog/filtreFournisseur";
-import type { FiltreCategorie } from "@/features/catalog/filtreParc";
+import { dansCategorie } from "@/features/materiel/categories";
+import { chezFournisseur, type Fourni } from "@/features/materiel/filtreFournisseur";
+import type { Choix, FiltresMateriel } from "@/features/materiel/filtres";
+import { STATUT_BLOQUANT } from "@/features/materiel/statuts";
 import type { Allocation, Categorie } from "@/lib/types";
 import type { Noeud } from "./arbrePresta";
-import { estHs, STATUT_BLOQUANT } from "./presta";
-import { categorieNoeud, cleUnite, dansCategorie, type LigneParc } from "./rechercheMateriel";
-
-/** Les choix du menu. Les états se cumulent ; un seul fournisseur à la fois. */
-export interface FiltresMateriel<E extends string = string> {
-  categorie: FiltreCategorie;
-  etats: E[];
-  /** Voir filtreFournisseur. */
-  fournisseur: string;
-}
-
-export interface Choix<E extends string = string> {
-  value: E;
-  label: string;
-}
+import { fourniPar } from "./filtrePresta";
+import { estHs } from "./presta";
+import { categorieNoeud, cleUnite, type LigneParc } from "./rechercheMateriel";
 
 // --- Dans la prestation -------------------------------------------------------
 
@@ -37,9 +27,6 @@ export function dansEtatPresta(a: Allocation, etat: EtatPresta): boolean {
       return a.quantite_sortie > a.quantite_retournee;
   }
 }
-
-/** À qui est la ligne : rien = BPM. */
-export const fourniPar = (a: Allocation): Fourni => (a.equipment_externe ? a : {});
 
 /** Catégorie de chaque ligne ; un flight sans catégorie prend celle du gros de son contenu,
  *  comme dans la liste. */

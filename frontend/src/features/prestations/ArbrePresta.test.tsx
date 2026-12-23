@@ -1,9 +1,13 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render as rendre, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 import type { Allocation } from "@/lib/types";
+import { VisiteNeuve } from "@/test/VisiteNeuve";
 import { alloc } from "./allocFactice";
 import { ArbrePresta } from "./ArbrePresta";
 import { arbrePresta } from "./arbrePresta";
+
+const render = (ui: ReactElement) => rendre(ui, { wrapper: VisiteNeuve });
 
 const kara = (id: number, extra: Partial<Allocation> = {}) =>
   alloc(id, id, {

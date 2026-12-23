@@ -4,15 +4,20 @@ import { api, ApiError } from "@/lib/api";
 import { mergeEquipments, replaceEquipments } from "@/lib/equipmentMirror";
 import type { Categorie, EquipmentListItem } from "@/lib/types";
 import { useAuth } from "@/app/AuthContext";
+import { AutresFournisseurs } from "@/features/materiel/AutresFournisseurs";
+import { BarreMateriel } from "@/features/materiel/BarreMateriel";
+import { grouper } from "@/features/materiel/categories";
+import { BPM, optionsFournisseur, TOUS } from "@/features/materiel/filtreFournisseur";
+import { Groupes } from "@/features/materiel/Groupes";
+import { ListeFiches } from "@/features/materiel/ListeFiches";
+import { MenuMateriel } from "@/features/materiel/MenuMateriel";
+import { useCategories } from "@/features/materiel/useCategories";
+import { useFiltresMateriel } from "@/features/materiel/useFiltresMateriel";
 import { Icon } from "@/shared/Icon";
-import { BoutonFiltres, FiltresActifs, type FiltreActif } from "@/shared/Filtres";
 import { Squelette } from "@/shared/Squelette";
-import { SearchInput } from "@/shared/SearchInput";
-import { EquipmentRow } from "@/features/equipment/EquipmentRow";
-import { AutresFournisseurs } from "./AutresFournisseurs";
-import { BPM, lireFournisseur, optionsFournisseur, TOUS } from "./filtreFournisseur";
-import { ETATS, filtrerParc, lireCategorie, lireEtats, type Filtres } from "./filtreParc";
-import { MenuFiltres } from "./MenuFiltres";
+import { ETATS, filtrerParc } from "./filtreParc";
+
+const AUCUNE: Categorie[] = [];
 
 export function CatalogPage() {
   const { user } = useAuth();
@@ -23,22 +28,18 @@ export function CatalogPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [categories, setCategories] = useState<Categorie[]>([]);
-  // Filtres dans l'URL : le retour depuis une fiche les retrouve.
-  const categorie = lireCategorie(params.get("categorie"));
-  const etatParam = params.get("etat");
-  const etats = useMemo(() => lireEtats(etatParam), [etatParam]);
+  const cats = useCategories();
+  const categories = cats ?? AUCUNE;
+  const fournisseurs = useMemo(() => optionsFournisseur(equipments), [equipments]);
   // Le matériel de BPM d'abord : la moitié du parc peut être louée.
-  const fournisseur = lireFournisseur(params.get("fournisseur"), BPM);
-  const archived = etats.includes("archives");
+  const { filtres, actifs, poser, effacer } = useFiltresMateriel(
+    ETATS,
+    fournisseurs,
+    categories,
+    BPM,
+  );
+  const archived = filtres.etats.includes("archives");
   const [menuOuvert, setMenuOuvert] = useState(false);
-
-  useEffect(() => {
-    // Sans les catégories (première ouverture hors ligne), la liste reste utilisable.
-    void api<Categorie[]>("/categories")
-      .then(setCategories)
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -87,66 +88,22 @@ export function CatalogPage() {
     setParams(next, { replace: true });
   }, [modeleParam, loading, equipments, params, setParams]);
 
-  function poser(filtres: Partial<Filtres>) {
-    const next = new URLSearchParams(params);
-    const ecrire = (cle: string, valeur: string) =>
-      valeur ? next.set(cle, valeur) : next.delete(cle);
-    if (filtres.categorie !== undefined)
-      ecrire("categorie", filtres.categorie === "toutes" ? "" : String(filtres.categorie));
-    if (filtres.etats) ecrire("etat", filtres.etats.join(","));
-    if (filtres.fournisseur !== undefined)
-      ecrire("fournisseur", filtres.fournisseur === BPM ? "" : filtres.fournisseur);
-    setParams(next, { replace: true });
-  }
-
-  const effacer = () => poser({ categorie: "toutes", etats: [], fournisseur: TOUS });
-
-  const filtres = useMemo(
-    () => ({ categorie, etats, fournisseur, q: query }),
-    [categorie, etats, fournisseur, query],
-  );
   const filtered = useMemo(
-    () => filtrerParc(equipments, categories, filtres),
-    [equipments, categories, filtres],
+    () => filtrerParc(equipments, categories, filtres, query),
+    [equipments, categories, filtres, query],
+  );
+  const groupes = useMemo(
+    () => grouper(filtered, categories, (e) => e.categorie_id),
+    [filtered, categories],
   );
   const ailleurs = useMemo(
     () =>
-      query.trim() && fournisseur !== TOUS
-        ? filtrerParc(equipments, categories, { ...filtres, fournisseur: TOUS }).length -
+      query.trim() && filtres.fournisseur !== TOUS
+        ? filtrerParc(equipments, categories, { ...filtres, fournisseur: TOUS }, query).length -
           filtered.length
         : 0,
-    [query, fournisseur, equipments, categories, filtres, filtered],
+    [query, equipments, categories, filtres, filtered],
   );
-  const actifs: FiltreActif[] = [
-    ...(categorie === "toutes"
-      ? []
-      : [
-          {
-            cle: "categorie",
-            label:
-              categorie === "aucune"
-                ? "Sans catégorie"
-                : (categories.find((c) => c.id === categorie)?.nom ?? "Catégorie"),
-            retirer: () => poser({ categorie: "toutes" }),
-          },
-        ]),
-    ...ETATS.filter((e) => etats.includes(e.value)).map((e) => ({
-      cle: e.value,
-      label: e.label,
-      retirer: () => poser({ etats: etats.filter((x) => x !== e.value) }),
-    })),
-    ...(fournisseur === TOUS
-      ? []
-      : [
-          {
-            cle: "fournisseur",
-            label:
-              optionsFournisseur(equipments).find((o) => o.value === fournisseur)?.label ??
-              "Fournisseur",
-            retirer: () => poser({ fournisseur: TOUS }),
-          },
-        ]),
-  ];
 
   return (
     <div className="space-y-4">
@@ -179,32 +136,30 @@ export function CatalogPage() {
         </div>
       </header>
 
-      <div className="flex gap-2">
-        <SearchInput
-          value={query}
-          onChange={setQuery}
-          placeholder="Nom, code-barres ou modèle…"
-          className="min-w-0 flex-1"
-        />
-        <BoutonFiltres nb={actifs.length} onClick={() => setMenuOuvert(true)} />
-      </div>
-
-      <FiltresActifs actifs={actifs} />
-
-      <MenuFiltres
+      <BarreMateriel
+        q={query}
+        onQ={setQuery}
+        label="Chercher dans le parc"
+        actifs={actifs}
+        onFiltrer={() => setMenuOuvert(true)}
+      />
+      <MenuMateriel
         ouvert={menuOuvert}
-        onFermer={() => setMenuOuvert(false)}
-        equipments={equipments}
-        categories={categories}
-        filtres={filtres}
+        titre="Filtrer le parc"
+        mot="équipement"
         chargement={loading}
-        nb={filtered.length}
-        actif={actifs.length > 0}
+        cats={categories}
+        filtres={filtres}
+        etats={ETATS}
+        fournisseurs={fournisseurs}
+        tout={equipments}
+        avec={(f) => filtrerParc(equipments, categories, f, query)}
         onPoser={poser}
         onEffacer={effacer}
+        onFermer={() => setMenuOuvert(false)}
       />
 
-      {loading && equipments.length === 0 && <Squelette vignette />}
+      {((loading && equipments.length === 0) || !cats) && <Squelette />}
 
       {error && !loading && (
         <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
@@ -227,12 +182,12 @@ export function CatalogPage() {
         </div>
       )}
 
-      {!error && filtered.length > 0 && (
-        <ul className="rafraichit liste" aria-busy={loading}>
-          {filtered.map((e) => (
-            <EquipmentRow key={e.id} item={e} />
-          ))}
-        </ul>
+      {cats && !error && filtered.length > 0 && (
+        <div className="rafraichit space-y-4" aria-busy={loading}>
+          <Groupes groupes={groupes}>
+            {(items) => <ListeFiches items={items} />}
+          </Groupes>
+        </div>
       )}
 
       {!loading && !error && filtered.length > 0 && (

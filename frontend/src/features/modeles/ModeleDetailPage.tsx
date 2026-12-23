@@ -12,7 +12,7 @@ import { useAuth } from "@/app/AuthContext";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { useToast } from "@/shared/Toast";
-import { EquipmentRow } from "@/features/equipment/EquipmentRow";
+import { LigneEquipement } from "@/features/materiel/LigneEquipement";
 import { SpecsEditor } from "@/features/specs/SpecsEditor";
 import { SpecsSheet } from "@/features/specs/SpecsSheet";
 import { Entete } from "@/shared/Entete";
@@ -87,7 +87,7 @@ export function ModeleDetailPage() {
     api<EquipmentListItem[]>(
       `/equipments?modele_id=${modeleId}${archives ? "&archive=1" : ""}`,
     ).then(
-      (eq) => active && setUnites(eq),
+      (eq) => active && setUnites([...eq].sort((a, b) => a.nom.localeCompare(b.nom, "fr", { numeric: true }))),
       () => active && setUnites([]),
     );
     return () => {
@@ -260,7 +260,7 @@ export function ModeleDetailPage() {
         ) : (
           <ul className="liste">
             {unites.map((u) => (
-              <EquipmentRow key={u.id} item={u} />
+              <LigneEquipement key={u.id} item={u} />
             ))}
           </ul>
         )}

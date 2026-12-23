@@ -14,6 +14,8 @@ interface LigneMaterielProps {
   droite?: ReactNode;
   /** Le nom mène à cet écran (sans `contenu`). */
   lien?: string;
+  /** Toucher le nom fait ceci (sans `lien` ni `contenu`). */
+  onOuvrir?: () => void;
   /** Le nom déplie ce contenu ; la colonne de gauche devient un chevron. */
   contenu?: ReactNode;
   ouvert?: boolean;
@@ -24,7 +26,7 @@ interface LigneMaterielProps {
 }
 
 /**
- * La ligne de matériel, la même partout dans une prestation :
+ * La ligne de matériel, la même dans toutes les listes :
  * icône ou chevron | nom et infos | zone de droite. Toucher la gauche ouvre, seule la
  * droite agit. Objet, lot et caisse partent du même x ; seul un enfant est en retrait.
  */
@@ -34,6 +36,7 @@ export function LigneMateriel({
   icone,
   droite,
   lien,
+  onOuvrir,
   contenu,
   ouvert = false,
   onBasculer,
@@ -90,6 +93,14 @@ export function LigneMateriel({
             <Link to={lien} className="flex min-w-0 flex-1 self-stretch">
               {texte}
             </Link>
+          ) : onOuvrir ? (
+            <button
+              type="button"
+              onClick={onOuvrir}
+              className="flex min-w-0 flex-1 self-stretch text-left"
+            >
+              {texte}
+            </button>
           ) : (
             texte
           )}

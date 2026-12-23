@@ -1,13 +1,9 @@
-import { TOUS } from "@/features/catalog/filtreFournisseur";
-import {
-  niveauxCategories,
-  type FiltreCategorie,
-  type Rangeable,
-} from "@/features/catalog/filtreParc";
-import { SectionCategories } from "@/features/catalog/SectionCategories";
 import type { Categorie } from "@/lib/types";
 import { FeuilleFiltres, SectionPuces } from "@/shared/Filtres";
-import type { Choix, FiltresMateriel } from "./filtresMateriel";
+import { niveauxCategories, type FiltreCategorie, type Rangeable } from "./categories";
+import { TOUS } from "./filtreFournisseur";
+import type { Choix, FiltresMateriel } from "./filtres";
+import { SectionCategories } from "./SectionCategories";
 
 interface MenuMaterielProps<E extends string> {
   cats: Categorie[];
@@ -23,11 +19,12 @@ interface MenuMaterielProps<E extends string> {
 
 const total = (l: Rangeable[]) => l.reduce((n, x) => n + (x.poids ?? 1), 0);
 
-/** Le menu de filtres d'une prestation, le même que celui du Parc. */
+/** Le menu de filtres de toutes les listes de matériel : catégorie, état, fournisseur. */
 export function MenuMateriel<E extends string>({
   ouvert,
   titre,
   mot,
+  chargement = false,
   onFermer,
   onEffacer,
   ...props
@@ -36,6 +33,8 @@ export function MenuMateriel<E extends string>({
   titre: string;
   /** Ce qu'on compte, au singulier : « objet ». */
   mot: string;
+  /** La liste arrive : ne pas annoncer un nombre périmé. */
+  chargement?: boolean;
   onFermer: () => void;
   onEffacer: () => void;
 }) {
@@ -50,7 +49,13 @@ export function MenuMateriel<E extends string>({
       actif={
         filtres.categorie !== "toutes" || filtres.etats.length > 0 || filtres.fournisseur !== TOUS
       }
-      voir={n === 0 ? `Aucun ${mot}` : `Voir ${n} ${mot}${n > 1 ? "s" : ""}`}
+      voir={
+        chargement
+          ? "Voir la liste"
+          : n === 0
+            ? `Aucun ${mot}`
+            : `Voir ${n} ${mot}${n > 1 ? "s" : ""}`
+      }
     >
       <Sections {...props} />
     </FeuilleFiltres>
@@ -78,12 +83,16 @@ function Sections<E extends string>({
   const sansCat = avec({ ...filtres, categorie: "toutes" });
 
   const optionsEtat = etats
-    .map(({ value, label }) => {
+    .filter(
+      ({ value, ailleurs }) =>
+        ailleurs || filtres.etats.includes(value) || utile({ etats: [value] }),
+    )
+    .map(({ value, label, ailleurs }) => {
       const active = filtres.etats.includes(value);
       const avecLui = active ? filtres.etats : [...filtres.etats, value];
-      return { value, label, active, nb: total(avec({ ...filtres, etats: avecLui })) };
-    })
-    .filter((o) => o.active || utile({ etats: [o.value] }));
+      const nb = ailleurs ? undefined : total(avec({ ...filtres, etats: avecLui }));
+      return { value, label, active, nb };
+    });
   const optionsFournisseurs = fournisseurs
     .map(({ value, label }) => ({
       value,

@@ -1,5 +1,5 @@
 import { Puce, Puces } from "@/shared/Puce";
-import type { FiltreCategorie, NiveauCategories } from "./filtreParc";
+import type { FiltreCategorie, NiveauCategories } from "./categories";
 
 /** Ouvrir une catégorie fait apparaître ses sous-catégories dessous, sans déplacer celles
  *  qu'on voit déjà. */

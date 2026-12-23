@@ -9,7 +9,7 @@ test("le Parc trouve un équipement accentué sans accents ni majuscules, mots d
   const eq = await creerEquipement(api, `Adaptateur PC16 mâle ${sfx} / 1 × Powercon`);
 
   await page.goto("/inventaire");
-  const champ = page.getByPlaceholder("Nom, code-barres ou modèle…");
+  const champ = page.getByPlaceholder("Modèle, nom ou code…");
   await champ.fill(`POWERCON male pc16 ${sfx}`);
   await expect(page.getByText(eq.nom, { exact: false }).first()).toBeVisible();
 

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { APIRequestContext } from "@playwright/test";
-import { creerEquipement, expect, test } from "./fixtures";
+import { creerEquipement, creerModele, expect, test } from "./fixtures";
 
 async function creerCategorie(api: APIRequestContext, nom: string, parent_id: number | null) {
   const res = await api.post("categories", { data: { nom, parent_id } });
@@ -111,6 +111,65 @@ test("les états se cumulent avec la catégorie, « Tout effacer » rend tout le
   await expect(page.getByRole("button", { name: /^Retirer le filtre/ })).toHaveCount(0);
 });
 
+test("les unités d'un modèle forment une pile, encore ouverte au retour d'une fiche", async ({
+  page,
+  api,
+}) => {
+  const m = await creerModele(api, "Wash pile");
+  const [u1, u2] = [
+    await creerEquipement(api, "Wash A", { modele_id: m.id }),
+    await creerEquipement(api, "Wash B", { modele_id: m.id }),
+  ];
+  await creerEquipement(api, "Wash loc", {
+    modele_id: m.id,
+    externe: true,
+    fournisseur_nom: `Loueur ${randomUUID().slice(0, 6)}`,
+  });
+  await api.patch(`equipments/${u2.id}`, { data: { statut_actuel: "En_Panne" } });
+
+  await page.goto("/inventaire");
+  const pile = page.getByTestId(`pile-${m.nom}`);
+  const entete = pile.getByRole("button", { name: new RegExp(`^${m.nom}`) });
+  await expect(entete).toHaveAttribute("aria-expanded", "false");
+  // Repliée, elle dit combien et combien sont HS. Le matériel loué n'en fait pas partie.
+  await expect(pile).toContainText("1 HS");
+  await expect(pile.getByText("2", { exact: true })).toBeVisible();
+  await expect(page.getByText(u1.nom)).toHaveCount(0);
+
+  await entete.click();
+  await pile.getByRole("link", { name: new RegExp(u1.nom) }).click();
+  await expect(page.getByRole("heading", { name: u1.nom })).toBeVisible();
+  await page.goBack();
+  await expect(entete).toHaveAttribute("aria-expanded", "true");
+  await expect(pile.getByRole("link", { name: new RegExp(u2.nom) })).toBeVisible();
+
+  // Chercher une unité précise la montre directement, sans pile.
+  await page.getByPlaceholder("Modèle, nom ou code…").fill(u1.nom);
+  await expect(pile).toHaveCount(0);
+  await expect(page.getByRole("link", { name: new RegExp(u1.nom) })).toBeVisible();
+});
+
+test("un flight montre son contenu empilé, sur sa fiche et dans Rangement", async ({ page, api }) => {
+  const m = await creerModele(api, "Multi pile");
+  const flight = await creerEquipement(api, "Flight pile", { est_contenant: true });
+  const dedans = { modele_id: m.id, contenant_id: flight.id };
+  const u1 = await creerEquipement(api, "Multi", dedans);
+  await creerEquipement(api, "Multi", dedans);
+  const pile = page.getByTestId(`pile-${m.nom}`);
+  const entete = pile.getByRole("button", { name: new RegExp(`^${m.nom}`) });
+
+  await page.goto(`/inventaire/${flight.id}`);
+  await expect(page.getByRole("heading", { name: "Contenu · 2 éléments" })).toBeVisible();
+  await entete.click();
+  await expect(pile.getByRole("link", { name: new RegExp(u1.nom) })).toBeVisible();
+
+  await page.goto("/inventaire/rangement");
+  await page.getByRole("button", { name: new RegExp(flight.nom) }).click();
+  await entete.click();
+  await pile.getByRole("link", { name: new RegExp(u1.nom) }).click();
+  await expect(page.getByRole("heading", { name: u1.nom })).toBeVisible();
+});
+
 test("fournisseur : BPM d'office, la recherche signale le loué", async ({ page, api }) => {
   const s = randomUUID().slice(0, 6);
   const loueur = `Loueur ${s}`;
@@ -127,7 +186,7 @@ test("fournisseur : BPM d'office, la recherche signale le loué", async ({ page,
   await expect(ligne(bpm.nom)).toBeVisible();
   await expect(ligne(loue.nom)).toHaveCount(0);
 
-  await page.getByPlaceholder("Nom, code-barres ou modèle…").fill(`Kara ${s}`);
+  await page.getByPlaceholder("Modèle, nom ou code…").fill(`Kara ${s}`);
   await page.getByRole("button", { name: "1 résultat chez un autre fournisseur" }).click();
   await expect(ligne(loue.nom)).toBeVisible();
   await expect(ligne(bpm.nom)).toBeVisible();

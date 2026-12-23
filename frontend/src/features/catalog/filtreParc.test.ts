@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Categorie, EquipmentListItem, Quantite } from "@/lib/types";
-import { lireFournisseur, optionsFournisseur } from "./filtreFournisseur";
-import { filtrerParc, lireCategorie, lireEtats, niveauxCategories } from "./filtreParc";
+import { lireCategorie, niveauxCategories } from "@/features/materiel/categories";
+import { filtrerParc, type Filtres } from "./filtreParc";
 
 const cat = (id: number, nom: string, parent_id: number | null): Categorie => ({
   id,
@@ -50,8 +50,8 @@ const PARC = [
   eq(6, "Flight XLR", { categorie_id: 1, quantite: quantite(37, { quantite_attendue: 40, ecart: -3 }) }),
 ];
 const ids = (l: EquipmentListItem[]) => l.map((e) => e.id);
-const filtre = (f: Partial<Parameters<typeof filtrerParc>[2]>) =>
-  ids(filtrerParc(PARC, CATS, { categorie: "toutes", etats: [], fournisseur: "tous", q: "", ...f }));
+const filtre = ({ q = "", ...f }: Partial<Filtres> & { q?: string }) =>
+  ids(filtrerParc(PARC, CATS, { categorie: "toutes", etats: [], fournisseur: "tous", ...f }, q));
 
 describe("filtres du Parc", () => {
   it("une catégorie couvre ses sous-catégories", () => {
@@ -81,13 +81,6 @@ describe("filtres du Parc", () => {
     expect(filtre({ fournisseur: "bpm" })).toEqual([1, 2, 4, 5, 6]);
     expect(filtre({ fournisseur: "9" })).toEqual([3]);
     expect(filtre({ fournisseur: "bpm", categorie: 3 })).toEqual([2]);
-    expect(optionsFournisseur(PARC)).toEqual([
-      { value: "bpm", label: "BPM" },
-      { value: "9", label: "Dushow" },
-    ]);
-    expect(lireFournisseur(null, "bpm")).toBe("bpm");
-    expect(lireFournisseur("tous", "bpm")).toBe("tous");
-    expect(lireFournisseur("n'importe", "bpm")).toBe("bpm");
   });
 
   it("ouvrir une catégorie ajoute ses sous-catégories, sans bouger les autres", () => {
@@ -114,7 +107,5 @@ describe("filtres du Parc", () => {
   it("ignore un paramètre d'URL inconnu", () => {
     expect(lireCategorie("abc")).toBe("toutes");
     expect(lireCategorie("12")).toBe(12);
-    expect(lireEtats("standard,stock-bas,panne")).toEqual(["panne", "stock-bas"]);
-    expect(lireEtats(null)).toEqual([]);
   });
 });

@@ -16,14 +16,14 @@ export function lireFournisseur(v: string | null, defaut: string): string {
 export const chezFournisseur = (e: Fourni, choisi: string) =>
   choisi === TOUS || (e.fournisseur_id == null ? BPM : String(e.fournisseur_id)) === choisi;
 
-/** BPM d'abord, puis les loueurs présents, par ordre alphabétique. */
+/** Ceux qui ont du matériel ici : BPM d'abord, puis les loueurs par ordre alphabétique. */
 export function optionsFournisseur(items: Fourni[]): { value: string; label: string }[] {
   const noms = new Map<string, string>();
   for (const e of items) {
     if (e.fournisseur_id != null) noms.set(String(e.fournisseur_id), e.fournisseur_nom ?? "Loueur");
   }
   return [
-    { value: BPM, label: "BPM" },
+    ...(items.some((e) => e.fournisseur_id == null) ? [{ value: BPM, label: "BPM" }] : []),
     ...[...noms]
       .map(([value, label]) => ({ value, label }))
       .sort((a, b) => a.label.localeCompare(b.label, "fr")),

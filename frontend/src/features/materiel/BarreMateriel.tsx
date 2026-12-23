@@ -1,7 +1,7 @@
 import { BoutonFiltres, FiltresActifs, type FiltreActif } from "@/shared/Filtres";
 import { SearchInput } from "@/shared/SearchInput";
 
-/** Recherche et bouton de filtre, au même endroit qu'au Parc. Reste en haut quand la liste
+/** Recherche et bouton de filtre, au même endroit dans toutes les listes de matériel. Reste en haut quand la liste
  *  défile ; les filtres actifs, dessous, se retirent d'un toucher. */
 export function BarreMateriel({
   q,

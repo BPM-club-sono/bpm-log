@@ -1,22 +1,25 @@
 import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useAuth } from "@/app/AuthContext";
-import { AutresFournisseurs } from "@/features/catalog/AutresFournisseurs";
-import { BPM, optionsFournisseur, TOUS } from "@/features/catalog/filtreFournisseur";
+import { AutresFournisseurs } from "@/features/materiel/AutresFournisseurs";
+import { BPM, optionsFournisseur, TOUS } from "@/features/materiel/filtreFournisseur";
 import type { Allocation } from "@/lib/types";
 import { useEnLigne } from "@/lib/useEnLigne";
 import { Entete } from "@/shared/Entete";
 import { Squelette } from "@/shared/Squelette";
-import { BarreMateriel } from "./BarreMateriel";
+import { BarreMateriel } from "@/features/materiel/BarreMateriel";
 import { HorsLigne, ParcInjoignable } from "./EtatsParc";
 import { ETATS_PARC, filtrerLignes, fourniLigne, photographier } from "./filtresMateriel";
-import { MenuMateriel } from "./MenuMateriel";
+import { MenuMateriel } from "@/features/materiel/MenuMateriel";
 import { NouvelleFiche } from "./NouvelleFiche";
 import { ParcListe } from "./ParcListe";
-import { chercherParc, grouper, lignesParc } from "./rechercheMateriel";
+import { grouper } from "@/features/materiel/categories";
+import { Groupes } from "@/features/materiel/Groupes";
+import { chercherParc, lignesParc } from "./rechercheMateriel";
 import { useEntreeCode } from "./useAllouer";
-import { useFiltresMateriel } from "./useFiltresMateriel";
-import { useCategories, useParc } from "./useParc";
+import { useCategories } from "@/features/materiel/useCategories";
+import { useFiltresMateriel } from "@/features/materiel/useFiltresMateriel";
+import { useParc } from "./useParc";
 import { usePrestation } from "./usePrestation";
 
 /** Le « + » : tout le parc à parcourir, sans avoir à savoir quoi taper. Ce qui est déjà dans
@@ -147,17 +150,16 @@ function ParcEntier({
           </div>
         </div>
       )}
-      {groupes?.map((g) => (
-        <section key={g.cle} className="space-y-2">
-          {g.nom && <h2 className="text-sm font-medium text-fg-muted">{g.nom}</h2>}
+      <Groupes groupes={groupes ?? []}>
+        {(items) => (
           <ParcListe
             prestaId={prestaId}
-            lignes={g.items}
+            lignes={items}
             allocs={allocs}
             onReload={() => Promise.all([onReload(), relire()])}
           />
-        </section>
-      ))}
+        )}
+      </Groupes>
       {!!groupes?.length && (
         <AutresFournisseurs nb={ailleurs} onVoir={() => poser({ fournisseur: TOUS })} />
       )}

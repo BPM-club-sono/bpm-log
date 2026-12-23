@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import type { Categorie, EquipmentListItem, ModeleDispo } from "@/lib/types";
+import type { EquipmentListItem, ModeleDispo } from "@/lib/types";
 
 export interface Parc {
   modeles: ModeleDispo[];
@@ -42,19 +42,4 @@ export function useParc(prestaId: number, actif: boolean) {
   useEffect(() => void charger(), [charger]);
 
   return { parc, echec, charger, relire };
-}
-
-/** Null tant qu'on ne sait pas : la liste attend, plutôt que de se ranger sous les yeux. */
-export function useCategories(): Categorie[] | null {
-  const [cats, setCats] = useState<Categorie[] | null>(null);
-  useEffect(() => {
-    let perime = false;
-    void api<Categorie[]>("/categories")
-      .catch(() => [])
-      .then((c) => !perime && setCats(c));
-    return () => {
-      perime = true;
-    };
-  }, []);
-  return cats;
 }
