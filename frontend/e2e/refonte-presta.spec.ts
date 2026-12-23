@@ -246,6 +246,40 @@ test("filtrer l'ajout : ce qu'on vient d'ajouter reste sous le doigt", async ({ 
   await expect.poll(async () => (await allocations(api, presta.id)).length).toBe(0);
 });
 
+test("ajouter : le matériel de BPM d'abord, puis celui d'un loueur", async ({ page, api }) => {
+  const s = randomUUID().slice(0, 6);
+  const loueur = `Loueur ${s}`;
+  const m = await creerModele(api, `Wash ${s}`);
+  await creerEquipement(api, "Wash", { modele_id: m.id });
+  await creerEquipement(api, "Wash loc", {
+    modele_id: m.id,
+    externe: true,
+    fournisseur_nom: loueur,
+  });
+  const presta = await creerPresta(api);
+
+  await page.goto(`/prestations/${presta.id}/ajouter`);
+  const bpm = page.getByTestId(`modele-${m.nom}`);
+  const loue = page.getByTestId(`modele-${m.nom} · ${loueur}`);
+  await expect(bpm).toBeVisible();
+  await expect(loue).toHaveCount(0);
+  await page.getByLabel("Chercher du matériel à ajouter").fill(m.nom);
+  await page.getByRole("button", { name: "1 résultat chez un autre fournisseur" }).click();
+  await expect(loue).toBeVisible();
+  await page.getByRole("button", { name: "Filtrer" }).click();
+  const menu = page.getByRole("dialog", { name: "Filtrer le parc" });
+  await menu.getByRole("button", { name: loueur }).click();
+  await menu.getByRole("button", { name: "Voir 1 résultat" }).click();
+  await expect(bpm).toHaveCount(0);
+
+  // La liste, elle, montre le loué sans rien demander.
+  await loue.getByRole("button", { name: /^Ajouter/ }).click();
+  await expect.poll(async () => (await allocations(api, presta.id)).length).toBe(1);
+  await page.goto(`/prestations/${presta.id}?mode=materiel`);
+  await expect(page.getByTestId(/^ligne-Wash loc/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Retirer le filtre/ })).toHaveCount(0);
+});
+
 test("lot : la quantité se tape, en préparation puis hors ligne au pointage", async ({
   page,
   api,

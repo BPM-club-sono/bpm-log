@@ -180,7 +180,7 @@ function ATraiterSection({ parc }: { parc: ParcStats }) {
           alerte={parc.tickets_non_assignes > 0 ? "danger" : undefined}
         />
         <LigneLien
-          to="/inventaire?etat=stock-bas"
+          to="/inventaire?etat=stock-bas&fournisseur=tous"
           icon="category"
           label="Stock bas"
           value={parc.stocks_bas}

@@ -1,3 +1,4 @@
+import { TOUS } from "@/features/catalog/filtreFournisseur";
 import {
   niveauxCategories,
   type FiltreCategorie,
@@ -12,7 +13,7 @@ interface MenuMaterielProps<E extends string> {
   cats: Categorie[];
   filtres: FiltresMateriel<E>;
   etats: Choix<E>[];
-  provenances: Choix[];
+  fournisseurs: Choix[];
   /** Tout ce que la liste contient, sans aucun filtre : décide des options proposées. */
   tout: Rangeable[];
   /** Ce que la liste contiendrait avec ces filtres. */
@@ -47,7 +48,7 @@ export function MenuMateriel<E extends string>({
       onFermer={onFermer}
       onEffacer={onEffacer}
       actif={
-        filtres.categorie !== "toutes" || filtres.etats.length > 0 || filtres.provenance !== null
+        filtres.categorie !== "toutes" || filtres.etats.length > 0 || filtres.fournisseur !== TOUS
       }
       voir={n === 0 ? `Aucun ${mot}` : `Voir ${n} ${mot}${n > 1 ? "s" : ""}`}
     >
@@ -61,12 +62,12 @@ function Sections<E extends string>({
   cats,
   filtres,
   etats,
-  provenances,
+  fournisseurs,
   tout,
   avec,
   onPoser,
 }: MenuMaterielProps<E>) {
-  const sansFiltre: FiltresMateriel<E> = { categorie: "toutes", etats: [], provenance: null };
+  const sansFiltre: FiltresMateriel<E> = { categorie: "toutes", etats: [], fournisseur: TOUS };
   const nbTout = total(tout);
   // Une option qui garde tout ou rien n'apprend rien. Jugé sans les autres filtres : les
   // options ne bougent pas pendant qu'on choisit.
@@ -83,17 +84,17 @@ function Sections<E extends string>({
       return { value, label, active, nb: total(avec({ ...filtres, etats: avecLui })) };
     })
     .filter((o) => o.active || utile({ etats: [o.value] }));
-  const optionsProvenance = provenances
+  const optionsFournisseurs = fournisseurs
     .map(({ value, label }) => ({
       value,
       label,
-      active: filtres.provenance === value,
-      nb: total(avec({ ...filtres, provenance: value })),
+      active: filtres.fournisseur === value,
+      nb: total(avec({ ...filtres, fournisseur: value })),
     }))
-    .filter((o) => o.active || utile({ provenance: o.value }));
+    .filter((o) => o.active || utile({ fournisseur: o.value }));
   const niveaux = niveauxCategories(cats, tout, sansCat, filtres.categorie);
 
-  if (niveaux.length + optionsEtat.length + optionsProvenance.length === 0) {
+  if (niveaux.length + optionsEtat.length + optionsFournisseurs.length === 0) {
     return <p className="text-sm text-fg-muted">Rien à filtrer pour l'instant.</p>;
   }
   return (
@@ -120,9 +121,9 @@ function Sections<E extends string>({
         }
       />
       <SectionPuces
-        titre="Provenance"
-        options={optionsProvenance}
-        onBasculer={(v) => onPoser({ provenance: filtres.provenance === v ? null : v })}
+        titre="Fournisseur"
+        options={optionsFournisseurs}
+        onBasculer={(v) => onPoser({ fournisseur: filtres.fournisseur === v ? TOUS : v })}
       />
     </>
   );

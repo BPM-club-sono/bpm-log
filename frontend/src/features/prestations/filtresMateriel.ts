@@ -1,14 +1,16 @@
+import { chezFournisseur, type Fourni } from "@/features/catalog/filtreFournisseur";
 import type { FiltreCategorie } from "@/features/catalog/filtreParc";
 import type { Allocation, Categorie } from "@/lib/types";
 import type { Noeud } from "./arbrePresta";
 import { estHs, STATUT_BLOQUANT } from "./presta";
 import { categorieNoeud, cleUnite, dansCategorie, type LigneParc } from "./rechercheMateriel";
 
-/** Les choix du menu. Les états se cumulent ; une seule provenance à la fois. */
+/** Les choix du menu. Les états se cumulent ; un seul fournisseur à la fois. */
 export interface FiltresMateriel<E extends string = string> {
   categorie: FiltreCategorie;
   etats: E[];
-  provenance: string | null;
+  /** Voir filtreFournisseur. */
+  fournisseur: string;
 }
 
 export interface Choix<E extends string = string> {
@@ -36,9 +38,8 @@ export function dansEtatPresta(a: Allocation, etat: EtatPresta): boolean {
   }
 }
 
-/** « interne » ou l'id du loueur : les valeurs d'`optionsFiltre`. */
-export const provenanceDe = (a: Allocation) =>
-  a.equipment_externe ? String(a.fournisseur_id) : "interne";
+/** À qui est la ligne : rien = BPM. */
+export const fourniPar = (a: Allocation): Fourni => (a.equipment_externe ? a : {});
 
 /** Catégorie de chaque ligne ; un flight sans catégorie prend celle du gros de son contenu,
  *  comme dans la liste. */
@@ -67,7 +68,7 @@ export function gardePresta(
   return (a: Allocation) =>
     categorie(categorieDe(a)) &&
     f.etats.every((e) => dansEtatPresta(a, e)) &&
-    (f.provenance === null || provenanceDe(a) === f.provenance);
+    chezFournisseur(fourniPar(a), f.fournisseur);
 }
 
 // --- Dans le parc, depuis une prestation --------------------------------------
@@ -78,10 +79,8 @@ export const ETATS_PARC: Choix<EtatParc>[] = [
   { value: "absent", label: "Pas encore prévu" },
   { value: "present", label: "Déjà prévu" },
 ];
-export const PROVENANCES_PARC: Choix[] = [
-  { value: "interne", label: "Matériel BPM" },
-  { value: "loue", label: "Loué" },
-];
+
+export const fourniLigne = (l: LigneParc): Fourni => (l.kind === "modele" ? l.modele : l.objet);
 
 /** L'état de chaque ligne à un instant donné. */
 export type Photo = Map<string, Set<EtatParc>>;
@@ -110,12 +109,10 @@ export function filtrerLignes(
   photo: Photo,
 ): LigneParc[] {
   const categorie = dansCategorie(cats, f.categorie);
-  return lignes.filter((l) => {
-    const loue = l.kind === "modele" ? l.modele.fournisseur_id !== null : l.objet.externe;
-    return (
+  return lignes.filter(
+    (l) =>
       categorie(l.categorieId) &&
       f.etats.every((e) => photo.get(l.cle)?.has(e)) &&
-      (f.provenance === null || f.provenance === (loue ? "loue" : "interne"))
-    );
-  });
+      chezFournisseur(fourniLigne(l), f.fournisseur),
+  );
 }

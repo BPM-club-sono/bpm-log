@@ -17,7 +17,7 @@ import { lignesParc } from "./rechercheMateriel";
 const cat = (id: number, nom: string, parent_id: number | null = null) =>
   ({ id, nom, parent_id }) as Categorie;
 const CATS = [cat(1, "Son"), cat(2, "Lights"), cat(3, "Lyres", 2)];
-const AUCUN = { categorie: "toutes", etats: [], provenance: null } as const;
+const AUCUN = { categorie: "toutes", etats: [], fournisseur: "tous" } as const;
 
 describe("filtres de la liste d'une prestation", () => {
   // Un flight sans catégorie : deux lyres et un micro dedans. À côté, un micro loué.
@@ -49,12 +49,12 @@ describe("filtres de la liste d'une prestation", () => {
     expect([...r.ouvertsForces]).toEqual([1]);
   });
 
-  it("catégorie, état, provenance et recherche se cumulent", () => {
+  it("catégorie, état, fournisseur et recherche se cumulent", () => {
     expect(trouves({ etats: ["dehors"] })).toEqual([2]);
     expect(trouves({ etats: ["a-sortir"], categorie: 3 })).toEqual([3]);
-    expect(trouves({ provenance: "9" })).toEqual([5]);
-    expect(trouves({ provenance: "interne", categorie: 1 })).toEqual([4]);
-    expect(trouves({ provenance: "interne" }, "micro")).toEqual([4]);
+    expect(trouves({ fournisseur: "9" })).toEqual([5]);
+    expect(trouves({ fournisseur: "bpm", categorie: 1 })).toEqual([4]);
+    expect(trouves({ fournisseur: "bpm" }, "micro")).toEqual([4]);
   });
 });
 
@@ -90,9 +90,9 @@ describe("filtres du parc, depuis une prestation", () => {
     expect(noms({ etats: ["present"] })).toEqual(["F12", "M1"]);
     expect(noms({ etats: ["absent", "dispo"] })).toEqual(["F10", "M3"]);
   });
-  it("provenance et catégorie", () => {
-    expect(noms({ provenance: "loue" })).toEqual(["M3"]);
-    expect(noms({ categorie: 2, provenance: "interne" })).toEqual(["M1", "M2"]);
+  it("fournisseur et catégorie", () => {
+    expect(noms({ fournisseur: "9" })).toEqual(["M3"]);
+    expect(noms({ categorie: 2, fournisseur: "bpm" })).toEqual(["M1", "M2"]);
     expect(noms({ categorie: "aucune" })).toEqual(["F10", "F11", "F12"]);
   });
 });

@@ -1,57 +1,62 @@
 import type { Categorie, EquipmentListItem } from "@/lib/types";
 import { FeuilleFiltres, SectionPuces } from "@/shared/Filtres";
-import {
-  ETATS,
-  filtrerParc,
-  niveauxCategories,
-  type FiltreCategorie,
-  type FiltreEtat,
-  type Filtres,
-} from "./filtreParc";
+import { optionsFournisseur, TOUS } from "./filtreFournisseur";
+import { ETATS, filtrerParc, niveauxCategories, type FiltreEtat, type Filtres } from "./filtreParc";
 import { SectionCategories } from "./SectionCategories";
 
-/** Menu des filtres du Parc : ce qu'est le matériel, puis dans quel état il est. */
-export function MenuFiltres({
-  ouvert,
-  onFermer,
-  equipments,
-  categories,
-  filtres,
-  chargement,
-  onCategorie,
-  onEtats,
-  onEffacer,
-}: {
-  ouvert: boolean;
-  onFermer: () => void;
+interface MenuFiltresProps {
   equipments: EquipmentListItem[];
   categories: Categorie[];
   filtres: Filtres;
+  onPoser: (f: Partial<Filtres>) => void;
+}
+
+/** Menu des filtres du Parc : ce qu'est le matériel, son état, et à qui il est. */
+export function MenuFiltres({
+  ouvert,
+  onFermer,
+  nb,
+  chargement,
+  actif,
+  onEffacer,
+  ...props
+}: MenuFiltresProps & {
+  ouvert: boolean;
+  onFermer: () => void;
+  /** Combien passent les filtres. */
+  nb: number;
   chargement: boolean;
-  onCategorie: (c: FiltreCategorie) => void;
-  onEtats: (e: FiltreEtat[]) => void;
+  actif: boolean;
   onEffacer: () => void;
 }) {
-  const compter = (f: Partial<Filtres>) =>
-    filtrerParc(equipments, categories, { ...filtres, ...f }).length;
-  const total = compter({});
-  const sansCat = filtrerParc(equipments, categories, { ...filtres, categorie: "toutes" });
-
   return (
     <FeuilleFiltres
       ouverte={ouvert}
       titre="Filtrer le parc"
       onFermer={onFermer}
-      actif={filtres.categorie !== "toutes" || filtres.etats.length > 0}
+      actif={actif}
       onEffacer={onEffacer}
       voir={
         chargement
           ? "Voir la liste"
-          : total === 0
+          : nb === 0
             ? "Aucun équipement"
-            : `Voir ${total} équipement${total > 1 ? "s" : ""}`
+            : `Voir ${nb} équipement${nb > 1 ? "s" : ""}`
       }
     >
+      <Sections {...props} />
+    </FeuilleFiltres>
+  );
+}
+
+/** À part : ces comptes ne se font que feuille ouverte. */
+function Sections({ equipments, categories, filtres, onPoser }: MenuFiltresProps) {
+  const compter = (f: Partial<Filtres>) =>
+    filtrerParc(equipments, categories, { ...filtres, ...f }).length;
+  const sansCat = filtrerParc(equipments, categories, { ...filtres, categorie: "toutes" });
+
+  return (
+    <>
       <SectionCategories
         niveaux={niveauxCategories(categories, equipments, sansCat, filtres.categorie)}
         sansCategorie={
@@ -60,7 +65,7 @@ export function MenuFiltres({
             : null
         }
         valeur={filtres.categorie}
-        onChange={onCategorie}
+        onChange={(categorie) => onPoser({ categorie })}
       />
       <SectionPuces
         titre="État"
@@ -77,12 +82,21 @@ export function MenuFiltres({
                 : compter({ etats: active ? filtres.etats : [...filtres.etats, value] }),
           };
         })}
-        onBasculer={(v) => onEtats(basculer(filtres.etats, v))}
+        onBasculer={(v) => onPoser({ etats: basculer(filtres.etats, v) })}
       />
-    </FeuilleFiltres>
+      <SectionPuces
+        titre="Fournisseur"
+        options={optionsFournisseur(equipments).map((o) => ({
+          ...o,
+          active: filtres.fournisseur === o.value,
+          nb: compter({ fournisseur: o.value }),
+        }))}
+        onBasculer={(v) => onPoser({ fournisseur: filtres.fournisseur === v ? TOUS : v })}
+      />
+    </>
   );
 }
 
-function basculer<T>(liste: T[], v: T): T[] {
+function basculer(liste: FiltreEtat[], v: FiltreEtat): FiltreEtat[] {
   return liste.includes(v) ? liste.filter((x) => x !== v) : [...liste, v];
 }

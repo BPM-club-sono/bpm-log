@@ -70,7 +70,7 @@ test("filtrer par catégorie : le menu ajoute les sous-catégories, y compris ho
   await expect(ligne(pont.nom)).toBeVisible();
   await expect(ligne(caisson.nom)).toHaveCount(0);
   // Refermer la sous-catégorie dans le menu remonte d'un niveau.
-  await page.getByRole("button", { name: "Filtrer, 1 filtre actif" }).click();
+  await page.getByRole("button", { name: "Filtrer, 2 filtres actifs" }).click();
   await puce("Prolyte").click();
   await menu.getByRole("button", { name: "Fermer" }).click();
   await expect(ligne(plateau.nom)).toBeVisible();
@@ -104,11 +104,47 @@ test("les états se cumulent avec la catégorie, « Tout effacer » rend tout le
   await expect(ligne(enPanne.nom)).toBeVisible();
   await expect(ligne(sain.nom)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Filtrer, 2 filtres actifs" }).click();
+  await page.getByRole("button", { name: "Filtrer, 3 filtres actifs" }).click();
   await menu.getByRole("button", { name: "Tout effacer" }).click();
   await page.keyboard.press("Escape");
   await expect(ligne(sain.nom)).toBeVisible();
-  await expect(page).toHaveURL(/\/inventaire$/);
+  await expect(page.getByRole("button", { name: /^Retirer le filtre/ })).toHaveCount(0);
+});
+
+test("fournisseur : BPM d'office, la recherche signale le loué", async ({ page, api }) => {
+  const s = randomUUID().slice(0, 6);
+  const loueur = `Loueur ${s}`;
+  const bpm = await creerEquipement(api, `Kara ${s}`);
+  const loue = await creerEquipement(api, `Kara ${s} loc`, {
+    externe: true,
+    fournisseur_nom: loueur,
+  });
+
+  await page.goto("/inventaire");
+  const ligne = (nom: string) => page.getByRole("link", { name: new RegExp(nom) });
+  const menu = page.getByRole("dialog", { name: "Filtrer le parc" });
+  await expect(page.getByRole("button", { name: "Retirer le filtre BPM" })).toBeVisible();
+  await expect(ligne(bpm.nom)).toBeVisible();
+  await expect(ligne(loue.nom)).toHaveCount(0);
+
+  await page.getByPlaceholder("Nom, code-barres ou modèle…").fill(`Kara ${s}`);
+  await page.getByRole("button", { name: "1 résultat chez un autre fournisseur" }).click();
+  await expect(ligne(loue.nom)).toBeVisible();
+  await expect(ligne(bpm.nom)).toBeVisible();
+
+  await page.getByRole("button", { name: "Filtrer" }).click();
+  await expect(menu.getByRole("button", { name: /^Loué/ })).toHaveCount(0);
+  await menu.getByRole("button", { name: loueur }).click();
+  await menu.getByRole("button", { name: "Voir 1 équipement" }).click();
+  await expect(ligne(loue.nom)).toBeVisible();
+  await expect(ligne(bpm.nom)).toHaveCount(0);
+
+  // Le choix survit au retour d'une fiche.
+  await ligne(loue.nom).click();
+  await expect(page).toHaveURL(/\/inventaire\/\d+$/);
+  await page.goBack();
+  await expect(page.getByRole("button", { name: `Retirer le filtre ${loueur}` })).toBeVisible();
+  await expect(ligne(bpm.nom)).toHaveCount(0);
 });
 
 test("stock bas : de l'accueil au matériel, puis retour à tout le parc", async ({ page, api }) => {

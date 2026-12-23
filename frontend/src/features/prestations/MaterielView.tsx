@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { optionsFournisseur, TOUS } from "@/features/catalog/filtreFournisseur";
 import { cheminDe } from "@/lib/categories";
 import { quantitatifsParmi } from "@/lib/equipmentMirror";
 import type { Allocation, PrestationDetail } from "@/lib/types";
@@ -14,10 +15,11 @@ import { ArbrePresta, type ArbrePrestaProps, type Flight, type Pile } from "./Ar
 import { allocsDe, arbrePresta, indexDescendants } from "./arbrePresta";
 import { BarreMateriel } from "./BarreMateriel";
 import { HorsLigne, ParcInjoignable } from "./EtatsParc";
-import { filtrerPresta, optionsFiltre } from "./filtrePresta";
+import { filtrerPresta } from "./filtrePresta";
 import {
   categoriesDe,
   ETATS_PRESTA,
+  fourniPar,
   gardePresta,
   type EtatPresta,
   type FiltresMateriel,
@@ -69,13 +71,13 @@ export function MaterielView({
   const { toast } = useToast();
   const enLigne = useEnLigne();
   const cats = useCategories();
-  const provenances = optionsFiltre(allocsServeur)
-    .slice(1)
-    .map((o) => ({ value: o.valeur, label: o.libelle }));
+  const fournisseurs = optionsFournisseur(allocsServeur.map(fourniPar));
   const { filtres, actifs, poser, effacer } = useFiltresMateriel(
     ETATS_PRESTA,
-    provenances,
+    fournisseurs,
     cats ?? [],
+    // Une prestation montre tout ce qui est prévu, loué compris.
+    TOUS,
   );
   const [menu, setMenu] = useState(false);
   const { parc: parcServeur, echec, charger, relire } = useParc(detail.id, editable && enLigne);
@@ -372,7 +374,7 @@ export function MaterielView({
         cats={cats ?? []}
         filtres={filtres}
         etats={ETATS_PRESTA}
-        provenances={provenances}
+        fournisseurs={fournisseurs}
         tout={rangeables(prevus)}
         avec={(f) => rangeables(selon(f).trouves)}
         onPoser={poser}

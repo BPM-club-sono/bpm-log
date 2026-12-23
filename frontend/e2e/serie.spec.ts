@@ -92,7 +92,7 @@ test("Parc : série externe de 2 sans modèle", async ({ page, api }) => {
     label: fournisseur.nom,
   });
   await page.getByRole("button", { name: "Créer l'équipement" }).click();
-  await expect(page).toHaveURL(/\/inventaire$/);
+  await expect(page).toHaveURL(/\/inventaire\?fournisseur=tous$/);
   await expect(page.getByText("2 équipements créés")).toBeVisible();
   for (const k of [1, 2]) {
     await expect(page.getByText(`${base} ${k}`, { exact: true })).toBeVisible();

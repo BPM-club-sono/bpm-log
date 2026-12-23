@@ -7,9 +7,16 @@ Session non commitée (rollback en teardown).
 import uuid
 from datetime import UTC, datetime
 
-from conftest import make_equipment
+from conftest import make_equipment, surcharger_app
 
-from app.models import AllocationPresta, Equipment, EquipmentLocation, Fournisseur, Prestation
+from app.models import (
+    AllocationPresta,
+    Equipment,
+    EquipmentLocation,
+    Fournisseur,
+    Membre,
+    Prestation,
+)
 from app.models.enums import StatutAllocation, StatutPrestation, TypePrestation
 from app.routers.prestations import _location_map
 from app.routers.sync import _apply_presta_check
@@ -37,6 +44,24 @@ async def test_location_map_lie_equipement_a_son_prestataire(db_session):
 
     assert loc_map.get(loue.id) == (fournisseur.id, "Trocadéro", None)
     assert bpm.id not in loc_map  # matériel BPM : pas de prestataire
+
+
+async def test_la_liste_du_parc_dit_a_qui_est_le_materiel(client, db_session, membre_id):
+    session = db_session
+    fournisseur = Fournisseur(nom="Loueur du parc")
+    session.add(fournisseur)
+    await session.flush()
+    loue = await _mk_eq(session, "Pont loué")
+    session.add(EquipmentLocation(equipment_id=loue.id, fournisseur_id=fournisseur.id))
+    bpm = await _mk_eq(session, "Pont BPM")
+    await session.flush()
+
+    with surcharger_app(session, await session.get(Membre, membre_id)):
+        items = (await client.get("/api/equipments")).json()
+    lu = {e["id"]: (e["externe"], e["fournisseur_id"], e["fournisseur_nom"]) for e in items}
+
+    assert lu[loue.id] == (True, fournisseur.id, "Loueur du parc")
+    assert lu[bpm.id] == (False, None, None)
 
 
 def _check(presta: Prestation, eq: Equipment, sens: str) -> SyncItemIn:

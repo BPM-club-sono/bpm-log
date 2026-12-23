@@ -184,6 +184,9 @@ class EquipmentListItem(BaseModel):
     statut_actuel: StatutEquipment
     photo_url: str | None
     externe: bool
+    # None = matériel BPM.
+    fournisseur_id: int | None = None
+    fournisseur_nom: str | None = None
     archive: bool = False
     # None = une unité ; sinon l'équipement se compte.
     quantite: QuantiteRead | None = None

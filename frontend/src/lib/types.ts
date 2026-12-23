@@ -282,6 +282,9 @@ export interface EquipmentListItem {
   statut_actuel: StatutEquipment;
   photo_url: string | null;
   externe: boolean;
+  /** Null = matériel BPM. */
+  fournisseur_id?: number | null;
+  fournisseur_nom?: string | null;
   archive?: boolean;
   quantite: Quantite | null;
   /** Avec `?pour_presta=` : prestation aux dates chevauchantes qui tient l'unité. */

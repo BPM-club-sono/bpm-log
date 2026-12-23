@@ -9,14 +9,9 @@ import { BoutonFiltres, FiltresActifs, type FiltreActif } from "@/shared/Filtres
 import { Squelette } from "@/shared/Squelette";
 import { SearchInput } from "@/shared/SearchInput";
 import { EquipmentRow } from "@/features/equipment/EquipmentRow";
-import {
-  ETATS,
-  filtrerParc,
-  lireCategorie,
-  lireEtats,
-  type FiltreCategorie,
-  type FiltreEtat,
-} from "./filtreParc";
+import { AutresFournisseurs } from "./AutresFournisseurs";
+import { BPM, lireFournisseur, optionsFournisseur, TOUS } from "./filtreFournisseur";
+import { ETATS, filtrerParc, lireCategorie, lireEtats, type Filtres } from "./filtreParc";
 import { MenuFiltres } from "./MenuFiltres";
 
 export function CatalogPage() {
@@ -33,6 +28,8 @@ export function CatalogPage() {
   const categorie = lireCategorie(params.get("categorie"));
   const etatParam = params.get("etat");
   const etats = useMemo(() => lireEtats(etatParam), [etatParam]);
+  // Le matériel de BPM d'abord : la moitié du parc peut être louée.
+  const fournisseur = lireFournisseur(params.get("fournisseur"), BPM);
   const archived = etats.includes("archives");
   const [menuOuvert, setMenuOuvert] = useState(false);
 
@@ -80,27 +77,45 @@ export function CatalogPage() {
   const modeleParam = params.get("modele");
   useEffect(() => {
     if (!modeleParam || loading) return;
-    const nom = equipments.find((e) => String(e.modele_id) === modeleParam)?.modele_nom;
+    const unites = equipments.filter((e) => String(e.modele_id) === modeleParam);
+    const nom = unites[0]?.modele_nom;
     if (nom) setQuery(nom);
     const next = new URLSearchParams(params);
+    // Des unités louées : le filtre BPM les cacherait.
+    if (unites.some((e) => e.externe)) next.set("fournisseur", TOUS);
     next.delete("modele");
     setParams(next, { replace: true });
   }, [modeleParam, loading, equipments, params, setParams]);
 
-  function poser(filtres: { categorie?: FiltreCategorie; etats?: FiltreEtat[] }) {
+  function poser(filtres: Partial<Filtres>) {
     const next = new URLSearchParams(params);
     const ecrire = (cle: string, valeur: string) =>
       valeur ? next.set(cle, valeur) : next.delete(cle);
     if (filtres.categorie !== undefined)
       ecrire("categorie", filtres.categorie === "toutes" ? "" : String(filtres.categorie));
     if (filtres.etats) ecrire("etat", filtres.etats.join(","));
+    if (filtres.fournisseur !== undefined)
+      ecrire("fournisseur", filtres.fournisseur === BPM ? "" : filtres.fournisseur);
     setParams(next, { replace: true });
   }
 
-  const filtres = useMemo(() => ({ categorie, etats, q: query }), [categorie, etats, query]);
+  const effacer = () => poser({ categorie: "toutes", etats: [], fournisseur: TOUS });
+
+  const filtres = useMemo(
+    () => ({ categorie, etats, fournisseur, q: query }),
+    [categorie, etats, fournisseur, query],
+  );
   const filtered = useMemo(
     () => filtrerParc(equipments, categories, filtres),
     [equipments, categories, filtres],
+  );
+  const ailleurs = useMemo(
+    () =>
+      query.trim() && fournisseur !== TOUS
+        ? filtrerParc(equipments, categories, { ...filtres, fournisseur: TOUS }).length -
+          filtered.length
+        : 0,
+    [query, fournisseur, equipments, categories, filtres, filtered],
   );
   const actifs: FiltreActif[] = [
     ...(categorie === "toutes"
@@ -120,6 +135,17 @@ export function CatalogPage() {
       label: e.label,
       retirer: () => poser({ etats: etats.filter((x) => x !== e.value) }),
     })),
+    ...(fournisseur === TOUS
+      ? []
+      : [
+          {
+            cle: "fournisseur",
+            label:
+              optionsFournisseur(equipments).find((o) => o.value === fournisseur)?.label ??
+              "Fournisseur",
+            retirer: () => poser({ fournisseur: TOUS }),
+          },
+        ]),
   ];
 
   return (
@@ -172,9 +198,10 @@ export function CatalogPage() {
         categories={categories}
         filtres={filtres}
         chargement={loading}
-        onCategorie={(c) => poser({ categorie: c })}
-        onEtats={(e) => poser({ etats: e })}
-        onEffacer={() => poser({ categorie: "toutes", etats: [] })}
+        nb={filtered.length}
+        actif={actifs.length > 0}
+        onPoser={poser}
+        onEffacer={effacer}
       />
 
       {loading && equipments.length === 0 && <Squelette vignette />}
@@ -187,10 +214,11 @@ export function CatalogPage() {
         <div className="flex flex-col items-center gap-2 py-12 text-fg-muted">
           <Icon name="inventory_2" className="text-4xl" />
           <p className="text-sm">Aucun équipement trouvé.</p>
-          {actifs.length > 0 && (
+          <AutresFournisseurs nb={ailleurs} onVoir={() => poser({ fournisseur: TOUS })} />
+          {actifs.length > 0 && ailleurs === 0 && (
             <button
               type="button"
-              onClick={() => poser({ categorie: "toutes", etats: [] })}
+              onClick={effacer}
               className="h-11 text-sm font-medium text-accent-fg"
             >
               Effacer les filtres
@@ -207,6 +235,9 @@ export function CatalogPage() {
         </ul>
       )}
 
+      {!loading && !error && filtered.length > 0 && (
+        <AutresFournisseurs nb={ailleurs} onVoir={() => poser({ fournisseur: TOUS })} />
+      )}
     </div>
   );
 }

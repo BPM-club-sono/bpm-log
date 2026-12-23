@@ -1,18 +1,15 @@
 import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useAuth } from "@/app/AuthContext";
+import { AutresFournisseurs } from "@/features/catalog/AutresFournisseurs";
+import { BPM, optionsFournisseur, TOUS } from "@/features/catalog/filtreFournisseur";
 import type { Allocation } from "@/lib/types";
 import { useEnLigne } from "@/lib/useEnLigne";
 import { Entete } from "@/shared/Entete";
 import { Squelette } from "@/shared/Squelette";
 import { BarreMateriel } from "./BarreMateriel";
 import { HorsLigne, ParcInjoignable } from "./EtatsParc";
-import {
-  ETATS_PARC,
-  filtrerLignes,
-  photographier,
-  PROVENANCES_PARC,
-} from "./filtresMateriel";
+import { ETATS_PARC, filtrerLignes, fourniLigne, photographier } from "./filtresMateriel";
 import { MenuMateriel } from "./MenuMateriel";
 import { NouvelleFiche } from "./NouvelleFiche";
 import { ParcListe } from "./ParcListe";
@@ -66,17 +63,19 @@ function ParcEntier({
   const enLigne = useEnLigne();
   const cats = useCategories();
   const { parc, echec, charger, relire } = useParc(prestaId, enLigne);
+  const lignes = useMemo(() => (parc ? lignesParc(parc.modeles, parc.fiches) : []), [parc]);
+  const fournisseurs = optionsFournisseur(lignes.map(fourniLigne));
   const { filtres, actifs, poser, effacer } = useFiltresMateriel(
     ETATS_PARC,
-    PROVENANCES_PARC,
+    fournisseurs,
     cats ?? [],
+    BPM,
   );
   const [menu, setMenu] = useState(false);
   const [saisie, setSaisie] = useState("");
   const q = saisie.trim();
   const entreeCode = useEntreeCode(prestaId, allocs, () => Promise.all([onReload(), charger()]));
 
-  const lignes = useMemo(() => (parc ? lignesParc(parc.modeles, parc.fiches) : []), [parc]);
   // « Disponible » ou « Pas encore prévu » se jugent quand on filtre ou qu'on cherche. Sinon
   // la ligne qu'on vient d'ajouter disparaîtrait sous le doigt.
   const moment = `${JSON.stringify(filtres)}|${q}|${menu}|${parc !== null}`;
@@ -92,6 +91,10 @@ function ParcEntier({
     filtrerLignes(cherchees ?? [], f, cats ?? [], photo.etats).map((l) => ({
       categorie_id: l.categorieId,
     }));
+  const ailleurs =
+    q && filtres.fournisseur !== TOUS
+      ? rangeables({ ...filtres, fournisseur: TOUS }).length - rangeables(filtres).length
+      : 0;
   const groupes =
     cherchees &&
     grouper(
@@ -118,7 +121,7 @@ function ParcEntier({
         cats={cats ?? []}
         filtres={filtres}
         etats={ETATS_PARC}
-        provenances={PROVENANCES_PARC}
+        fournisseurs={fournisseurs}
         tout={(cherchees ?? []).map((l) => ({ categorie_id: l.categorieId }))}
         avec={rangeables}
         onPoser={poser}
@@ -130,7 +133,7 @@ function ParcEntier({
         <div className="py-4 text-center text-sm text-fg-muted">
           {q ? `Rien au parc pour « ${q} »` : actifs.length > 0 ? "Rien au parc" : "Le parc est vide"}
           {actifs.length > 0 && " avec ces filtres"}.
-          {actifs.length > 0 && (
+          {actifs.length > 0 && ailleurs === 0 && (
             <button
               type="button"
               onClick={effacer}
@@ -139,6 +142,9 @@ function ParcEntier({
               Effacer les filtres
             </button>
           )}
+          <div>
+            <AutresFournisseurs nb={ailleurs} onVoir={() => poser({ fournisseur: TOUS })} />
+          </div>
         </div>
       )}
       {groupes?.map((g) => (
@@ -152,6 +158,9 @@ function ParcEntier({
           />
         </section>
       ))}
+      {!!groupes?.length && (
+        <AutresFournisseurs nb={ailleurs} onVoir={() => poser({ fournisseur: TOUS })} />
+      )}
       <NouvelleFiche
         prestaId={prestaId}
         q={q}

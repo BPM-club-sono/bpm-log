@@ -464,8 +464,15 @@ async def list_equipments(
     eq_nom_map = {i: n for i, n in eq_rows}
     compte_map = {q.equipment_id: q for q in (await db.scalars(select(EquipmentQuantite))).all()}
     actuelles = await quantites.actuelles(db)
-    loc_ids = {
-        eid for (eid,) in (await db.execute(select(EquipmentLocation.equipment_id))).all()
+    loc_map = {
+        eid: (fid, nom)
+        for eid, fid, nom in (
+            await db.execute(
+                select(EquipmentLocation.equipment_id, Fournisseur.id, Fournisseur.nom).join(
+                    Fournisseur, Fournisseur.id == EquipmentLocation.fournisseur_id
+                )
+            )
+        ).all()
     }
     occupation_map: dict[int, tuple[int, str]] = {}
     if pour_presta is not None:
@@ -476,7 +483,8 @@ async def list_equipments(
 
     items: list[EquipmentListItem] = []
     for eq in equipments:
-        is_externe = eq.id in loc_ids
+        fournisseur = loc_map.get(eq.id)
+        is_externe = fournisseur is not None
 
         if externe is not None and is_externe != externe:
             continue
@@ -499,6 +507,8 @@ async def list_equipments(
                 statut_actuel=eq.statut_actuel,
                 photo_url=build_photo_url(eq.photo_chemin),
                 externe=is_externe,
+                fournisseur_id=fournisseur[0] if fournisseur else None,
+                fournisseur_nom=fournisseur[1] if fournisseur else None,
                 archive=eq.archive,
                 quantite=(
                     quantites.lire(compte, actuelles[eq.id])

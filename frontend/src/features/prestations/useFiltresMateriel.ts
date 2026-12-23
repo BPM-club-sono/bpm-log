@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
+import { lireFournisseur, TOUS } from "@/features/catalog/filtreFournisseur";
 import { lireCategorie } from "@/features/catalog/filtreParc";
 import type { Categorie } from "@/lib/types";
 import type { FiltreActif } from "@/shared/Filtres";
@@ -8,21 +9,24 @@ import type { Choix, FiltresMateriel } from "./filtresMateriel";
 /** Filtres gardés dans l'URL : revenir d'une fiche les retrouve. */
 export function useFiltresMateriel<E extends string>(
   etatsConnus: Choix<E>[],
-  provenances: Choix[],
+  fournisseurs: Choix[],
   cats: Categorie[],
+  /** Fournisseur choisi d'office. */
+  defaut: string,
 ) {
   const [params, setParams] = useSearchParams();
-  const [categorie, etat, provenance] = ["categorie", "etat", "provenance"].map((c) =>
+  const [categorie, etat, demande] = ["categorie", "etat", "fournisseur"].map((c) =>
     params.get(c),
   );
+  const fournisseur = lireFournisseur(demande, defaut);
   const filtres = useMemo<FiltresMateriel<E>>(() => {
     const demandes = (etat ?? "").split(",");
     return {
       categorie: lireCategorie(categorie),
       etats: etatsConnus.filter((e) => demandes.includes(e.value)).map((e) => e.value),
-      provenance,
+      fournisseur,
     };
-  }, [categorie, etat, provenance, etatsConnus]);
+  }, [categorie, etat, fournisseur, etatsConnus]);
 
   function poser(f: Partial<FiltresMateriel<E>>) {
     const next = new URLSearchParams(params);
@@ -31,7 +35,9 @@ export function useFiltresMateriel<E extends string>(
       ecrire("categorie", f.categorie === "toutes" ? null : String(f.categorie));
     }
     if (f.etats) ecrire("etat", f.etats.join(","));
-    if (f.provenance !== undefined) ecrire("provenance", f.provenance);
+    if (f.fournisseur !== undefined) {
+      ecrire("fournisseur", f.fournisseur === defaut ? null : f.fournisseur);
+    }
     setParams(next, { replace: true });
   }
 
@@ -53,17 +59,17 @@ export function useFiltresMateriel<E extends string>(
       retirer: () => poser({ etats: filtres.etats.filter((x) => x !== e.value) }),
     });
   }
-  if (filtres.provenance !== null) {
+  if (filtres.fournisseur !== TOUS) {
     actifs.push({
-      cle: "provenance",
-      label: provenances.find((p) => p.value === filtres.provenance)?.label ?? "Provenance",
-      retirer: () => poser({ provenance: null }),
+      cle: "fournisseur",
+      label: fournisseurs.find((f) => f.value === filtres.fournisseur)?.label ?? "Fournisseur",
+      retirer: () => poser({ fournisseur: TOUS }),
     });
   }
   return {
     filtres,
     actifs,
     poser,
-    effacer: () => poser({ categorie: "toutes", etats: [], provenance: null }),
+    effacer: () => poser({ categorie: "toutes", etats: [], fournisseur: TOUS }),
   };
 }

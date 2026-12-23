@@ -48,7 +48,8 @@ export function EquipmentCreatePage() {
                 modeleParam && String(res.modele_id) === modeleParam
                   ? `/modeles/${modeleParam}`
                   : res.modele_id == null
-                    ? "/inventaire"
+                    ? // Une série sans modèle est souvent louée : le filtre BPM la cacherait.
+                      "/inventaire?fournisseur=tous"
                     : `/inventaire?modele=${res.modele_id}`,
               );
             } else {

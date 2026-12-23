@@ -1,21 +1,23 @@
 import { ancetres, cheminDe, descendantsIds, enfants } from "@/lib/categories";
 import { correspond } from "@/lib/recherche";
 import type { Categorie, EquipmentListItem } from "@/lib/types";
+import { chezFournisseur } from "./filtreFournisseur";
 
-/** Filtres du Parc : ce qu'est le matériel (sa catégorie), et dans quel état il est.
- *  Les états se cumulent : « En panne » et « Loué » donne le loué en panne. */
+/** Filtres du Parc : ce qu'est le matériel (sa catégorie), dans quel état il est, et à qui il
+ *  est. Les états se cumulent. */
 export type FiltreCategorie = "toutes" | "aucune" | number;
-export type FiltreEtat = "panne" | "loue" | "stock-bas" | "incomplet" | "archives";
+export type FiltreEtat = "panne" | "stock-bas" | "incomplet" | "archives";
 
 export interface Filtres {
   categorie: FiltreCategorie;
   etats: FiltreEtat[];
+  /** Voir filtreFournisseur. */
+  fournisseur: string;
   q: string;
 }
 
 export const ETATS: { value: FiltreEtat; label: string }[] = [
   { value: "panne", label: "En panne" },
-  { value: "loue", label: "Loué" },
   { value: "stock-bas", label: "Stock bas" },
   { value: "incomplet", label: "Il en manque" },
   { value: "archives", label: "Archives" },
@@ -27,7 +29,7 @@ export function lireCategorie(v: string | null): FiltreCategorie {
   return v && Number.isInteger(n) ? n : "toutes";
 }
 
-/** `?etat=panne,loue` ; ce qui est inconnu est ignoré. */
+/** `?etat=panne,stock-bas` ; ce qui est inconnu est ignoré. */
 export function lireEtats(v: string | null): FiltreEtat[] {
   const demandes = (v ?? "").split(",");
   return ETATS.filter((e) => demandes.includes(e.value)).map((e) => e.value);
@@ -37,8 +39,6 @@ function dansEtat(e: EquipmentListItem, etat: FiltreEtat): boolean {
   switch (etat) {
     case "panne":
       return e.statut_actuel === "En_Panne" || e.statut_actuel === "En_Reparation";
-    case "loue":
-      return e.externe;
     case "stock-bas":
       return !!e.quantite?.stock_bas;
     case "incomplet":
@@ -61,6 +61,7 @@ export function filtrerParc(
   return items.filter((e) => {
     if (f.categorie === "aucune" && e.categorie_id !== null) return false;
     if (ids && (e.categorie_id === null || !ids.has(e.categorie_id))) return false;
+    if (!chezFournisseur(e, f.fournisseur)) return false;
     if (!f.etats.every((etat) => dansEtat(e, etat))) return false;
     const chemin = e.categorie_id !== null ? chemins.get(e.categorie_id) : null;
     return correspond(
