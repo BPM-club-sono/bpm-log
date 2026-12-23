@@ -103,7 +103,9 @@ La version testée séparait la liste et l'ajout. À l'usage, on venait surtout 
 - **Une recherche, deux réponses** : « Dans la prestation », puis « À ajouter depuis le parc ». On dose sur les deux, et ce qu'on ajoute garde sa place jusqu'à la recherche suivante.
 - **La liste est rangée par catégorie**, avec le nombre d'objets ; un flight va avec le gros de son contenu.
 - **Filtre et « + » placés comme au Parc.** Le « + » ouvre tout le parc à parcourir ; une coche marque ce qui est déjà pris.
-- Un filtre actif dit toujours combien d'objets il masque.
+- **Le même menu de filtres qu'au Parc**, avec les questions de l'écran. Sur la liste : HS, pas encore sorti, dehors, et le loueur. À l'ajout : disponible, pas encore prévu, déjà prévu, BPM ou loué. Tout se cumule, et une option qui ne trierait rien n'est pas proposée.
+- Un filtre actif se lit et se retire sur la page. La liste dit aussi combien d'objets il masque.
+- À l'ajout, « disponible » se juge quand on filtre ou qu'on cherche : la ligne qu'on vient d'ajouter ne disparaît pas sous le doigt.
 
 ### Limites
 

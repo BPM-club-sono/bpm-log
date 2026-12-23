@@ -5,7 +5,7 @@ import { mergeEquipments, replaceEquipments } from "@/lib/equipmentMirror";
 import type { Categorie, EquipmentListItem } from "@/lib/types";
 import { useAuth } from "@/app/AuthContext";
 import { Icon } from "@/shared/Icon";
-import { Puce, Puces } from "@/shared/Puce";
+import { BoutonFiltres, FiltresActifs, type FiltreActif } from "@/shared/Filtres";
 import { Squelette } from "@/shared/Squelette";
 import { SearchInput } from "@/shared/SearchInput";
 import { EquipmentRow } from "@/features/equipment/EquipmentRow";
@@ -102,8 +102,7 @@ export function CatalogPage() {
     () => filtrerParc(equipments, categories, filtres),
     [equipments, categories, filtres],
   );
-  // Ce qui est actif reste visible sur la page et s'y retire d'un toucher.
-  const actifs = [
+  const actifs: FiltreActif[] = [
     ...(categorie === "toutes"
       ? []
       : [
@@ -117,7 +116,7 @@ export function CatalogPage() {
           },
         ]),
     ...ETATS.filter((e) => etats.includes(e.value)).map((e) => ({
-      cle: e.value as string,
+      cle: e.value,
       label: e.label,
       retirer: () => poser({ etats: etats.filter((x) => x !== e.value) }),
     })),
@@ -161,49 +160,10 @@ export function CatalogPage() {
           placeholder="Nom, code-barres ou modèle…"
           className="min-w-0 flex-1"
         />
-        <button
-          type="button"
-          aria-label={
-            actifs.length === 0
-              ? "Filtrer"
-              : `Filtrer, ${actifs.length} filtre${actifs.length > 1 ? "s actifs" : " actif"}`
-          }
-          title="Filtrer"
-          aria-haspopup="dialog"
-          onClick={() => setMenuOuvert(true)}
-          className={`relative flex h-11 w-11 flex-none items-center justify-center rounded-xl border transition-colors ${
-            actifs.length > 0
-              ? "border-accent-fg bg-accent-soft text-accent-fg"
-              : "border-line-strong hover:bg-surface-muted"
-          }`}
-        >
-          <Icon name="filter_list" className="text-2xl" />
-          {actifs.length > 0 && (
-            <span
-              aria-hidden
-              className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold tabular-nums text-accent-on"
-            >
-              {actifs.length}
-            </span>
-          )}
-        </button>
+        <BoutonFiltres nb={actifs.length} onClick={() => setMenuOuvert(true)} />
       </div>
 
-      {actifs.length > 0 && (
-        <Puces label="Filtres actifs">
-          {actifs.map((a) => (
-            <Puce
-              key={a.cle}
-              active
-              retirable
-              aria-label={`Retirer le filtre ${a.label}`}
-              onClick={a.retirer}
-            >
-              {a.label}
-            </Puce>
-          ))}
-        </Puces>
-      )}
+      <FiltresActifs actifs={actifs} />
 
       <MenuFiltres
         ouvert={menuOuvert}

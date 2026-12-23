@@ -165,8 +165,8 @@ export function ParcListe({
               {pris ??
                 (e.est_contenant
                   ? "Caisse, contenu inclus"
-                  : enNombre
-                    ? "En quantité"
+                  : e.quantite
+                    ? `${e.quantite.actuelle} ${e.quantite.unite ? `${e.quantite.unite} ` : ""}au parc`
                     : e.barcode_uid)}
             </span>
           </>
