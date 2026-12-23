@@ -64,7 +64,7 @@ export function QuantiteBlock({
   const reste = local.historique.length - lignes.length;
 
   return (
-    <section className="space-y-4 border-t border-line pt-5">
+    <section className="space-y-4">
       <h2 className="titre-section">Quantité</h2>
       <div className="flex items-center justify-between gap-4 py-2">
         <button
