@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/lib/api";
 import type { Modele, SerieCreee } from "@/lib/types";
 import { useToast } from "@/shared/Toast";
-import { Retour } from "@/shared/Retour";
+import { Entete } from "@/shared/Entete";
 import { EquipmentForm } from "./EquipmentForm";
 import { Squelette } from "@/shared/Squelette";
 
@@ -25,10 +25,14 @@ export function EquipmentCreatePage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <Retour to={modeleParam ? `/modeles/${modeleParam}` : "/inventaire"} label={modeleParam ? "Modèle" : "Parc"} />
-      </div>
-      <h1 className="titre-ecran">Nouvel équipement</h1>
+      <Entete
+        retour={
+          modeleParam
+            ? { to: `/modeles/${modeleParam}`, label: modele?.nom ?? "Modèle" }
+            : { to: "/inventaire", label: "Parc" }
+        }
+        titre="Nouvel équipement"
+      />
 
       {modele === undefined ? (
         <Squelette lignes={4} />

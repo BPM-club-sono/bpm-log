@@ -48,6 +48,8 @@ export interface EquipmentMirrorRow {
   barcode_uid: string;
   nom: string;
   statut_actuel: StatutEquipment;
+  /** La fiche se compte en quantité. Absent sinon. */
+  compte?: boolean;
   /** ISO 8601 — date du dernier rafraîchissement, pour diagnostic. */
   mirrored_at: string;
 }

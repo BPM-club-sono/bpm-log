@@ -85,6 +85,15 @@ textarea::placeholder {
     @apply flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-muted active:bg-surface-muted;
     outline-offset: -2px;
   }
+
+  /* Ligne de matériel d'une prestation : l'anneau de focus reste dans la liste. */
+  .ligne-materiel {
+    @apply flex items-center;
+  }
+  .ligne-materiel > :is(a, button) {
+    @apply rounded-2xl hover:bg-surface-muted active:bg-surface-muted;
+    outline-offset: -2px;
+  }
 }
 
 /* Mouvement : distances et échelles à zéro si l'appareil le demande, les fondus restent. */
@@ -95,7 +104,8 @@ textarea::placeholder {
     --appui: 1;
     --coche: 1;
   }
-  .glisse {
+  .glisse,
+  .tourne {
     transition: none !important;
   }
   .animate-spin {
@@ -133,6 +143,10 @@ textarea::placeholder {
 
 .glisse {
   transition: transform var(--d-moyen) var(--courbe);
+}
+/* Chevron d'une ligne qui se déplie. */
+.tourne {
+  transition: transform var(--d-court) var(--courbe);
 }
 
 .touche > * {

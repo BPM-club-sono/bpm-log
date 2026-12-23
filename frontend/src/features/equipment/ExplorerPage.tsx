@@ -5,7 +5,8 @@ import { api } from "@/lib/api";
 import type { ContenuChild, Emplacement, EquipmentListItem } from "@/lib/types";
 import { useAuth } from "@/app/AuthContext";
 import { Icon } from "@/shared/Icon";
-import { Retour } from "@/shared/Retour";
+import { Entete } from "@/shared/Entete";
+import { LienBouton } from "@/shared/LienBouton";
 import { StatusBadge } from "@/shared/StatusBadge";
 import { Squelette } from "@/shared/Squelette";
 
@@ -139,19 +140,17 @@ export function ExplorerPage() {
 
   return (
     <div className="space-y-3">
-      <Retour to="/gestion" label="Gérer" />
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="titre-ecran">Rangement</h1>
-        {canManage && (
-          <Link
-            to="/emplacements"
-            className="appui inline-flex h-11 items-center gap-2 rounded-xl border border-line-strong px-3 text-sm font-semibold hover:bg-surface-muted"
-          >
-            <Icon name="edit" className="text-xl" />
-            Gérer les lieux
-          </Link>
-        )}
-      </header>
+      <Entete
+        retour={{ to: "/gestion", label: "Gérer" }}
+        titre="Rangement"
+        action={
+          canManage && (
+            <LienBouton to="/emplacements" icon="edit">
+              Gérer les lieux
+            </LienBouton>
+          )
+        }
+      />
 
       {/* Fil d'Ariane : remonter en tapant un segment. */}
       <nav className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-1 text-sm">

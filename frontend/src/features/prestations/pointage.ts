@@ -1,4 +1,4 @@
-import type { Allocation } from "@/lib/types";
+import type { Allocation, TypePrestation } from "@/lib/types";
 import { allocsDe, indexDescendants, type Noeud } from "./arbrePresta";
 import { codeExact } from "./filtrePresta";
 import { current, target, type ChecklistSens } from "./presta";
@@ -75,4 +75,21 @@ export function deltasFlight(noeud: Noeud, sens: ChecklistSens, annuler: boolean
     if (cur > 0) out.push({ alloc: l, delta: -cur });
   }
   return out;
+}
+
+/** Ce qui se pointe : une prestation interne ne reçoit et ne rend que le loué. */
+export const pointables = (allocs: Allocation[], type: TypePrestation): Allocation[] =>
+  type === "Interne" ? allocs.filter((a) => a.equipment_externe) : allocs;
+
+/** Avancement d'un pointage, en unités (« 8 sur 12 »). */
+export function avancement(
+  allocs: Allocation[],
+  type: TypePrestation,
+  sens: ChecklistSens,
+): { fait: number; total: number } {
+  const lignes = pointables(allocs, type);
+  return {
+    fait: lignes.reduce((s, a) => s + Math.min(current(a, sens), target(a, sens)), 0),
+    total: lignes.reduce((s, a) => s + target(a, sens), 0),
+  };
 }

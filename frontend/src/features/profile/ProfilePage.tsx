@@ -6,7 +6,7 @@ import { theme, useTheme, type ChoixTheme } from "@/lib/theme";
 import type { DashboardMode } from "@/lib/types";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
-import { Retour } from "@/shared/Retour";
+import { Entete } from "@/shared/Entete";
 
 const VIEW_MODES: {
   key: DashboardMode;
@@ -75,8 +75,7 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-6">
-      <Retour to="/" label="Accueil" />
-      <h1 className="titre-ecran">Mon compte</h1>
+      <Entete retour={{ to: "/", label: "Accueil" }} titre="Mon compte" />
       <dl className="divide-y divide-line rounded-2xl bg-surface shadow-card">
         <Row label="Nom" value={fullName} />
         <Row label="Email" value={user.email} />

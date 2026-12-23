@@ -133,6 +133,7 @@ export interface ModeleDispo {
   nom: string;
   nom_court?: string | null;
   marque: string | null;
+  categorie_id: number | null;
   /** Null = matériel BPM. */
   fournisseur_id: number | null;
   fournisseur_nom: string | null;
@@ -195,6 +196,8 @@ export interface Allocation {
   equipment_contenant_id?: number | null;
   /** Statut actuel de l'unité (signale une unité tombée en panne depuis). */
   equipment_statut?: StatutEquipment | null;
+  /** Absente des copies hors ligne d'avant décembre 2026. */
+  equipment_categorie_id?: number | null;
   /** Modèle de l'unité (regroupement par modèle dans la vue détail). */
   equipment_modele_id?: number | null;
   equipment_modele_nom?: string | null;

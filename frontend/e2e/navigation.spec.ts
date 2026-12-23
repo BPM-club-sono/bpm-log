@@ -75,13 +75,14 @@ test("pointage ouvert depuis le scanner, et retrouvé après rechargement hors l
 
   await page.goto("/scan");
   await page.getByRole("link", { name: `Pointer la sortie, ${nom}` }).click();
-  await expect(page.getByRole("heading", { name: nom })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pointer la sortie" })).toBeVisible();
+  await expect(page.getByRole("link", { name: nom })).toBeVisible();
   await expect(page).toHaveURL(/mode=sortie/);
   await expect(page.getByRole("textbox", { name: "Scanner ou chercher" })).toBeVisible();
 
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
-  await expect(page.getByRole("heading", { name: nom })).toBeVisible();
+  await expect(page.getByRole("link", { name: nom })).toBeVisible();
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Scanner ou chercher" })).toBeVisible();

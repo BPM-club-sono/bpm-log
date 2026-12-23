@@ -11,7 +11,7 @@
 
 import { api } from "./api";
 import { db, type EquipmentMirrorRow } from "./db";
-import type { EquipmentListItem, StatutEquipment } from "./types";
+import type { EquipmentListItem, Quantite, StatutEquipment } from "./types";
 
 /** Forme minimale acceptée en entrée : tout ce qui porte un code-barres. */
 export interface MirrorableEquipment {
@@ -19,6 +19,8 @@ export interface MirrorableEquipment {
   barcode_uid: string;
   nom: string;
   statut_actuel: StatutEquipment;
+  /** Présent quand la fiche se compte. */
+  quantite?: Quantite | null;
 }
 
 function toRows(items: MirrorableEquipment[]): EquipmentMirrorRow[] {
@@ -30,6 +32,7 @@ function toRows(items: MirrorableEquipment[]): EquipmentMirrorRow[] {
       barcode_uid: e.barcode_uid,
       nom: e.nom,
       statut_actuel: e.statut_actuel,
+      ...(e.quantite ? { compte: true } : {}),
       mirrored_at: now,
     }));
 }
@@ -90,5 +93,15 @@ export async function mirrorCount(): Promise<number> {
     return await db.equipments.count();
   } catch {
     return 0;
+  }
+}
+
+/** Parmi ces équipements, ceux qui se comptent en quantité. */
+export async function quantitatifsParmi(ids: number[]): Promise<Set<number>> {
+  try {
+    const rows = await db.equipments.bulkGet(ids);
+    return new Set(rows.flatMap((r) => (r?.compte ? [r.id] : [])));
+  } catch {
+    return new Set();
   }
 }

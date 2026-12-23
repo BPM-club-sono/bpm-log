@@ -73,6 +73,23 @@ async def _ligne(session, presta, modele, fournisseur_id=None):
     return next(r for r in rows if r.fournisseur_id == fournisseur_id)
 
 
+async def test_tous_les_modeles_et_categorie(db_session, staff):
+    s = db_session
+    cat = Categorie(nom=f"Lights {uuid.uuid4().hex[:6]}")
+    s.add(cat)
+    await s.flush()
+    ici, ailleurs = await _modele(s, categorie_id=cat.id), await _modele(s)
+    p = await _presta(s)
+    await make_equipment(s, "MH", modele_id=ici.id)
+    await ajouter_unite_modele(p.id, ici.id, ModeleStepIn(), s, staff)
+
+    # Sans recherche : seulement ce qui est alloué, sauf `tous`.
+    assert [r.modele_id for r in await list_modeles_presta(p.id, None, s, None)] == [ici.id]
+    tous = {r.modele_id: r for r in await list_modeles_presta(p.id, None, s, None, tous=True)}
+    assert tous[ici.id].categorie_id == cat.id and tous[ici.id].alloues == 1
+    assert tous[ailleurs.id].alloues == 0
+
+
 async def test_plus_moins_et_compteurs(db_session, staff):
     s = db_session
     m = await _modele(s)

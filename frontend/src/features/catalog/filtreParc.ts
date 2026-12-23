@@ -115,3 +115,30 @@ export function niveauxCategories(
     }))
     .filter((n) => n.choix.length > 0);
 }
+
+/** Puces à montrer. Sans choix : toutes les racines. Avec un choix : lui et ses
+ *  ancêtres (`lignee`, à retirer pour remonter), puis ce qui l'affine (ses
+ *  enfants, ou ses voisines quand il n'en a pas). Seules les catégories qui
+ *  contiennent du matériel apparaissent, la plus fournie d'abord. */
+export function pucesCategories(
+  cats: Categorie[],
+  items: Pick<EquipmentListItem, "categorie_id">[],
+  choisie: FiltreCategorie,
+): { lignee: Categorie[]; choix: Categorie[] } {
+  const nb = new Map<number, number>();
+  for (const e of items) {
+    if (e.categorie_id === null) continue;
+    for (const a of ancetres(cats, e.categorie_id)) nb.set(a.id, (nb.get(a.id) ?? 0) + 1);
+  }
+  const fournies = (parentId: number | null) =>
+    enfants(cats, parentId)
+      .filter((c) => nb.has(c.id))
+      .sort((a, b) => (nb.get(b.id) ?? 0) - (nb.get(a.id) ?? 0));
+
+  const lignee = typeof choisie === "number" ? ancetres(cats, choisie) : [];
+  const derniere = lignee.at(-1);
+  if (!derniere) return { lignee, choix: fournies(null) };
+  const dessous = fournies(derniere.id);
+  if (dessous.length > 0 || derniere.parent_id === null) return { lignee, choix: dessous };
+  return { lignee, choix: fournies(derniere.parent_id).filter((c) => c.id !== derniere.id) };
+}

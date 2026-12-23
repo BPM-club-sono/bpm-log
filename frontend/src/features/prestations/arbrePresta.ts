@@ -29,8 +29,15 @@ const comparer = (a: string, b: string) => a.localeCompare(b, "fr", { numeric: t
 
 const libelleAlloc = (a: Allocation) => a.equipment_nom ?? a.equipment_barcode ?? "";
 
+/** Clé de tri. Une unité seule se range au nom de son modèle, comme la pile qu'elle
+ *  devient à deux : ajouter ou retirer une unité ne fait pas sauter la ligne. */
 function libelleNoeud(n: Noeud): string {
-  return n.kind === "pile" ? n.nom : libelleAlloc(n.alloc);
+  if (n.kind === "pile") return n.nomCourt ?? n.nom;
+  const a = n.alloc;
+  if (n.kind === "ligne" && a.quantite === 1 && a.equipment_modele_id != null) {
+    return a.equipment_modele_nom_court ?? a.equipment_modele_nom ?? libelleAlloc(a);
+  }
+  return libelleAlloc(a);
 }
 
 /** Loueur d'une allocation : « bpm » pour le matériel interne, sinon le fournisseur. */

@@ -3,6 +3,7 @@ import { syncEngine } from "@/lib/syncEngine";
 import type { SyncQueueItem } from "@/lib/db";
 import { normaliser } from "@/lib/barcode";
 import { Button } from "@/shared/Button";
+import { Entete } from "@/shared/Entete";
 import { Icon } from "@/shared/Icon";
 import { Squelette } from "@/shared/Squelette";
 
@@ -52,23 +53,26 @@ export function ConflictsPage() {
     return <Squelette fiche />;
   }
 
+  const retour = { to: "/", label: "Accueil" };
   if (items.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 py-16 text-fg-muted">
-        <Icon name="task_alt" className="text-5xl text-success-fg" />
-        <p className="text-sm">Aucune action refusée.</p>
+      <div>
+        <Entete retour={retour} titre="Actions refusées" />
+        <div className="flex flex-col items-center gap-2 py-16 text-fg-muted">
+          <Icon name="task_alt" className="text-5xl text-success-fg" />
+          <p className="text-sm">Aucune action refusée.</p>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      <header>
-        <h1 className="titre-ecran">Actions refusées</h1>
+      <Entete retour={retour} titre="Actions refusées">
         <p className="text-sm text-fg-muted">
           Saisies hors ligne que le serveur n'a pas acceptées : corrige et réessaie, ou abandonne.
         </p>
-      </header>
+      </Entete>
 
       <ul className="space-y-3">
         {items.map((item) => (
@@ -105,7 +109,7 @@ export function ConflictsPage() {
                       [item.uuid_client]: e.target.value,
                     }))
                   }
-                  className="h-10 w-full rounded-lg border border-line-strong bg-surface px-3 font-mono text-base focus:border-accent-fg"
+                  className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 font-mono text-base focus:border-accent-fg"
                 />
               </div>
             )}

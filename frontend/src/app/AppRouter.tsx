@@ -63,6 +63,17 @@ const PrestationDetailPage = lazy(() =>
     default: m.PrestationDetailPage,
   })),
 );
+const PrestaCreatePage = lazy(() =>
+  import("@/features/prestations/PrestaFormPage").then((m) => ({
+    default: m.PrestaCreatePage,
+  })),
+);
+const PrestaEditPage = lazy(() =>
+  import("@/features/prestations/PrestaFormPage").then((m) => ({ default: m.PrestaEditPage })),
+);
+const AjoutPage = lazy(() =>
+  import("@/features/prestations/AjoutPage").then((m) => ({ default: m.AjoutPage })),
+);
 const EmplacementsPage = lazy(() =>
   import("@/features/emplacements/EmplacementsPage").then((m) => ({
     default: m.EmplacementsPage,
@@ -126,7 +137,10 @@ const router = createBrowserRouter([
           { path: "/pannes/:id", element: lazyRoute(<TicketDetailPage />) },
           { path: "/conflits", element: lazyRoute(<ConflictsPage />) },
           { path: "/prestations", element: lazyRoute(<PrestationsPage />) },
+          { path: "/prestations/nouvelle", element: lazyRoute(<PrestaCreatePage />) },
           { path: "/prestations/:id", element: lazyRoute(<PrestationDetailPage />) },
+          { path: "/prestations/:id/ajouter", element: lazyRoute(<AjoutPage />) },
+          { path: "/prestations/:id/modifier", element: lazyRoute(<PrestaEditPage />) },
           { path: "/emplacements", element: lazyRoute(<EmplacementsPage />) },
           { path: "/fournisseurs", element: lazyRoute(<FournisseursPage />) },
           { path: "/modeles", element: lazyRoute(<ModelesPage />) },

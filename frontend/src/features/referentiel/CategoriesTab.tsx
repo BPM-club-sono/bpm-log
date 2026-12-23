@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "@/lib/api";
 import { ancetres, enArbre, SEPARATEUR } from "@/lib/categories";
 import type { Categorie, ChampSpec, Modele } from "@/lib/types";
+import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { SearchInput } from "@/shared/SearchInput";
 import { CategorieForm } from "./CategorieForm";
@@ -109,12 +110,21 @@ export function CategoriesTab() {
         </div>
       )}
 
-      <SearchInput
-        value={query}
-        onChange={setQuery}
-        placeholder="Catégorie ou champ…"
-        aria-label="Rechercher une catégorie"
-      />
+      <div className="flex gap-2">
+        <SearchInput
+          className="flex-1"
+          value={query}
+          onChange={setQuery}
+          placeholder="Rechercher…"
+          aria-label="Rechercher une catégorie"
+        />
+        {canManage && !creating && (
+          <Button onClick={() => setCreating(true)} aria-label="Nouvelle catégorie">
+            <Icon name="add" className="text-xl" />
+            Nouvelle
+          </Button>
+        )}
+      </div>
 
       {loading && <Squelette />}
       {error && !loading && <p className="py-8 text-center text-sm text-danger-fg">{error}</p>}
@@ -126,7 +136,7 @@ export function CategoriesTab() {
       )}
 
       {!loading && !error && !vide && (
-        <ul className="divide-y divide-line">
+        <ul className="liste">
           {q
             ? resultats.map((c) => (
                 <CategorieRow
@@ -158,16 +168,6 @@ export function CategoriesTab() {
         </ul>
       )}
 
-      {canManage && !creating && (
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-on shadow-lg"
-          aria-label="Nouvelle catégorie"
-        >
-          <Icon name="add" className="text-2xl" />
-        </button>
-      )}
     </div>
   );
 }

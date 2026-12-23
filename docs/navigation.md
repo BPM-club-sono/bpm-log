@@ -12,7 +12,7 @@ Comment l'app est rangée, pourquoi, et comment ça a été vérifié (décembre
 | **Parc** | Liste, recherche, filtres, ajout ; et derrière **Gérer** : Étiquettes, Rangement, Lieux, Modèles, Catégories et champs, Connecteurs, Fournisseurs |
 | **Pannes** | Déclarer, ouvertes, sans responsable, par avancement |
 
-Les URL n'ont pas changé ; `/gestion` est la seule nouvelle. `shared/onglets.ts` dit à quel onglet appartient chaque écran.
+Les URL n'ont pas changé ; `/gestion`, `/prestations/nouvelle`, `/prestations/:id/ajouter` et `/prestations/:id/modifier` sont nouvelles. `shared/onglets.ts` dit à quel onglet appartient chaque écran.
 
 ## Les règles suivies
 
@@ -22,6 +22,7 @@ Les URL n'ont pas changé ; `/gestion` est la seule nouvelle. `shared/onglets.ts
 - **Trois niveaux au plus**, et chaque écran profond nomme son parent dans le lien de retour.
 - **Le fréquent à l'écran, le rare derrière une porte nommée** : la liste du matériel monte le plus haut possible, ce qui sert une fois par mois est dans Gérer.
 - **On filtre par ce qu'est l'objet** (Lights, Son, Structure › Prolyte…), jamais par la façon dont on le compte. Tout tient dans un menu ouvert par l'icône à droite de la recherche : choisir une catégorie y fait apparaître ses sous-catégories, l'état se cumule, et le bouton du bas dit combien de fiches restent. Sur la page, seuls les filtres actifs s'affichent, et se retirent d'un toucher.
+- **Un écran par tâche** : une prestation s'ouvre sur ses étapes, et chaque étape a son écran. Rien n'est verrouillé, seule la prochaine est signalée.
 - **L'exception ressort** : « Fonctionnel » n'a pas de badge dans les listes.
 
 Scanner est un écart assumé à la règle d'Apple « la barre sert à naviguer, pas à agir » : c'est un écran à part entière, et le geste le plus fréquent sur le terrain.
@@ -75,6 +76,34 @@ V4 posait quatre tuiles en haut du Parc (Rangement, Modèles, Étiquettes, Fiche
 - Après le test, l'affichage des filtres a changé et **n'a pas été retesté** : toutes les catégories sont visibles sur deux lignes, puis une seule ligne une fois le choix fait. Premier matériel à 248 px, 204 px avec un filtre.
 - Ensuite, les catégories sont passées dans le menu des filtres, **sans nouveau test** : premier matériel à 144 px, contre un toucher de plus pour filtrer.
 - Reste à traiter : pour enregistrer un matériel neuf, 17 testeurs sur 20 ouvrent d'abord Scanner, où rien ne le propose.
+
+## Troisième test : l'intérieur d'une prestation
+
+Le détail mélangeait totaux, recherche, résultats et liste, avec quatre onglets au même rang. Trois structures ont été codées dans la vraie app, sur les mêmes lignes et les mêmes données, puis comparées à l'écran d'origine. Cinq testeurs Haiku par version, onze tâches décrites par une situation (« Le camion part, la caisse avec les micros vient d'y monter »), ordre différent d'un testeur à l'autre. Ils pilotaient l'app elle-même, ne voyaient que l'écran affiché, et ignoraient quelle version ils avaient. Seule la première action enregistrée comptait.
+
+| Version | 11 tâches | 8 tâches faisables partout | dont trajet direct | Gestes |
+| --- | --- | --- | --- | --- |
+| V0, écran d'origine | 34 sur 54 | 34 sur 39 | 33 | 1,9 |
+| A, trois onglets Matériel, Sortie, Retour | 46 sur 55 | 31 sur 40 | 29 | 2,2 |
+| **B, une page d'étapes, un écran par tâche, retenue** | **54 sur 55** | **39 sur 40** | **37** | 2,1 |
+| C, une liste à trois colonnes Prévu, Sorti, Rentré | 51 sur 55 | 36 sur 40 | 29 | 2,7 |
+
+« Gestes » : moyenne des tâches réussies. V0 compte 54 essais, un testeur n'a pas fini une tâche.
+
+- **Trois tâches étaient impossibles avant** : changer une quantité prévue, corriger les dates, supprimer une prestation. L'API savait le faire, aucun écran ne le proposait. D'où la colonne des huit autres tâches, seule comparaison à armes égales avec V0.
+- **Clore avec un objet volé** départage le plus : 5 sur 5 avec B, 2 ou 3 sur 5 ailleurs. Quand « Clôturer » n'est pas visible d'emblée, on ouvre la fiche de l'objet et on y écrit « volé ».
+- **« Une location vient d'arriver »** reste le point faible : 4 sur 5 avec B, 1 à 3 ailleurs. On la cherche dans Retour.
+- Corrigé ensuite, **pas retesté** : l'étape de sortie annonce « 3 locations à recevoir », et la quantité d'un lot est un vrai champ de saisie (les testeurs ne voyaient pas que « 12 » se modifiait).
+- Pour « 20 câbles au lieu de 12 », un premier appui sur + suffisait à réussir : le test dit qu'on trouve où agir, pas qu'on va au bout.
+
+### Après usage : regarder autant qu'ajouter
+
+La version testée séparait la liste et l'ajout. À l'usage, on venait surtout voir ce qu'il y a, et rien ne permettait d'y chercher : on ne découvrait qu'un matériel était déjà là qu'en touchant « Ajouter ». Les tâches du test disaient toutes d'ajouter ou de retirer, aucune de vérifier : il ne pouvait pas le montrer. Changé, **pas retesté** :
+
+- **Une recherche, deux réponses** : « Dans la prestation », puis « À ajouter depuis le parc ». On dose sur les deux, et ce qu'on ajoute garde sa place jusqu'à la recherche suivante.
+- **La liste est rangée par catégorie**, avec le nombre d'objets ; un flight va avec le gros de son contenu.
+- **Filtre et « + » placés comme au Parc.** Le « + » ouvre tout le parc à parcourir ; une coche marque ce qui est déjà pris.
+- Un filtre actif dit toujours combien d'objets il masque.
 
 ### Limites
 

@@ -62,14 +62,12 @@ describe("ArbrePresta", () => {
         actionsPile={(p) => <button>actions-{p.nom}</button>}
         resumePile={(p) => `${p.unites.length} sur 9`}
         actionsFlight={(f) => <button>vol-{f.alloc.id}</button>}
-        iconeEtatFlight={() => <span>etat</span>}
       />,
     );
     expect(screen.getByText("droite-5")).toBeInTheDocument();
     expect(screen.getByText("actions-Kara")).toBeInTheDocument();
     expect(screen.getByTestId("pile-Kara")).toHaveTextContent("2 sur 9");
     expect(screen.getByText("vol-100")).toBeInTheDocument();
-    expect(screen.getByText("etat")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Kara/ }));
     expect(screen.getByText("droite-1")).toBeInTheDocument();
   });

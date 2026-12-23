@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import { Retour } from "@/shared/Retour";
+import { Entete } from "@/shared/Entete";
 import { CategoriesTab } from "./CategoriesTab";
 import { ConnecteursTab } from "./ConnecteursTab";
 
@@ -16,8 +16,7 @@ export function ReferentielPage() {
 
   return (
     <div className="space-y-4">
-      <Retour to="/gestion" label="Gérer" />
-      <h1 className="titre-ecran">Fiches techniques</h1>
+      <Entete retour={{ to: "/gestion", label: "Gérer" }} titre="Fiches techniques" />
 
       <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-surface p-1">
         {(

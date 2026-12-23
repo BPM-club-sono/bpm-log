@@ -60,13 +60,14 @@ test("référentiel : arbre de catégories, champs hérités et connecteur", asy
   await page.getByRole("button", { name: "Ajouter la sous-catégorie" }).click();
   await page.getByRole("link", { name: /^Beam/ }).click();
   await expect(page.getByRole("heading", { name: "Beam" })).toBeVisible();
-  const fil = page.getByRole("navigation", { name: "Fil d'Ariane" });
-  await expect(fil.getByRole("link", { name: cat })).toBeVisible();
+  await expect(page.getByRole("link", { name: cat, exact: true }).first()).toBeVisible();
 
   await page.getByLabel("Nouvelle sous-catégorie").fill("Mini");
   await page.getByRole("button", { name: "Ajouter la sous-catégorie" }).click();
   await page.getByRole("link", { name: /^Mini/ }).click();
   await expect(page.getByRole("heading", { name: "Mini" })).toBeVisible();
+  const fil = page.getByRole("navigation", { name: "Fil d'Ariane" });
+  await expect(fil.getByRole("link", { name: cat })).toBeVisible();
   const miniId = Number(page.url().split("/").pop());
 
   // Le petit-enfant hérite du champ de la racine, en lecture seule, lien vers elle.
@@ -101,15 +102,15 @@ test("référentiel : arbre de catégories, champs hérités et connecteur", asy
   await expect(page.getByRole("link", { name: /^Beam/ })).toBeVisible();
   await page.getByRole("searchbox", { name: "Rechercher une catégorie" }).fill(cat);
   await expect(page.getByRole("link", { name: new RegExp(cat) })).toContainText(
-    "1 sous-catégorie · 1 champ",
+    "1 sous-catégorie, 1 champ",
   );
   await page.getByRole("searchbox", { name: "Rechercher une catégorie" }).fill("Mini");
   await expect(page.getByRole("link", { name: /Mini/ }).first()).toContainText(`${cat} › Beam`);
 
   await page.getByRole("tab", { name: "Connecteurs" }).click();
   await page.getByRole("button", { name: "Nouveau connecteur" }).click();
-  await page.getByLabel("Nouveau connecteur").fill(connecteur);
-  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByLabel("Nom du connecteur").fill(connecteur);
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText(connecteur, { exact: true })).toBeVisible();
 
   await page.reload();
@@ -157,7 +158,7 @@ test("spécifications d'un modèle et totaux de prestation", async ({ page, api 
   for (const u of [u1, u2]) {
     await creer(api, `prestations/${presta.id}/allocations`, { equipment_id: u.id });
   }
-  await page.goto(`/prestations/${presta.id}`);
+  await page.goto(`/prestations/${presta.id}?mode=totaux`);
   await expect(page.getByTestId("totaux-poids")).toHaveText("25 kg");
   await expect(page.getByTestId("totaux-prix")).toHaveText("60 €");
   await expect(page.getByTestId("totaux-entrees")).toContainText(`2× ${connecteur.nom}`);
@@ -183,7 +184,7 @@ test("totaux lisibles hors ligne", async ({ page, api, context }) => {
     await creer(api, `prestations/${presta.id}/allocations`, { equipment_id: u.id });
   }
 
-  await page.goto(`/prestations/${presta.id}`);
+  await page.goto(`/prestations/${presta.id}?mode=totaux`);
   await expect(page.getByTestId("totaux-poids")).toHaveText("25 kg");
 
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);

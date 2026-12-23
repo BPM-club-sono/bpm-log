@@ -113,6 +113,8 @@ class AllocationRead(BaseModel):
     # Statut actuel de l'unité : une unité tombée en panne après son allocation
     # est signalée sur sa ligne (à remplacer à la main).
     equipment_statut: StatutEquipment | None = None
+    # Catégorie : range la liste et la filtre.
+    equipment_categorie_id: int | None = None
     # Modèle de l'unité : la vue détail regroupe les unités d'un même modèle.
     equipment_modele_id: int | None = None
     equipment_modele_nom: str | None = None
@@ -134,6 +136,7 @@ class ModeleDispo(BaseModel):
     nom: str
     nom_court: str | None = None
     marque: str | None
+    categorie_id: int | None = None
     # Null = matériel BPM ; sinon une ligne par prestataire de location.
     fournisseur_id: int | None = None
     fournisseur_nom: str | None = None

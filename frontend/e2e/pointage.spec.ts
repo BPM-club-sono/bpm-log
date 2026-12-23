@@ -52,7 +52,7 @@ test("réception : chercher par modèle sans accent, pointer, compteur", async (
   await allouer(api, presta.id, b.eq.id);
 
   await page.goto(`/prestations/${presta.id}`);
-  await page.getByRole("button", { name: "Réception" }).click();
+  await page.getByRole("link", { name: /^Pointer la réception/ }).click();
   const barre = page.getByRole("textbox", { name: "Scanner ou chercher" });
   await expect(page.getByText("2 unités à pointer")).toBeVisible();
 
@@ -101,7 +101,7 @@ test("flight : un article trouvé ouvre le flight, pointage du flight entier", a
   expect(res.status()).toBe(201);
 
   await page.goto(`/prestations/${presta.id}`);
-  await page.getByRole("button", { name: "Réception" }).click();
+  await page.getByRole("link", { name: /^Pointer la réception/ }).click();
   const entete = page.getByRole("button", { name: new RegExp(flight.nom) });
   await expect(entete).toHaveAttribute("aria-expanded", "false");
 
@@ -110,7 +110,7 @@ test("flight : un article trouvé ouvre le flight, pointage du flight entier", a
   await expect(page.getByText(a.eq.nom, { exact: true })).toBeVisible();
   await expect(page.getByText(b.eq.nom, { exact: true })).toBeHidden();
 
-  await page.getByRole("button", { name: "Recevoir" }).click();
+  await page.getByRole("button", { name: "Tout recevoir" }).click();
   await expect.poll(() => quantiteSortie(api, presta.id, flight.id)).toBe(1);
   await expect.poll(() => quantiteSortie(api, presta.id, a.eq.id)).toBe(1);
   await expect.poll(() => quantiteSortie(api, presta.id, b.eq.id)).toBe(1);
@@ -132,7 +132,7 @@ test("hors ligne : recherche et pointage mis en file, rejoués au retour", async
   await allouer(api, presta.id, b.eq.id);
 
   await page.goto(`/prestations/${presta.id}`);
-  await page.getByRole("button", { name: "Réception" }).click();
+  await page.getByRole("link", { name: /^Pointer la réception/ }).click();
   await expect(page.getByText("2 unités à pointer")).toBeVisible();
 
   await context.setOffline(true);
@@ -184,7 +184,7 @@ test("pile : trois unités du même modèle, + trois fois → tout reçu", async
   const ids = unites.map((u) => u.id);
 
   await page.goto(`/prestations/${presta.id}`);
-  await page.getByRole("button", { name: "Réception" }).click();
+  await page.getByRole("link", { name: /^Pointer la réception/ }).click();
   await expect(page.getByText("0/3 reçus")).toBeVisible();
   await expect(page.getByText("3 unités à pointer")).toBeVisible();
 
@@ -217,7 +217,7 @@ test("pile dans un flight : déplier le flight, pointer via la pile", async ({ p
   const ids = unites.map((u) => u.id);
 
   await page.goto(`/prestations/${presta.id}`);
-  await page.getByRole("button", { name: "Réception" }).click();
+  await page.getByRole("link", { name: /^Pointer la réception/ }).click();
   await page.getByRole("button", { name: new RegExp(flight.nom) }).click();
   await page.getByRole("button", { name: `Pointer un ${modele}`, exact: true }).click();
   await expect(page.getByText("1/2 reçus")).toBeVisible();
@@ -236,7 +236,7 @@ test("hors ligne : pile pointée deux fois, rejouée au retour sans conflit", as
   const ids = unites.map((u) => u.id);
 
   await page.goto(`/prestations/${presta.id}`);
-  await page.getByRole("button", { name: "Réception" }).click();
+  await page.getByRole("link", { name: /^Pointer la réception/ }).click();
   await expect(page.getByText("0/3 reçus")).toBeVisible();
 
   await context.setOffline(true);
@@ -282,7 +282,7 @@ test("sortie : code inconnu refusé tout de suite, rien en file ; code du parc a
   const presta = await creerPresta(api);
 
   await page.goto(`/prestations/${presta.id}`);
-  await page.getByRole("button", { name: "Réception" }).click();
+  await page.getByRole("link", { name: /^Pointer la réception/ }).click();
   const barre = page.getByRole("textbox", { name: "Scanner ou chercher" });
 
   await barre.fill("INCONNU-E2E-1");
@@ -305,7 +305,7 @@ test("hors ligne : code inconnu refusé sans rien mettre en file, connu accepté
   const presta = await creerPresta(api);
 
   await page.goto(`/prestations/${presta.id}`);
-  await page.getByRole("button", { name: "Réception" }).click();
+  await page.getByRole("link", { name: /^Pointer la réception/ }).click();
   // Le miroir du parc est alimenté à l'ouverture de la prestation.
   await expect
     .poll(() =>
