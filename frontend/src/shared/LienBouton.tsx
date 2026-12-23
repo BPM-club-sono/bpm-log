@@ -8,24 +8,29 @@ export function LienBouton({
   icon,
   variant = "ghost",
   className = "",
+  label,
   children,
 }: {
   to: string;
   icon?: string;
   variant?: "primary" | "ghost";
   className?: string;
-  children: ReactNode;
+  /** Sans texte (`children`) : bouton carré, ce nom reste lu et montré au survol. */
+  label?: string;
+  children?: ReactNode;
 }) {
   return (
     <Link
       to={to}
-      className={`appui inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold ${
+      aria-label={label}
+      title={label}
+      className={`appui inline-flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold ${children ? "px-4" : "w-11"} ${
         variant === "primary"
           ? "bg-accent text-accent-on hover:bg-accent-hover"
           : "border border-line-strong hover:bg-surface-muted"
       } ${className}`}
     >
-      {icon && <Icon name={icon} className="text-xl" />}
+      {icon && <Icon name={icon} className={children ? "text-xl" : "text-2xl"} />}
       {children}
     </Link>
   );

@@ -109,6 +109,87 @@ test("liste : colonnes alignées, retirer ne fait rien bouger, « Annuler » rem
   await expect.poll(async () => (await allocations(api, presta.id)).length).toBe(5);
 });
 
+test("chercher dans la liste : ce qui est là d'abord, puis ce que le parc peut ajouter", async ({
+  page,
+  api,
+  context,
+}) => {
+  const s = randomUUID().slice(0, 6);
+  const [prevu, absent] = [await creerModele(api, `Spot ${s}`), await creerModele(api, `Wash ${s}`)];
+  const u1 = await creerEquipement(api, "Spot", { modele_id: prevu.id });
+  await creerEquipement(api, "Spot", { modele_id: prevu.id });
+  await creerEquipement(api, "Wash", { modele_id: absent.id });
+  const presta = await creerPresta(api, [u1.id]);
+
+  await page.goto(`/prestations/${presta.id}?mode=materiel`);
+  const champ = page.getByPlaceholder("Modèle, nom ou code…");
+  const la = page.locator("section").filter({ hasText: "Dans la prestation" });
+  const ajout = page.locator("section").filter({ hasText: "À ajouter depuis le parc" });
+
+  // Déjà là : une seule ligne, dosable sur place, et rien en double dessous.
+  await champ.fill(prevu.nom);
+  const ligne = la.getByTestId(`ligne-${u1.nom}`);
+  await expect(ligne).toBeVisible();
+  await expect(ajout.getByText("Rien d'autre au parc.")).toBeVisible();
+  await ligne.getByRole("button", { name: /^Ajouter un / }).click();
+  await expect.poll(async () => (await allocations(api, presta.id)).length).toBe(2);
+  await expect(la.getByTestId(`pile-${prevu.nom}`)).toContainText("2 unités");
+
+  // Absent : c'est dit, et le + du parc ne fait pas sauter la ligne.
+  await champ.fill(absent.nom);
+  await expect(la.getByText("Pas dans la prestation.")).toBeVisible();
+  const offre = ajout.getByTestId(`modele-${absent.nom}`);
+  await page.waitForTimeout(400);
+  const avant = await y(offre);
+  await offre.getByRole("button", { name: `Ajouter un ${absent.nom}` }).click();
+  await expect(offre).toContainText("0 dispo en plus");
+  await expect.poll(async () => (await allocations(api, presta.id)).length).toBe(3);
+  await page.waitForTimeout(400);
+  expect(await y(offre)).toBe(avant);
+  await expect(la.getByText("Ajouté, juste en dessous.")).toBeVisible();
+
+  // Recherche effacée : tout est dans la liste. Hors ligne, on cherche encore dedans.
+  await champ.fill("");
+  await expect(page.getByText("3 objets", { exact: true })).toBeVisible();
+  await context.setOffline(true);
+  await champ.fill(absent.nom);
+  await expect(la.getByTestId(/^ligne-Wash/)).toBeVisible();
+  await expect(ajout.getByText("Ajout de matériel disponible en ligne.")).toBeVisible();
+});
+
+test("filtre : HS et catégorie, gardés au retour d'une fiche", async ({ page, api }) => {
+  const s = randomUUID().slice(0, 6);
+  const cat = (await (await api.post("categories", { data: { nom: `Lum ${s}` } })).json()) as {
+    id: number;
+    nom: string;
+  };
+  const modele = await creerModele(api, "Lyre");
+  await api.patch(`modeles/${modele.id}`, { data: { categorie_id: cat.id } });
+  const lyre = await creerEquipement(api, "Lyre", { modele_id: modele.id });
+  const micro = await creerEquipement(api, "Micro");
+  const presta = await creerPresta(api, [lyre.id, micro.id]);
+  await api.patch(`equipments/${micro.id}`, { data: { statut_actuel: "En_Panne" } });
+
+  await page.goto(`/prestations/${presta.id}?mode=materiel`);
+  await expect(page.getByRole("heading", { name: `${cat.nom} · 1` })).toBeVisible();
+  const lignes = [page.getByTestId(`ligne-${lyre.nom}`), page.getByTestId(`ligne-${micro.nom}`)];
+
+  await page.getByText("1 unité HS à remplacer").click();
+  await expect(lignes[0]).toHaveCount(0);
+  await expect(lignes[1]).toBeVisible();
+  await page.getByRole("button", { name: "1 objet masqué par le filtre. Tout voir" }).click();
+
+  await page.getByRole("button", { name: "Filtrer" }).click();
+  await page.getByRole("button", { name: cat.nom, exact: true }).click();
+  await expect(lignes[0]).toBeVisible();
+  await expect(lignes[1]).toHaveCount(0);
+  await lignes[0].getByRole("link").click();
+  await expect(page.getByRole("heading", { name: lyre.nom })).toBeVisible();
+  await page.goBack();
+  await expect(lignes[0]).toBeVisible();
+  await expect(lignes[1]).toHaveCount(0);
+});
+
 test("vrac : la quantité se tape, en préparation puis hors ligne au pointage", async ({
   page,
   api,

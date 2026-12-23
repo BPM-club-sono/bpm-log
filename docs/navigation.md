@@ -95,6 +95,15 @@ Le détail mélangeait totaux, recherche, résultats et liste, avec quatre ongle
 - Corrigé ensuite, **pas retesté** : l'étape de sortie annonce « 3 locations à recevoir », et la quantité d'un lot est un vrai champ de saisie (les testeurs ne voyaient pas que « 12 » se modifiait).
 - Pour « 20 câbles au lieu de 12 », un premier appui sur + suffisait à réussir : le test dit qu'on trouve où agir, pas qu'on va au bout.
 
+### Après usage : regarder autant qu'ajouter
+
+La version testée séparait la liste et l'ajout. À l'usage, on venait surtout voir ce qu'il y a, et rien ne permettait d'y chercher : on ne découvrait qu'un matériel était déjà là qu'en touchant « Ajouter ». Les tâches du test disaient toutes d'ajouter ou de retirer, aucune de vérifier : il ne pouvait pas le montrer. Changé, **pas retesté** :
+
+- **Une recherche, deux réponses** : « Dans la prestation », puis « À ajouter depuis le parc ». On dose sur les deux, et ce qu'on ajoute garde sa place jusqu'à la recherche suivante.
+- **La liste est rangée par catégorie**, avec le nombre d'objets ; un flight va avec le gros de son contenu.
+- **Filtre et « + » placés comme au Parc.** Le « + » ouvre tout le parc à parcourir ; une coche marque ce qui est déjà pris.
+- Un filtre actif dit toujours combien d'objets il masque.
+
 ### Limites
 
 - Un modèle n'est pas un technicien pressé dans un local sombre. Ce test départage des structures, il ne remplace pas cinq personnes du club avec l'app en main.

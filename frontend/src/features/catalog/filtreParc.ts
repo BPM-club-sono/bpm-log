@@ -70,7 +70,7 @@ export function filtrerParc(
  *  contiennent du matériel apparaissent, la plus fournie d'abord. */
 export function pucesCategories(
   cats: Categorie[],
-  items: EquipmentListItem[],
+  items: Pick<EquipmentListItem, "categorie_id">[],
   choisie: FiltreCategorie,
 ): { lignee: Categorie[]; choix: Categorie[] } {
   const nb = new Map<number, number>();

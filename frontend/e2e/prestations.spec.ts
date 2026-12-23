@@ -46,15 +46,17 @@ test("ajout par modèle : stepper −/+, unités HS exclues", async ({ page, api
   await expect(ligne).toContainText("1 dispo en plus");
   await expect.poll(() => nbAllocations(api, presta.id)).toBe(1);
 
-  // Une unité (même HS) ne figure jamais dans « Flights et objets » : le stepper gère les unités.
+  // Le nom d'une unité mène à son modèle : elle n'a jamais de ligne à elle.
   await page.getByPlaceholder("Modèle, nom ou code…").fill(hs.nom);
-  await expect(page.getByText("Flights et objets")).toHaveCount(0);
+  await expect(ligne).toBeVisible();
+  await expect(page.getByTestId(`objet-${hs.nom}`)).toHaveCount(0);
 
   // Un flight HS est listé mais grisé.
   const flightHs = await creerEquipement(api, "Flight HS", {
     est_contenant: true,
     statut_actuel: "En_Panne",
   });
+  await page.reload();
   await page.getByPlaceholder("Modèle, nom ou code…").fill(flightHs.nom);
   const resultat = page.getByTestId(`objet-${flightHs.nom}`);
   await expect(resultat).toContainText("HS");
@@ -84,6 +86,7 @@ test("unité déjà prise sur une prestation aux dates qui chevauchent", async (
     data: { equipment_id: flight.id },
   });
   expect(r2.status()).toBe(201);
+  await page.reload();
   await page.getByPlaceholder("Modèle, nom ou code…").fill(flight.nom);
   const resultat = page.getByTestId(`objet-${flight.nom}`);
   await expect(resultat).toContainText(`Pris · ${a.nom}`);
@@ -100,10 +103,10 @@ test("unité tombée en panne après allocation : signalée sur la prestation", 
   await api.patch(`equipments/${eq.id}`, { data: { statut_actuel: "En_Panne" } });
 
   await page.goto(`/prestations/${presta.id}?mode=materiel`);
-  await expect(page.getByText("1 unité HS dans la prestation")).toBeVisible();
+  await expect(page.getByText("1 unité HS à remplacer")).toBeVisible();
 });
 
-test("ajout par modèle désactivé hors ligne", async ({ page, context, api }) => {
+test("parcourir le parc demande du réseau", async ({ page, context, api }) => {
   const presta = await creerPresta(api);
   await page.goto(`/prestations/${presta.id}/ajouter`);
   const champ = page.getByPlaceholder("Modèle, nom ou code…");
@@ -111,7 +114,7 @@ test("ajout par modèle désactivé hors ligne", async ({ page, context, api }) 
 
   await context.setOffline(true);
   await expect(page.getByText("Ajout de matériel disponible en ligne.")).toBeVisible();
-  await expect(champ).toBeDisabled();
+  await expect(champ).toHaveCount(0);
 
   await context.setOffline(false);
   await expect(champ).toBeEnabled();
@@ -262,7 +265,6 @@ test("barre unique : un flight s'ajoute avec son contenu", async ({ page, api })
 
   await page.goto(`/prestations/${presta.id}/ajouter`);
   await page.getByPlaceholder("Modèle, nom ou code…").fill(caisse.nom);
-  await expect(page.getByText("Flights et objets")).toBeVisible();
   const ligne = page.getByTestId(`objet-${caisse.nom}`);
   await expect(ligne).toContainText("contenu inclus");
   await ligne.getByRole("button", { name: `Ajouter ${caisse.nom}` }).click();

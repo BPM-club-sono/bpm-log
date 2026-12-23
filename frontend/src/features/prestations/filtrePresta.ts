@@ -2,6 +2,7 @@ import { normaliser } from "@/lib/barcode";
 import { correspond } from "@/lib/recherche";
 import type { Allocation } from "@/lib/types";
 import { indexDescendants } from "./arbrePresta";
+import { estHs } from "./presta";
 
 export interface OptionFiltre {
   valeur: string;
@@ -48,6 +49,7 @@ export function optionsFiltre(allocs: Allocation[]): OptionFiltre[] {
 
 function passeChip(a: Allocation, filtre: string): boolean {
   if (filtre === "tous") return true;
+  if (filtre === "hs") return estHs(a);
   if (filtre === "interne") return !a.equipment_externe;
   return !!a.equipment_externe && String(a.fournisseur_id) === filtre;
 }
@@ -55,11 +57,23 @@ function passeChip(a: Allocation, filtre: string): boolean {
 /**
  * Filtre par loueur puis par texte. Garde les contenants ancêtres des
  * résultats ; un flight qui correspond garde tout son contenu ; les flights
- * qui ne contiennent que des résultats sont à ouvrir de force.
+ * qui contiennent un résultat sont à ouvrir de force, pour qu'on le voie.
  */
 export function filtrerPresta(
   allocs: Allocation[],
-  { filtre, q }: { filtre: string; q: string },
+  {
+    filtre,
+    q,
+    categorieDe,
+    aussi,
+  }: {
+    filtre: string;
+    q: string;
+    /** Chemin de la catégorie, cherché comme les noms. */
+    categorieDe?: (a: Allocation) => string | null | undefined;
+    /** Garde aussi ces lignes, trouvées autrement que par leur texte. */
+    aussi?: (a: Allocation) => boolean;
+  },
 ): { visibles: Allocation[]; ouvertsForces: Set<number> } {
   const base = allocs.filter((a) => passeChip(a, filtre));
   if (!q.trim()) return { visibles: base, ouvertsForces: new Set() };
@@ -71,6 +85,7 @@ export function filtrerPresta(
   const garde = new Set<number>();
   const ouverts = new Set<number>();
   const correspondA = (a: Allocation) =>
+    aussi?.(a) ||
     correspond(
       q,
       a.equipment_nom,
@@ -80,6 +95,7 @@ export function filtrerPresta(
       a.equipment_modele_marque,
       a.equipment_barcode,
       a.fournisseur_nom,
+      categorieDe?.(a),
     );
   const ids = new Map<Allocation, boolean>();
   for (const a of base) ids.set(a, correspondA(a));
@@ -96,7 +112,7 @@ export function filtrerPresta(
       const parent = parEquip.get(cid);
       if (!parent) break;
       garde.add(parent.id);
-      if (!ids.get(parent)) ouverts.add(parent.id);
+      ouverts.add(parent.id);
       cid = parent.equipment_contenant_id;
     }
   }

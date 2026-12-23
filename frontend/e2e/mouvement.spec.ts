@@ -79,8 +79,8 @@ test("feuille : Échap la ferme et rend la main à la page", async ({ page, api 
   await page.keyboard.press("Escape");
   await expect(feuille).toHaveCount(0);
   await expect(page.locator(".voile")).toHaveCount(0);
-  await page.getByRole("link", { name: /^Mouvement/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/prestations/${id}$`));
+  await page.getByRole("link", { name: "Préparer la liste" }).click();
+  await expect(page).toHaveURL(new RegExp(`/prestations/${id}\\?mode=materiel$`));
 });
 
 test("hors ligne puis de retour : l'envoi est confirmé", async ({ page, api, context }) => {

@@ -94,22 +94,27 @@ export function PrestationDetailPage() {
         <Entete
           retour={{ to: `/prestations/${id}`, label: detail.nom }}
           titre={titres[ecran]}
-        />
-        {erreur}
-        {ecran === "materiel" && (
-          <>
-            {modifiable && (
+          action={
+            ecran === "materiel" &&
+            modifiable && (
               <LienBouton
                 to={`/prestations/${id}/ajouter`}
                 icon="add"
                 variant="primary"
-                className="w-full"
-              >
-                Ajouter du matériel
-              </LienBouton>
-            )}
-            <MaterielView detail={detail} allocs={allocs} editable={modifiable} onReload={load} />
-          </>
+                label="Ajouter du matériel"
+              />
+            )
+          }
+        >
+          {ecran === "materiel" && (
+            <p className="text-sm text-fg-muted">
+              {resumesEtapes(allocs, detail.type, true).materiel}
+            </p>
+          )}
+        </Entete>
+        {erreur}
+        {ecran === "materiel" && (
+          <MaterielView detail={detail} allocs={allocs} editable={modifiable} onReload={load} />
         )}
         {(ecran === "sortie" || ecran === "retour") && (
           <PointageView
