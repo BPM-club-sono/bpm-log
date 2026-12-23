@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { useAuth } from "@/app/AuthContext";
 import { dashboardMode, useDashboardMode } from "@/lib/dashboardMode";
 import { disablePush, enablePush, isPushEnabled, pushSupported } from "@/lib/push";
+import { theme, useTheme, type ChoixTheme } from "@/lib/theme";
 import type { DashboardMode } from "@/lib/types";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
+import { Entete } from "@/shared/Entete";
 
 const VIEW_MODES: {
   key: DashboardMode;
@@ -27,10 +28,10 @@ const VIEW_MODES: {
   },
 ];
 
-/** Référentiels éditables par Admin/Staff, regroupés sous « Configuration ». */
-const CONFIG_LINKS: { to: string; label: string; icon: string }[] = [
-  { to: "/emplacements", label: "Emplacements", icon: "pin_drop" },
-  { to: "/fournisseurs", label: "Fournisseurs", icon: "local_shipping" },
+const THEMES: { key: ChoixTheme; label: string; icon: string }[] = [
+  { key: "auto", label: "Auto", icon: "routine" },
+  { key: "clair", label: "Clair", icon: "light_mode" },
+  { key: "sombre", label: "Sombre", icon: "dark_mode" },
 ];
 
 export function ProfilePage() {
@@ -40,6 +41,7 @@ export function ProfilePage() {
   const [pushError, setPushError] = useState<string | null>(null);
   const pushOk = pushSupported();
 
+  const choixTheme = useTheme();
   const viewMode = useDashboardMode(user?.role);
 
   useEffect(() => {
@@ -48,7 +50,6 @@ export function ProfilePage() {
 
   if (!user) return null;
   const fullName = [user.prenom, user.nom].filter(Boolean).join(" ") || user.email;
-  const canManage = user.role === "Admin" || user.role === "Staff";
 
   async function onTogglePush() {
     setPushError(null);
@@ -74,46 +75,16 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Profil</h1>
-      <dl className="divide-y divide-line rounded-2xl border border-line bg-bg-soft">
+      <Entete retour={{ to: "/", label: "Accueil" }} titre="Mon compte" />
+      <dl className="divide-y divide-line rounded-2xl bg-surface shadow-card">
         <Row label="Nom" value={fullName} />
         <Row label="Email" value={user.email} />
         <Row label="Rôle" value={user.role} />
       </dl>
 
-      {canManage && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Icon name="tune" className="text-xl" />
-            <h2 className="text-sm font-semibold">Configuration</h2>
-          </div>
-          <p className="text-xs text-fg-muted">
-            Les référentiels partagés du parc.
-          </p>
-          <nav className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-bg-soft">
-            {CONFIG_LINKS.map((l) => (
-              <Link
-                key={l.to}
-                to={l.to}
-                className="flex items-center justify-between gap-3 px-4 py-3"
-              >
-                <span className="flex items-center gap-2 text-sm font-medium">
-                  <Icon name={l.icon} className="text-xl" />
-                  {l.label}
-                </span>
-                <Icon name="chevron_right" className="text-xl text-fg-muted" />
-              </Link>
-            ))}
-          </nav>
-        </section>
-      )}
-
       <section className="space-y-3">
-        <div className="flex items-center gap-2">
-          <Icon name="dashboard" className="text-xl" />
-          <h2 className="text-sm font-semibold">Vue d'accueil</h2>
-        </div>
-        <p className="text-xs text-fg-muted">
+        <h2 className="titre-section">Vue d'accueil</h2>
+        <p className="text-sm text-fg-muted">
           Choisis ce que ton tableau de bord met en avant.
         </p>
         <div className="grid grid-cols-2 gap-2">
@@ -127,8 +98,8 @@ export function ProfilePage() {
                 aria-pressed={active}
                 className={`flex flex-col gap-1 rounded-xl border px-3 py-3 text-left transition-colors ${
                   active
-                    ? "border-fg bg-fg text-bg"
-                    : "border-line bg-bg-soft text-fg hover:bg-bg-elev"
+                    ? "border-accent-fg bg-accent-soft text-accent-fg"
+                    : "border-line-strong text-fg hover:bg-surface-muted"
                 }`}
               >
                 <span className="flex items-center gap-1.5 text-sm font-medium">
@@ -136,7 +107,7 @@ export function ProfilePage() {
                   {m.label}
                 </span>
                 <span
-                  className={`text-xs ${active ? "text-bg/80" : "text-fg-muted"}`}
+                  className={`text-xs ${active ? "text-accent-fg" : "text-fg-muted"}`}
                 >
                   {m.hint}
                 </span>
@@ -146,13 +117,35 @@ export function ProfilePage() {
         </div>
       </section>
 
+      <section className="space-y-3">
+        <h2 className="titre-section">Apparence</h2>
+        <p className="text-sm text-fg-muted">
+          Auto suit ton téléphone. Le clair se lit mieux en plein soleil.
+        </p>
+        <div className="grid grid-cols-3 gap-2">
+          {THEMES.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => theme.set(t.key)}
+              aria-pressed={choixTheme === t.key}
+              className={`flex h-14 flex-col items-center justify-center rounded-xl border text-sm font-medium transition-colors ${
+                choixTheme === t.key
+                  ? "border-accent-fg bg-accent-soft text-accent-fg"
+                  : "border-line-strong hover:bg-surface-muted"
+              }`}
+            >
+              <Icon name={t.icon} className="text-xl" />
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
       {pushOk && (
         <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Icon name="notifications" className="text-xl" />
-            <h2 className="text-sm font-semibold">Notifications</h2>
-          </div>
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-bg-soft px-4 py-3">
+          <h2 className="titre-section">Notifications</h2>
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 shadow-card">
             <p className="text-xs text-fg-muted">
               Reçois une alerte pour les pannes urgentes et le matériel non rendu.
             </p>
@@ -165,7 +158,7 @@ export function ProfilePage() {
               {pushOn ? "Désactiver" : "Activer"}
             </Button>
           </div>
-          {pushError && <p className="text-sm text-danger">{pushError}</p>}
+          {pushError && <p className="text-sm text-danger-fg">{pushError}</p>}
         </section>
       )}
 

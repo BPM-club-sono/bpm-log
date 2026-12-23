@@ -25,11 +25,11 @@ export function LoginPage() {
       <div className="w-full max-w-sm space-y-6">
         <div className="space-y-1 text-center">
           <Icon name="inventory_2" className="text-4xl" />
-          <h1 className="text-2xl font-bold">BPM Log</h1>
+          <h1 className="titre-ecran">BPM Log</h1>
           <p className="text-sm text-fg-muted">Gestion du parc matériel</p>
         </div>
 
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && <p className="text-sm text-danger-fg">{error}</p>}
 
         <Button type="button" loading={loading} onClick={onLogin} className="w-full">
           Se connecter avec Google

@@ -4,7 +4,7 @@ import type { ChampSpec, TypeChampSpec } from "@/lib/types";
 import { useToast } from "@/shared/Toast";
 
 export const inputCls =
-  "h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg";
+  "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
 
 /** Staff et Admin modifient le référentiel ; Tech le consulte seulement. */
 export function useCanManage() {

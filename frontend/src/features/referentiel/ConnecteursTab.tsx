@@ -2,13 +2,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import type { Connecteur } from "@/lib/types";
 import { Button } from "@/shared/Button";
+import { Champ, CHAMP } from "@/shared/Champ";
+import { Feuille } from "@/shared/Feuille";
 import { Icon } from "@/shared/Icon";
 import { SearchInput } from "@/shared/SearchInput";
 import { useToast } from "@/shared/Toast";
-import { inputCls, useCanManage, useFail } from "./shared";
+import { useCanManage, useFail } from "./shared";
 import { correspond } from "@/lib/recherche";
+import { Squelette } from "@/shared/Squelette";
 
-/** Catalogue des connecteurs : recherche, lignes pleine largeur, renommage en place. */
+/** Catalogue des connecteurs : recherche, lignes pleine largeur, une feuille pour créer, renommer ou supprimer. */
 export function ConnecteursTab() {
   const { toast } = useToast();
   const canManage = useCanManage();
@@ -17,11 +20,10 @@ export function ConnecteursTab() {
   const [items, setItems] = useState<Connecteur[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [nouveau, setNouveau] = useState("");
-  const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
-  const [editId, setEditId] = useState<number | null>(null);
-  const [editNom, setEditNom] = useState("");
+  const [ouverte, setOuverte] = useState(false);
+  const [edite, setEdite] = useState<Connecteur | null>(null);
+  const [nom, setNom] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -38,28 +40,24 @@ export function ConnecteursTab() {
     void load();
   }, [load]);
 
-  async function add() {
-    if (!nouveau.trim()) return;
-    try {
-      await api("/connecteurs", { method: "POST", body: { nom: nouveau.trim() } });
-      setNouveau("");
-      setCreating(false);
-      toast("Connecteur ajouté.", "success");
-      await load();
-    } catch (err) {
-      fail(err, "Ajout impossible.");
-    }
+  function ouvrir(c: Connecteur | null) {
+    setEdite(c);
+    setNom(c?.nom ?? "");
+    setOuverte(true);
   }
 
-  async function rename(c: Connecteur) {
-    if (!editNom.trim()) return;
+  async function enregistrer() {
+    if (!nom.trim()) return;
     try {
-      await api(`/connecteurs/${c.id}`, { method: "PATCH", body: { nom: editNom.trim() } });
-      setEditId(null);
-      toast("Connecteur renommé.", "success");
+      await api(edite ? `/connecteurs/${edite.id}` : "/connecteurs", {
+        method: edite ? "PATCH" : "POST",
+        body: { nom: nom.trim() },
+      });
+      setOuverte(false);
+      toast(edite ? "Connecteur renommé." : "Connecteur ajouté.", "success");
       await load();
     } catch (err) {
-      fail(err, "Modification impossible.");
+      fail(err, "Enregistrement impossible.");
     }
   }
 
@@ -71,6 +69,7 @@ export function ConnecteursTab() {
     if (!window.confirm(`Supprimer le connecteur « ${c.nom} » ?${usage}`)) return;
     try {
       await api(`/connecteurs/${c.id}`, { method: "DELETE" });
+      setOuverte(false);
       toast("Connecteur supprimé.", "success");
       await load();
     } catch (err) {
@@ -84,40 +83,24 @@ export function ConnecteursTab() {
 
   return (
     <div className="space-y-4">
-      {canManage && creating && (
-        <div className="flex gap-2">
-          <input
-            value={nouveau}
-            onChange={(e) => setNouveau(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && void add()}
-            placeholder="Nouveau connecteur (XLR 3, PowerCon…)"
-            aria-label="Nouveau connecteur"
-            className={inputCls}
-            autoFocus
-          />
-          <Button className="flex-none" onClick={() => void add()} aria-label="Ajouter">
-            <Icon name="add" className="text-base" />
+      <div className="flex gap-2">
+        <SearchInput
+          className="flex-1"
+          value={query}
+          onChange={setQuery}
+          placeholder="Rechercher…"
+          aria-label="Rechercher un connecteur"
+        />
+        {canManage && (
+          <Button onClick={() => ouvrir(null)} aria-label="Nouveau connecteur">
+            <Icon name="add" className="text-xl" />
+            Nouveau
           </Button>
-          <Button
-            variant="ghost"
-            className="flex-none"
-            onClick={() => setCreating(false)}
-            aria-label="Annuler"
-          >
-            <Icon name="close" className="text-base" />
-          </Button>
-        </div>
-      )}
+        )}
+      </div>
 
-      <SearchInput
-        value={query}
-        onChange={setQuery}
-        placeholder="Rechercher un connecteur…"
-        aria-label="Rechercher un connecteur"
-      />
-
-      {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {loading && <Squelette />}
+      {error && <p className="text-sm text-danger-fg">{error}</p>}
       {!loading && !error && filtered.length === 0 && (
         <div className="flex flex-col items-center gap-2 py-12 text-fg-muted">
           <Icon name="cable" className="text-4xl" />
@@ -126,87 +109,64 @@ export function ConnecteursTab() {
       )}
 
       {filtered.length > 0 && (
-        <ul className="divide-y divide-line">
+        <ul className="liste">
           {filtered.map((c) => (
-            <li key={c.id} className="flex items-center gap-3 py-3">
-              {editId === c.id ? (
-                <>
-                  <input
-                    value={editNom}
-                    onChange={(e) => setEditNom(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && void rename(c)}
-                    aria-label="Nom du connecteur"
-                    className={inputCls}
-                    autoFocus
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void rename(c)}
-                    className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line"
-                    aria-label="Enregistrer"
-                  >
-                    <Icon name="check" className="text-lg" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditId(null)}
-                    className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-fg-muted"
-                    aria-label="Annuler"
-                  >
-                    <Icon name="close" className="text-lg" />
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-bg-elev text-fg-muted">
-                    <Icon name="cable" className="text-lg" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{c.nom}</p>
-                    <p className="text-xs text-fg-muted">
-                      {c.nb_utilisations} utilisation{c.nb_utilisations > 1 ? "s" : ""}
-                    </p>
-                  </div>
-                  {canManage && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditId(c.id);
-                          setEditNom(c.nom);
-                        }}
-                        className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-fg-muted"
-                        aria-label="Renommer"
-                      >
-                        <Icon name="edit" className="text-lg" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void remove(c)}
-                        className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger"
-                        aria-label="Supprimer"
-                      >
-                        <Icon name="delete" className="text-lg" />
-                      </button>
-                    </>
-                  )}
-                </>
-              )}
+            <li key={c.id}>
+              <button
+                type="button"
+                disabled={!canManage}
+                onClick={() => ouvrir(c)}
+                className="ligne min-h-16"
+              >
+                <Icon name="cable" className="text-xl text-fg-muted" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{c.nom}</span>
+                  <span className="block text-sm text-fg-muted">
+                    {c.nb_utilisations} utilisation{c.nb_utilisations > 1 ? "s" : ""}
+                  </span>
+                </span>
+                {canManage && <Icon name="chevron_right" className="text-xl text-fg-muted" />}
+              </button>
             </li>
           ))}
         </ul>
       )}
 
-      {canManage && !creating && (
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-fg text-bg shadow-lg"
-          aria-label="Nouveau connecteur"
+      <Feuille
+        ouverte={ouverte}
+        titre={edite ? "Modifier le connecteur" : "Nouveau connecteur"}
+        onFermer={() => setOuverte(false)}
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void enregistrer();
+          }}
         >
-          <Icon name="add" className="text-2xl" />
-        </button>
-      )}
+          <Champ label="Nom du connecteur">
+            <input
+              value={nom}
+              onChange={(e) => setNom(e.target.value)}
+              placeholder="XLR 3, PowerCon…"
+              className={CHAMP}
+            />
+          </Champ>
+          <Button type="submit" className="w-full" disabled={!nom.trim()}>
+            Enregistrer
+          </Button>
+          {edite && (
+            <Button
+              variant="ghost"
+              className="w-full !text-danger-fg"
+              onClick={() => void remove(edite)}
+            >
+              <Icon name="delete" className="text-xl" />
+              Supprimer le connecteur
+            </Button>
+          )}
+        </form>
+      </Feuille>
     </div>
   );
 }

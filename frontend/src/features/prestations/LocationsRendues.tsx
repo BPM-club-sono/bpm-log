@@ -74,7 +74,7 @@ export function LocationsRendues({ prestaId, onDone }: LocationsRenduesProps) {
   }
 
   return (
-    <Button className="h-9 w-full text-xs" onClick={archiver} loading={busy}>
+    <Button className="w-full" onClick={archiver} loading={busy}>
       Archiver les locations rendues ({n})
     </Button>
   );

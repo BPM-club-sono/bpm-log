@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { api, ApiError } from "@/lib/api";
 import type { Emplacement } from "@/lib/types";
 import { useAuth } from "@/app/AuthContext";
 import { Button } from "@/shared/Button";
+import { Champ, CHAMP } from "@/shared/Champ";
 import { Icon } from "@/shared/Icon";
 import { useToast } from "@/shared/Toast";
-
-const inputCls =
-  "h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg";
+import { Entete } from "@/shared/Entete";
+import { Feuille } from "@/shared/Feuille";
+import { Squelette } from "@/shared/Squelette";
 
 /** Chemin lisible « Dépôt › Étagère A » pour situer un emplacement imbriqué. */
 function cheminDe(em: Emplacement, parIndex: Map<number, Emplacement>): string {
@@ -32,14 +32,14 @@ export function EmplacementsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Emplacement | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [ouverte, setOuverte] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setItems(await api<Emplacement[]>("/emplacements"));
       setError(null);
     } catch {
-      setError("Impossible de charger les emplacements.");
+      setError("Impossible de charger les lieux.");
     } finally {
       setLoading(false);
     }
@@ -49,14 +49,20 @@ export function EmplacementsPage() {
     void load();
   }, [load]);
 
+  function ouvrir(em: typeof editing) {
+    setEditing(em);
+    setOuverte(true);
+  }
+
   const parIndex = useMemo(() => new Map(items.map((e) => [e.id, e])), [items]);
 
   async function remove(em: Emplacement) {
-    if (!window.confirm(`Supprimer l'emplacement « ${em.nom} » ?`)) return;
+    if (!window.confirm(`Supprimer le lieu « ${em.nom} » ?`)) return;
     try {
       await api(`/emplacements/${em.id}`, { method: "DELETE" });
       setItems((prev) => prev.filter((x) => x.id !== em.id));
-      toast("Emplacement supprimé.", "success");
+      setOuverte(false);
+      toast("Lieu supprimé.", "success");
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         toast(err.message, "error");
@@ -68,91 +74,69 @@ export function EmplacementsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <Link
-          to="/profil"
-          className="inline-flex items-center gap-1 text-sm text-fg-muted"
-        >
-          <Icon name="arrow_back" className="text-base" /> Profil
-        </Link>
-        {canManage && !creating && !editing && (
-          <Button className="h-9 px-3" onClick={() => setCreating(true)}>
-            <Icon name="add" className="text-base" />
-            Nouveau
-          </Button>
-        )}
-      </div>
+      <Entete
+        retour={{ to: "/gestion", label: "Gérer" }}
+        titre="Lieux de rangement"
+        action={
+          canManage && (
+            <Button onClick={() => ouvrir(null)}>
+              <Icon name="add" className="text-xl" />
+              Nouveau
+            </Button>
+          )
+        }
+      />
 
-      <h1 className="text-2xl font-bold">Emplacements</h1>
-
-      {(creating || editing) && canManage && (
-        <EmplacementForm
-          initial={editing}
-          emplacements={items}
-          onCancel={() => {
-            setCreating(false);
-            setEditing(null);
-          }}
-          onSaved={async () => {
-            setCreating(false);
-            setEditing(null);
-            await load();
-          }}
-        />
-      )}
-
-      {loading && (
-        <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>
-      )}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {loading && <Squelette />}
+      {error && <p className="text-sm text-danger-fg">{error}</p>}
 
       {!loading && items.length === 0 && (
-        <p className="text-sm text-fg-muted">Aucun emplacement enregistré.</p>
+        <p className="text-sm text-fg-muted">Aucun lieu enregistré.</p>
       )}
 
-      <ul className="divide-y divide-line rounded-2xl border border-line bg-bg-soft">
+      {items.length > 0 && (
+      <ul className="liste">
         {items.map((em) => {
           const chemin = cheminDe(em, parIndex);
           return (
-            <li key={em.id} className="flex items-center gap-3 px-4 py-3">
-              <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg text-fg-muted">
-                <Icon name="pin_drop" className="text-xl" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">
-                  {em.nom}
-                  {em.zone_stockage && (
-                    <span className="ml-2 rounded bg-bg-elev px-1.5 py-0.5 text-[11px] text-fg-muted">
-                      {em.zone_stockage}
-                    </span>
-                  )}
-                </p>
-                <p className="truncate text-xs text-fg-muted">{chemin || "Racine"}</p>
-              </div>
-              {canManage && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setEditing(em)}
-                    className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-fg-muted"
-                    aria-label="Modifier"
-                  >
-                    <Icon name="edit" className="text-lg" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void remove(em)}
-                    className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger"
-                    aria-label="Supprimer"
-                  >
-                    <Icon name="delete" className="text-lg" />
-                  </button>
-                </>
-              )}
+            <li key={em.id}>
+              <button
+                type="button"
+                disabled={!canManage}
+                onClick={() => ouvrir(em)}
+                className="ligne min-h-16"
+              >
+                <Icon name="pin_drop" className="text-xl text-fg-muted" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{em.nom}</span>
+                  <span className="block truncate text-sm text-fg-muted">
+                    {[chemin || "Racine", em.zone_stockage].filter(Boolean).join(", ")}
+                  </span>
+                </span>
+                {canManage && <Icon name="chevron_right" className="text-xl text-fg-muted" />}
+              </button>
             </li>
           );
         })}
       </ul>
+      )}
+
+      <Feuille
+        ouverte={ouverte}
+        titre={editing ? "Modifier le lieu" : "Nouveau lieu"}
+        onFermer={() => setOuverte(false)}
+      >
+        <EmplacementForm
+          key={editing?.id ?? "nouveau"}
+          initial={editing}
+          emplacements={items}
+          onDelete={() => editing && void remove(editing)}
+          onSaved={async () => {
+            setOuverte(false);
+            await load();
+          }}
+        />
+      </Feuille>
     </div>
   );
 }
@@ -160,12 +144,12 @@ export function EmplacementsPage() {
 function EmplacementForm({
   initial,
   emplacements,
-  onCancel,
+  onDelete,
   onSaved,
 }: {
   initial: Emplacement | null;
   emplacements: Emplacement[];
-  onCancel: () => void;
+  onDelete: () => void;
   onSaved: () => Promise<void>;
 }) {
   const { toast } = useToast();
@@ -207,7 +191,7 @@ function EmplacementForm({
       } else {
         await api("/emplacements", { method: "POST", body });
       }
-      toast(initial ? "Emplacement modifié." : "Emplacement créé.", "success");
+      toast(initial ? "Lieu modifié." : "Lieu créé.", "success");
       await onSaved();
     } catch (error) {
       setErr(
@@ -221,38 +205,28 @@ function EmplacementForm({
   }
 
   return (
-    <div className="space-y-3 rounded-2xl border border-line bg-bg-soft p-4">
-      <h2 className="text-sm font-semibold">
-        {initial ? "Modifier l'emplacement" : "Nouvel emplacement"}
-      </h2>
-      <label className="block space-y-1">
-        <span className="text-xs font-medium text-fg-muted">Nom</span>
+    <div className="space-y-4">
+      <Champ label="Nom">
         <input
           value={nom}
           onChange={(e) => setNom(e.target.value)}
           placeholder="Étagère A, Dépôt, Camion…"
-          className={inputCls}
+          className={CHAMP}
         />
-      </label>
-      <label className="block space-y-1">
-        <span className="text-xs font-medium text-fg-muted">
-          Zone de stockage <span className="font-normal">(facultatif)</span>
-        </span>
+      </Champ>
+      <Champ label="Zone de stockage" facultatif>
         <input
           value={zone}
           onChange={(e) => setZone(e.target.value)}
           placeholder="Local technique, Sous-sol…"
-          className={inputCls}
+          className={CHAMP}
         />
-      </label>
-      <label className="block space-y-1">
-        <span className="text-xs font-medium text-fg-muted">
-          Rangé dans <span className="font-normal">(facultatif)</span>
-        </span>
+      </Champ>
+      <Champ label="Rangé dans" facultatif>
         <select
           value={parentId ?? ""}
           onChange={(e) => setParentId(e.target.value ? Number(e.target.value) : null)}
-          className={inputCls}
+          className={CHAMP}
         >
           <option value="">Racine</option>
           {parentsPossibles.map((e) => (
@@ -261,16 +235,17 @@ function EmplacementForm({
             </option>
           ))}
         </select>
-      </label>
-      {err && <p className="text-sm text-danger">{err}</p>}
-      <div className="flex gap-2">
-        <Button variant="ghost" className="flex-1" onClick={onCancel}>
-          Annuler
+      </Champ>
+      {err && <p className="text-sm text-danger-fg">{err}</p>}
+      <Button className="w-full" loading={saving} onClick={() => void save()}>
+        Enregistrer
+      </Button>
+      {initial && (
+        <Button variant="ghost" className="w-full !text-danger-fg" onClick={onDelete}>
+          <Icon name="delete" className="text-xl" />
+          Supprimer le lieu
         </Button>
-        <Button className="flex-1" loading={saving} onClick={() => void save()}>
-          Enregistrer
-        </Button>
-      </div>
+      )}
     </div>
   );
 }

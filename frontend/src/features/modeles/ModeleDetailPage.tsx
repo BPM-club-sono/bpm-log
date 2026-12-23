@@ -15,7 +15,10 @@ import { useToast } from "@/shared/Toast";
 import { EquipmentRow } from "@/features/equipment/EquipmentRow";
 import { SpecsEditor } from "@/features/specs/SpecsEditor";
 import { SpecsSheet } from "@/features/specs/SpecsSheet";
+import { Entete } from "@/shared/Entete";
+import { LienBouton } from "@/shared/LienBouton";
 import { ModeleForm } from "./ModeleForm";
+import { Squelette } from "@/shared/Squelette";
 
 /** Libellé du résumé des unités, au singulier puis au pluriel. */
 const STATUT_LABEL: Record<StatutEquipment, [string, string]> = {
@@ -113,12 +116,12 @@ export function ModeleDetailPage() {
   }
 
   if (loading) {
-    return <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>;
+    return <Squelette fiche />;
   }
   if (!modele) {
     return (
       <div className="space-y-4">
-        <p className="py-8 text-center text-sm text-danger">{error}</p>
+        <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
         <Link to="/modeles" className="text-sm text-fg-muted hover:text-fg">
           ← Retour aux modèles
         </Link>
@@ -130,17 +133,25 @@ export function ModeleDetailPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <Link to="/modeles" className="inline-flex items-center gap-1 text-sm text-fg-muted">
-          <Icon name="arrow_back" className="text-base" /> Modèles
-        </Link>
-        {canManage && !editing && (
-          <Button variant="ghost" onClick={() => setEditing(true)} className="h-9 px-3">
-            <Icon name="edit" className="text-base" />
-            Modifier
-          </Button>
+      <Entete
+        retour={{ to: "/modeles", label: "Modèles" }}
+        titre={editing ? "Modifier le modèle" : modele.nom}
+        action={
+          canManage &&
+          !editing && (
+            <Button variant="ghost" onClick={() => setEditing(true)}>
+              <Icon name="edit" className="text-xl" />
+              Modifier
+            </Button>
+          )
+        }
+      >
+        {!editing && modele.nom_court && (
+          <p className="text-sm text-fg-muted" data-testid="fiche-nom-court">
+            Nom court : {modele.nom_court}
+          </p>
         )}
-      </div>
+      </Entete>
 
       {editing && canManage ? (
         <ModeleForm
@@ -155,16 +166,7 @@ export function ModeleDetailPage() {
           }}
         />
       ) : (
-        <div className="space-y-3">
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold">{modele.nom}</h1>
-            {modele.nom_court && (
-              <p className="text-sm text-fg-muted" data-testid="fiche-nom-court">
-                Nom court : {modele.nom_court}
-              </p>
-            )}
-            {modele.marque && <p className="text-sm text-fg-muted">{modele.marque}</p>}
-          </div>
+        <div>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             <Info
               label="Catégorie"
@@ -199,22 +201,22 @@ export function ModeleDetailPage() {
       ) : (
         <section className="space-y-3 border-t border-line pt-5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-fg-muted">Spécifications</h2>
+            <h2 className="titre-section">Spécifications</h2>
             {canManage && specs && (
-              <Button variant="ghost" className="h-9 px-3" onClick={() => setSpecsEdit(true)}>
+              <Button variant="ghost" onClick={() => setSpecsEdit(true)}>
                 Éditer
               </Button>
             )}
           </div>
           {nb > 0 && (
-            <p className="text-xs text-fg-muted">
+            <p className="text-sm text-fg-muted">
               {nb > 1
                 ? `Partagées par les ${nb} unités de ce modèle.`
                 : "S'appliquent à l'unité de ce modèle."}
             </p>
           )}
           {specsError ? (
-            <p className="text-sm text-danger">Spécifications indisponibles.</p>
+            <p className="text-sm text-danger-fg">Spécifications indisponibles.</p>
           ) : specs ? (
             <SpecsSheet specs={specs} />
           ) : (
@@ -225,37 +227,38 @@ export function ModeleDetailPage() {
 
       <section className="space-y-2 border-t border-line pt-5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-fg-muted">
+          <h2 className="titre-section">
             Unités{unites ? ` (${unites.length})` : ""}
           </h2>
           <button
             type="button"
             onClick={() => setArchives((v) => !v)}
             data-on={archives}
-            className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-bg-elev data-[on=true]:border-warning data-[on=true]:bg-warning/15 data-[on=true]:text-warning"
+            aria-pressed={archives}
+            className="inline-flex h-11 items-center gap-2 rounded-full border border-line-strong px-4 text-sm font-medium text-fg-muted transition-colors hover:bg-surface-muted data-[on=true]:border-warning data-[on=true]:bg-warning-soft data-[on=true]:text-warning-fg"
           >
-            <Icon name="archive" className="text-sm" />
+            <Icon name="archive" className="text-xl" />
             <span>Archives</span>
           </button>
         </div>
-        {resume && <p className="text-xs text-fg-muted">{resume}</p>}
+        {resume && <p className="text-sm text-fg-muted">{resume}</p>}
         {canManage && !archives && (
-          <Link
+          <LienBouton
             to={`/inventaire/nouveau?modele=${modele.id}`}
-            className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-bg-elev"
+            icon="add"
+            className="w-full"
           >
-            <Icon name="add" className="text-base" />
             Ajouter des unités
-          </Link>
+          </LienBouton>
         )}
         {unites === null ? (
-          <p className="py-4 text-center text-sm text-fg-muted">Chargement…</p>
+          <Squelette lignes={3} />
         ) : unites.length === 0 ? (
           <p className="py-4 text-sm text-fg-muted">
             {archives ? "Aucune unité archivée." : "Aucune unité."}
           </p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="liste">
             {unites.map((u) => (
               <EquipmentRow key={u.id} item={u} />
             ))}
@@ -265,8 +268,8 @@ export function ModeleDetailPage() {
 
       {isAdmin && (
         <div className="space-y-3 border-t border-line pt-5">
-          <h2 className="text-sm font-semibold text-danger">Zone dangereuse</h2>
-          <p className="text-xs text-fg-muted">
+          <h2 className="text-sm font-semibold text-danger-fg">Zone dangereuse</h2>
+          <p className="text-sm text-fg-muted">
             {nb > 0
               ? "Suppression impossible tant que des unités utilisent ce modèle."
               : "Le modèle n'a aucune unité : il peut être supprimé."}
@@ -290,7 +293,7 @@ export function ModeleDetailPage() {
 function Info({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-fg-muted">{label}</dt>
+      <dt className="text-sm text-fg-muted">{label}</dt>
       <dd className="truncate">{value ?? "—"}</dd>
     </div>
   );

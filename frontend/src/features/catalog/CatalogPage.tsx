@@ -2,22 +2,22 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "@/lib/api";
 import { mergeEquipments, replaceEquipments } from "@/lib/equipmentMirror";
-import type { EquipmentListItem, EquipmentType } from "@/lib/types";
+import type { Categorie, EquipmentListItem } from "@/lib/types";
 import { useAuth } from "@/app/AuthContext";
 import { Icon } from "@/shared/Icon";
+import { Puce, Puces } from "@/shared/Puce";
+import { Squelette } from "@/shared/Squelette";
 import { SearchInput } from "@/shared/SearchInput";
 import { EquipmentRow } from "@/features/equipment/EquipmentRow";
-import { correspond } from "@/lib/recherche";
-
-type Filtre = "tous" | EquipmentType | "externe";
-
-const FILTRES: { value: Filtre; label: string }[] = [
-  { value: "tous", label: "Tous" },
-  { value: "standard", label: "Standard" },
-  { value: "vrac", label: "Vrac" },
-  { value: "consommable", label: "Conso" },
-  { value: "externe", label: "Externe" },
-];
+import {
+  ETATS,
+  filtrerParc,
+  lireCategorie,
+  lireEtat,
+  pucesCategories,
+  type FiltreCategorie,
+  type FiltreEtat,
+} from "./filtreParc";
 
 export function CatalogPage() {
   const { user } = useAuth();
@@ -28,11 +28,21 @@ export function CatalogPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const initial = (params.get("type") as Filtre | null) ?? "tous";
-  const [filtre, setFiltre] = useState<Filtre>(
-    FILTRES.some((f) => f.value === initial) ? initial : "tous",
-  );
-  const [archived, setArchived] = useState(false);
+  const [categories, setCategories] = useState<Categorie[]>([]);
+  // Filtres dans l'URL : le retour depuis une fiche les retrouve.
+  const categorie = lireCategorie(params.get("categorie"));
+  const etat = lireEtat(params.get("etat"));
+  const archived = etat === "archives";
+  const [etatsOuverts, setEtatsOuverts] = useState(false);
+  // Un filtre actif ne se cache jamais.
+  const montrerEtats = etatsOuverts || etat !== null;
+
+  useEffect(() => {
+    // Sans les catégories (première ouverture hors ligne), la liste reste utilisable.
+    void api<Categorie[]>("/categories")
+      .then(setCategories)
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -78,102 +88,126 @@ export function CatalogPage() {
     setParams(next, { replace: true });
   }, [modeleParam, loading, equipments, params, setParams]);
 
-  function selectFiltre(f: Filtre) {
-    setFiltre(f);
-    if (f === "tous") setParams({});
-    else setParams({ type: f });
+  function poser(cle: "categorie" | "etat", valeur: string | null) {
+    const next = new URLSearchParams(params);
+    if (valeur === null) next.delete(cle);
+    else next.set(cle, valeur);
+    setParams(next, { replace: true });
   }
+  const choisirCategorie = (c: FiltreCategorie) =>
+    poser("categorie", c === "toutes" ? null : String(c));
+  const choisirEtat = (e: FiltreEtat) => poser("etat", e === etat ? null : e);
 
-  const filtered = useMemo(() => {
-    return equipments.filter((e) => {
-      if (filtre === "externe" && !e.externe) return false;
-      if (filtre !== "tous" && filtre !== "externe" && e.type !== filtre) return false;
-      if (!correspond(query, e.nom, e.nom_court, e.barcode_uid, e.modele_nom)) return false;
-      return true;
-    });
-  }, [equipments, query, filtre]);
+  const filtered = useMemo(
+    () => filtrerParc(equipments, categories, { categorie, etat, q: query }),
+    [equipments, categories, categorie, etat, query],
+  );
+  const { lignee, choix } = useMemo(
+    () => pucesCategories(categories, equipments, categorie),
+    [categories, equipments, categorie],
+  );
+  const sansCategorie = equipments.some((e) => e.categorie_id === null);
 
   return (
     <div className="space-y-4">
-      {/* Titre seul sur sa ligne, raccourcis en dessous : côte à côte, ils
-          écrasaient le titre et débordaient sur mobile. */}
-      <header className="space-y-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold">Parc matériel</h1>
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="titre-ecran">Parc matériel</h1>
           <p className="text-sm text-fg-muted">
-            {filtered.length} équipement{filtered.length > 1 ? "s" : ""}
+            {loading && equipments.length === 0
+              ? "\u00a0"
+              : `${filtered.length} équipement${filtered.length > 1 ? "s" : ""}`}
           </p>
         </div>
-        <div className={`grid gap-2 ${canEdit ? "grid-cols-2" : "grid-cols-3"}`}>
+        <div className="flex flex-none gap-2">
           <Link
-            to="/inventaire/rangement"
-            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-bg-elev"
+            to="/gestion"
+            className="appui inline-flex h-11 items-center gap-2 rounded-xl border border-line-strong px-3 text-sm font-semibold hover:bg-surface-muted"
           >
-            <Icon name="account_tree" className="text-base" />
-            Rangement
-          </Link>
-          <Link
-            to="/modeles"
-            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-bg-elev"
-          >
-            <Icon name="category" className="text-base" />
-            Modèles
+            <Icon name="settings" className="text-xl" />
+            Gérer
           </Link>
           {canEdit && (
             <Link
-              to="/referentiel"
-              className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-bg-elev"
+              to="/inventaire/nouveau"
+              aria-label="Ajouter un matériel"
+              className="appui inline-flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-accent-on hover:bg-accent-hover"
             >
-              <Icon name="tune" className="text-base" />
-              Référentiel
+              <Icon name="add" className="text-2xl" />
             </Link>
           )}
-          <Link
-            to="/etiquettes"
-            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-bg-elev"
-          >
-            <Icon name="print" className="text-base" />
-            Étiquettes
-          </Link>
         </div>
       </header>
 
-      <SearchInput
-        value={query}
-        onChange={setQuery}
-        placeholder="Nom, code-barres ou modèle…"
-      />
-
-      <div className="flex flex-wrap gap-2">
-        {FILTRES.map((f) => (
-          <button
-            key={f.value}
-            type="button"
-            onClick={() => selectFiltre(f.value)}
-            data-on={filtre === f.value}
-            className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted data-[on=true]:border-fg data-[on=true]:bg-bg-elev data-[on=true]:text-fg"
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex items-center justify-end">
+      <div className="flex gap-2">
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder="Nom, code-barres ou modèle…"
+          className="min-w-0 flex-1"
+        />
         <button
           type="button"
-          onClick={() => setArchived((v) => !v)}
-          data-on={archived}
-          className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-bg-elev data-[on=true]:border-warning data-[on=true]:bg-warning/15 data-[on=true]:text-warning"
+          aria-label="Filtrer"
+          title="Filtrer"
+          aria-expanded={montrerEtats}
+          onClick={() => {
+            if (etat !== null) poser("etat", null);
+            setEtatsOuverts(!montrerEtats);
+          }}
+          className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl border transition-colors ${
+            montrerEtats
+              ? "border-accent-fg bg-accent-soft text-accent-fg"
+              : "border-line-strong hover:bg-surface-muted"
+          }`}
         >
-          <Icon name="archive" className="text-sm" />
-          <span>Archives</span>
+          <Icon name="filter_list" className="text-2xl" />
         </button>
       </div>
 
-      {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
+      <div className="space-y-1">
+        {montrerEtats && (
+          <Puces label="État du matériel">
+            {ETATS.map((e) => (
+              <Puce key={e.value} active={etat === e.value} onClick={() => choisirEtat(e.value)}>
+                {e.label}
+              </Puce>
+            ))}
+          </Puces>
+        )}
+        <Puces label="Catégorie" toutVoir={lignee.length === 0}>
+          {lignee.length === 0 && (
+            <Puce active={categorie === "toutes"} onClick={() => choisirCategorie("toutes")}>
+              Tous
+            </Puce>
+          )}
+          {lignee.map((c) => (
+            <Puce
+              key={c.id}
+              active
+              retirable
+              onClick={() => choisirCategorie(c.parent_id ?? "toutes")}
+            >
+              {c.nom}
+            </Puce>
+          ))}
+          {choix.map((c) => (
+            <Puce key={c.id} active={false} onClick={() => choisirCategorie(c.id)}>
+              {c.nom}
+            </Puce>
+          ))}
+          {lignee.length === 0 && sansCategorie && categories.length > 0 && (
+            <Puce active={categorie === "aucune"} onClick={() => choisirCategorie("aucune")}>
+              Sans catégorie
+            </Puce>
+          )}
+        </Puces>
+      </div>
+
+      {loading && equipments.length === 0 && <Squelette vignette />}
 
       {error && !loading && (
-        <p className="py-8 text-center text-sm text-danger">{error}</p>
+        <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
       )}
 
       {!loading && !error && filtered.length === 0 && (
@@ -183,23 +217,14 @@ export function CatalogPage() {
         </div>
       )}
 
-      {!loading && !error && filtered.length > 0 && (
-        <ul className="divide-y divide-line">
+      {!error && filtered.length > 0 && (
+        <ul className="rafraichit liste" aria-busy={loading}>
           {filtered.map((e) => (
             <EquipmentRow key={e.id} item={e} />
           ))}
         </ul>
       )}
 
-      {canEdit && (
-        <Link
-          to="/inventaire/nouveau"
-          className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-fg text-bg shadow-lg"
-          aria-label="Nouvel équipement"
-        >
-          <Icon name="add" className="text-2xl" />
-        </Link>
-      )}
     </div>
   );
 }

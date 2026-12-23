@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { AuthProvider } from "./app/AuthContext";
 import { AppRouter } from "./app/AppRouter";
 import { userManager } from "./lib/oidc";
+import { theme } from "./lib/theme";
 import { ToastProvider } from "./shared/Toast";
 import "./index.css";
 
@@ -16,6 +17,7 @@ if (window.self !== window.top && window.location.pathname === "/auth/callback")
     // Le parent tranche via son propre timeout.
   });
 } else {
+  theme.demarrer();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <ToastProvider>

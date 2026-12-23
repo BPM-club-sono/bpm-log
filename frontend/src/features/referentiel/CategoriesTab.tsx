@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "@/lib/api";
 import { ancetres, enArbre, SEPARATEUR } from "@/lib/categories";
 import type { Categorie, ChampSpec, Modele } from "@/lib/types";
+import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { SearchInput } from "@/shared/SearchInput";
 import { CategorieForm } from "./CategorieForm";
@@ -10,6 +11,7 @@ import { CategorieRow } from "./CategorieRow";
 import { useCanManage } from "./shared";
 import { statsCategories } from "./stats";
 import { correspond } from "@/lib/recherche";
+import { Squelette } from "@/shared/Squelette";
 
 /** Arbre des catégories, comme le Parc : catégories principales, chevron pour déplier
  *  leurs sous-catégories. En recherche, liste à plat des correspondances, avec le
@@ -39,7 +41,7 @@ export function CategoriesTab() {
       setModeles(mod);
       setError(null);
     } catch {
-      setError("Impossible de charger le référentiel.");
+      setError("Impossible de charger les fiches techniques.");
     } finally {
       setLoading(false);
     }
@@ -108,15 +110,24 @@ export function CategoriesTab() {
         </div>
       )}
 
-      <SearchInput
-        value={query}
-        onChange={setQuery}
-        placeholder="Catégorie ou champ…"
-        aria-label="Rechercher une catégorie"
-      />
+      <div className="flex gap-2">
+        <SearchInput
+          className="flex-1"
+          value={query}
+          onChange={setQuery}
+          placeholder="Rechercher…"
+          aria-label="Rechercher une catégorie"
+        />
+        {canManage && !creating && (
+          <Button onClick={() => setCreating(true)} aria-label="Nouvelle catégorie">
+            <Icon name="add" className="text-xl" />
+            Nouvelle
+          </Button>
+        )}
+      </div>
 
-      {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
-      {error && !loading && <p className="py-8 text-center text-sm text-danger">{error}</p>}
+      {loading && <Squelette />}
+      {error && !loading && <p className="py-8 text-center text-sm text-danger-fg">{error}</p>}
       {!loading && !error && vide && (
         <div className="flex flex-col items-center gap-2 py-12 text-fg-muted">
           <Icon name="tune" className="text-4xl" />
@@ -125,7 +136,7 @@ export function CategoriesTab() {
       )}
 
       {!loading && !error && !vide && (
-        <ul className="divide-y divide-line">
+        <ul className="liste">
           {q
             ? resultats.map((c) => (
                 <CategorieRow
@@ -157,16 +168,6 @@ export function CategoriesTab() {
         </ul>
       )}
 
-      {canManage && !creating && (
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-fg text-bg shadow-lg"
-          aria-label="Nouvelle catégorie"
-        >
-          <Icon name="add" className="text-2xl" />
-        </button>
-      )}
     </div>
   );
 }

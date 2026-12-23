@@ -52,8 +52,8 @@ export function CategorieForm({
   }
 
   return (
-    <div className="space-y-3 rounded-2xl border border-line bg-bg-soft p-4">
-      <h2 className="text-sm font-semibold">
+    <div className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+      <h2 className="titre-section">
         {initial ? "Modifier la catégorie" : "Nouvelle catégorie"}
       </h2>
       <label className="block space-y-1">
@@ -90,7 +90,7 @@ export function CategorieForm({
           Une sous-catégorie hérite des champs de spécification de toutes ses parentes.
         </span>
       </label>
-      {err && <p className="text-sm text-danger">{err}</p>}
+      {err && <p className="text-sm text-danger-fg">{err}</p>}
       <div className="flex gap-2">
         <Button variant="ghost" className="flex-1" onClick={onCancel}>
           Annuler

@@ -11,7 +11,7 @@ const MAX_RESULTS = 8;
 const DEBOUNCE_MS = 300;
 
 const inputCls =
-  "h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg";
+  "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
 
 interface ModeleFieldProps {
   value: Modele | null;
@@ -85,7 +85,7 @@ export function ModeleField({ value, onChange, categories, required }: ModeleFie
 
   if (value) {
     return (
-      <div className="flex h-11 items-center gap-2 rounded-xl border border-line bg-bg-soft px-3">
+      <div className="flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3">
         <Icon name="category" className="text-lg text-fg-muted" />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
           {value.nom}
@@ -116,13 +116,13 @@ export function ModeleField({ value, onChange, categories, required }: ModeleFie
         aria-label="Modèle"
       />
       {(results.length > 0 || (q && !exact)) && (
-        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-bg-soft">
+        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
           {results.map((m) => (
             <li key={m.id}>
               <button
                 type="button"
                 onClick={() => pick(m)}
-                className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:opacity-70"
+                className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-surface-muted"
               >
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">
                   {nomAffiche(m)}
@@ -137,7 +137,7 @@ export function ModeleField({ value, onChange, categories, required }: ModeleFie
               <button
                 type="button"
                 onClick={() => setCreating(true)}
-                className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium hover:opacity-70"
+                className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium hover:bg-surface-muted"
               >
                 <Icon name="add" className="text-lg" />
                 Créer le modèle « {q} »
@@ -149,7 +149,7 @@ export function ModeleField({ value, onChange, categories, required }: ModeleFie
       {creating && (
         <div className="space-y-2 rounded-xl border border-dashed border-line p-3">
           <p className="text-sm font-medium">Nouveau modèle « {q} »</p>
-          {err && <p className="text-xs text-danger">{err}</p>}
+          {err && <p className="text-xs text-danger-fg">{err}</p>}
           <input
             value={marque}
             onChange={(e) => setMarque(e.target.value)}

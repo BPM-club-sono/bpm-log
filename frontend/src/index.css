@@ -1,9 +1,38 @@
+@import "./theme.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: dark;
+/* Polices servies par l'app et précachées : rien ne dépend du réseau. */
+@font-face {
+  font-family: "Inter";
+  src: url("./fonts/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("./fonts/barlow-semi-condensed-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("./fonts/barlow-semi-condensed-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* Réduite aux icônes de icones.txt (voir scripts/icones.py). `block` : un nom
+   d'icône ne doit jamais s'afficher en toutes lettres. */
+@font-face {
+  font-family: "Material Symbols Outlined";
+  src: url("./fonts/material-symbols-bpm.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
 }
 
 html,
@@ -12,9 +41,221 @@ body,
   height: 100%;
 }
 
+/* L'appui a son propre retour : pas de voile gris du navigateur en plus. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   @apply bg-bg text-fg font-sans antialiased;
   margin: 0;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--fg-subtle);
+  opacity: 1;
+}
+
+/* Focus clavier : le même anneau partout. */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* Titre d'écran (h1), un seul par écran. */
+  .titre-ecran {
+    @apply font-display text-[28px] font-bold leading-8;
+  }
+
+  /* Titre de section (h2). */
+  .titre-section {
+    @apply font-display text-xl font-semibold leading-6;
+  }
+
+  /* Liste groupée : lignes posées sur une surface, séparées par un filet. */
+  .liste {
+    @apply divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-card;
+  }
+
+  /* Ligne cliquable d'une `.liste`. L'anneau de focus passe à l'intérieur,
+     sinon la liste le rognerait. */
+  .ligne {
+    @apply flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-muted active:bg-surface-muted;
+    outline-offset: -2px;
+  }
+
+  /* Ligne de matériel d'une prestation : l'anneau de focus reste dans la liste. */
+  .ligne-materiel {
+    @apply flex items-center;
+  }
+  .ligne-materiel > :is(a, button) {
+    @apply rounded-2xl hover:bg-surface-muted active:bg-surface-muted;
+    outline-offset: -2px;
+  }
+}
+
+/* Mouvement : distances et échelles à zéro si l'appareil le demande, les fondus restent. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --pas: 0px;
+    --monte: 0%;
+    --appui: 1;
+    --coche: 1;
+  }
+  .glisse,
+  .tourne {
+    transition: none !important;
+  }
+  .animate-spin {
+    animation: pouls 1.6s linear infinite !important;
+  }
+}
+
+/* Réponse au doigt. Un bouton rétrécit à peine ; un + ou un − garde sa taille (un clic au
+   bord se perdrait), seule son icône bouge. */
+.appui {
+  transition:
+    transform var(--d-appui) var(--courbe),
+    background-color var(--d-court) linear,
+    color var(--d-court) linear;
+}
+.appui:active:not(:disabled) {
+  transform: scale(var(--appui));
+}
+.attend {
+  opacity: 0;
+  transition: opacity 0ms 150ms;
+}
+.rond {
+  @apply absolute h-5 w-5 rounded-full border-2 border-current;
+  border-top-color: transparent;
+  animation:
+    tourne 800ms linear infinite,
+    apparait 1ms linear 150ms backwards;
+}
+@keyframes tourne {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.glisse {
+  transition: transform var(--d-moyen) var(--courbe);
+}
+/* Chevron d'une ligne qui se déplie. */
+.tourne {
+  transition: transform var(--d-court) var(--courbe);
+}
+
+.touche > * {
+  transition: transform var(--d-appui) var(--courbe);
+}
+.touche:active:not(:disabled):not(.bg-accent) {
+  background: var(--surface-muted);
+}
+.touche:active:not(:disabled) > * {
+  transform: scale(0.85);
+}
+
+/* Entrée : `@starting-style`. Sortie : `data-sort`. Une seule transition, qui se
+   retourne en vol si l'élément change d'avis. Sans prise en charge : affichage direct. */
+.toast {
+  transition:
+    opacity var(--d-court) linear,
+    transform var(--d-moyen) var(--courbe);
+}
+/* Le voile fond, la feuille reste opaque : deux textes superposés seraient illisibles. */
+.voile {
+  transition: background-color var(--d-court) linear;
+}
+.feuille {
+  transition: transform var(--d-moyen) var(--courbe);
+}
+.bandeau {
+  transition: opacity var(--d-court) linear;
+}
+/* Le toast passe au-dessus du bandeau réseau au lieu de le couvrir. */
+body:has(.bandeau) .zone-toasts {
+  bottom: calc(7.5rem + env(safe-area-inset-bottom));
+}
+/* Liste gardée à l'écran pendant qu'elle se recharge. */
+.rafraichit {
+  transition: opacity var(--d-court) linear;
+}
+.rafraichit[aria-busy="true"] {
+  opacity: 0.5;
+  transition-delay: 150ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .feuille {
+    transition: opacity var(--d-court) linear;
+  }
+  .voile[data-sort] > .feuille {
+    opacity: 0;
+  }
+  @starting-style {
+    .feuille {
+      opacity: 0;
+    }
+  }
+}
+/* Coche d'un travail fini : elle se pose. */
+.coche {
+  transition: transform var(--d-moyen) var(--courbe);
+}
+.entree {
+  transition:
+    opacity var(--d-court) linear,
+    transform var(--d-moyen) var(--courbe);
+}
+.toast[data-sort] {
+  opacity: 0;
+}
+.voile[data-sort] {
+  background-color: transparent;
+  pointer-events: none;
+}
+.voile[data-sort] > .feuille {
+  transform: translateY(var(--monte));
+  transition-duration: var(--d-court);
+}
+@starting-style {
+  .toast,
+  .entree,
+  .bandeau {
+    opacity: 0;
+  }
+  .voile {
+    background-color: transparent;
+  }
+  .toast,
+  .entree {
+    transform: translateY(var(--pas));
+  }
+  .feuille {
+    transform: translateY(var(--monte));
+  }
+  .coche {
+    transform: scale(var(--coche));
+  }
+}
+
+@keyframes apparait {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pouls {
+  50% {
+    opacity: 0.5;
+  }
+}
+.squelette {
+  animation:
+    apparait 200ms linear 150ms backwards,
+    pouls 1.6s ease-in-out 1s infinite;
 }
 
 /* Icônes Google Material Symbols */
@@ -26,6 +267,10 @@ body {
   letter-spacing: normal;
   text-transform: none;
   display: inline-block;
+  /* Une ligature manquante ne déborde pas de sa case. */
+  width: 1em;
+  overflow: hidden;
+  flex-shrink: 0;
   white-space: nowrap;
   word-wrap: normal;
   direction: ltr;

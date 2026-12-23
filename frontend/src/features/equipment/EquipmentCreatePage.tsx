@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/lib/api";
 import type { Modele, SerieCreee } from "@/lib/types";
-import { Icon } from "@/shared/Icon";
 import { useToast } from "@/shared/Toast";
+import { Entete } from "@/shared/Entete";
 import { EquipmentForm } from "./EquipmentForm";
+import { Squelette } from "@/shared/Squelette";
 
 export function EquipmentCreatePage() {
   const navigate = useNavigate();
@@ -24,19 +25,17 @@ export function EquipmentCreatePage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <Link
-          to={modeleParam ? `/modeles/${modeleParam}` : "/inventaire"}
-          className="inline-flex items-center gap-1 text-sm text-fg-muted"
-        >
-          <Icon name="arrow_back" className="text-base" />{" "}
-          {modeleParam ? "Modèle" : "Parc"}
-        </Link>
-      </div>
-      <h1 className="text-2xl font-bold">Nouvel équipement</h1>
+      <Entete
+        retour={
+          modeleParam
+            ? { to: `/modeles/${modeleParam}`, label: modele?.nom ?? "Modèle" }
+            : { to: "/inventaire", label: "Parc" }
+        }
+        titre="Nouvel équipement"
+      />
 
       {modele === undefined ? (
-        <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>
+        <Squelette lignes={4} />
       ) : (
         <EquipmentForm
           modeleDefault={modele}

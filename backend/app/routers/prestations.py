@@ -87,6 +87,7 @@ def _allocation_read(
         fournisseur_code=loc[2] if loc is not None else None,
         equipment_contenant_id=eq.contenant_id if eq is not None else None,
         equipment_statut=eq.statut_actuel if eq is not None else None,
+        equipment_categorie_id=eq.categorie_id if eq is not None else None,
         equipment_modele_id=modele.id if modele is not None else None,
         equipment_modele_nom=modele.nom if modele is not None else None,
         equipment_modele_nom_court=modele.nom_court if modele is not None else None,
@@ -650,6 +651,7 @@ async def _lignes_modeles(
                 nom=modele.nom,
                 nom_court=modele.nom_court,
                 marque=modele.marque,
+                categorie_id=modele.categorie_id,
                 fournisseur_id=fid,
                 fournisseur_nom=fnom,
                 fournisseur_code=fcode,
@@ -704,6 +706,7 @@ async def _ligne(
         nom=modele.nom,
         nom_court=modele.nom_court,
         marque=modele.marque,
+        categorie_id=modele.categorie_id,
         fournisseur_id=fournisseur_id,
         dispo=0,
         total=0,
@@ -722,12 +725,13 @@ async def list_modeles_presta(
         default=None,
         description="Recherche sur le nom ou la marque ; vide = modèles déjà alloués ici",
     ),
+    tous: bool = False,
 ) -> list[ModeleDispo]:
     presta = await _get_presta_or_404(db, presta_id)
     stmt = select(Modele).order_by(Modele.nom)
     if (cond := filtre_recherche(q, Modele.nom, Modele.nom_court, Modele.marque)) is not None:
         stmt = stmt.where(cond).limit(20)
-    else:
+    elif not tous:  # `tous` : le parc entier, cherché ensuite dans l'app
         stmt = stmt.where(
             Modele.id.in_(
                 select(Equipment.modele_id)

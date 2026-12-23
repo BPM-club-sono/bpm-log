@@ -65,7 +65,7 @@ export function Champs({
                       setCreating(false);
                       setEditing(c);
                     }}
-                    className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-fg-muted"
+                    className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong text-fg-muted"
                     aria-label={`Modifier ${c.nom}`}
                   >
                     <Icon name="edit" className="text-lg" />
@@ -73,7 +73,7 @@ export function Champs({
                   <button
                     type="button"
                     onClick={() => void remove(c)}
-                    className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger"
+                    className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong text-danger-fg"
                     aria-label={`Supprimer ${c.nom}`}
                   >
                     <Icon name="delete" className="text-lg" />
@@ -100,7 +100,7 @@ export function Champs({
         />
       ) : (
         canManage && (
-          <Button variant="ghost" className="h-9 px-3" onClick={() => setCreating(true)}>
+          <Button variant="ghost" className="px-3" onClick={() => setCreating(true)}>
             <Icon name="add" className="text-base" />
             Nouveau champ
           </Button>
@@ -225,7 +225,7 @@ function ChampForm({
           className={inputCls}
         />
       </label>
-      {err && <p className="text-sm text-danger">{err}</p>}
+      {err && <p className="text-sm text-danger-fg">{err}</p>}
       <div className="flex gap-2">
         <Button variant="ghost" className="flex-1" onClick={onCancel}>
           Annuler

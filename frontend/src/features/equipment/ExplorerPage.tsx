@@ -3,8 +3,12 @@ import { nomAffiche } from "@/lib/nomAffiche";
 import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
 import type { ContenuChild, Emplacement, EquipmentListItem } from "@/lib/types";
+import { useAuth } from "@/app/AuthContext";
 import { Icon } from "@/shared/Icon";
+import { Entete } from "@/shared/Entete";
+import { LienBouton } from "@/shared/LienBouton";
 import { StatusBadge } from "@/shared/StatusBadge";
+import { Squelette } from "@/shared/Squelette";
 
 /**
  * Explorateur du rangement en navigation par niveaux (drill-down).
@@ -41,13 +45,15 @@ function Tile({ photo, icon }: { photo?: string | null; icon: string }) {
     );
   }
   return (
-    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-line bg-bg-elev text-fg-muted">
+    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-fg-muted">
       <Icon name={icon} className="text-xl" />
     </div>
   );
 }
 
 export function ExplorerPage() {
+  const { user } = useAuth();
+  const canManage = user?.role === "Admin" || user?.role === "Staff";
   const [emplacements, setEmplacements] = useState<Emplacement[]>([]);
   const [racine, setRacine] = useState<EquipmentListItem[]>([]);
   const [contenuCache, setContenuCache] = useState<Record<number, ContenuChild[]>>(
@@ -102,10 +108,10 @@ export function ExplorerPage() {
   }, [currentKind, currentId, contenuCache]);
 
   if (loading) {
-    return <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>;
+    return <Squelette fiche />;
   }
   if (error) {
-    return <p className="py-8 text-center text-sm text-danger">{error}</p>;
+    return <p className="py-8 text-center text-sm text-danger-fg">{error}</p>;
   }
 
   // Contenu du niveau courant.
@@ -134,20 +140,25 @@ export function ExplorerPage() {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Rangement</h1>
-        <Link to="/inventaire" className="text-sm text-fg-muted hover:text-fg">
-          Vue liste
-        </Link>
-      </div>
+      <Entete
+        retour={{ to: "/gestion", label: "Gérer" }}
+        titre="Rangement"
+        action={
+          canManage && (
+            <LienBouton to="/emplacements" icon="edit">
+              Gérer les lieux
+            </LienBouton>
+          )
+        }
+      />
 
       {/* Fil d'Ariane : remonter en tapant un segment. */}
       <nav className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-1 text-sm">
         <button
           type="button"
           onClick={() => setPath([])}
-          className={`flex flex-none items-center gap-1 rounded-lg px-2 py-1 ${
-            current == null ? "font-semibold text-fg" : "text-fg-muted hover:bg-bg-soft"
+          className={`flex h-11 flex-none items-center gap-1 rounded-lg px-2 ${
+            current == null ? "font-semibold text-fg" : "text-fg-muted hover:bg-surface"
           }`}
         >
           <Icon name="home" className="text-base" />
@@ -161,8 +172,8 @@ export function ExplorerPage() {
               <button
                 type="button"
                 onClick={() => setPath((p) => p.slice(0, i + 1))}
-                className={`rounded-lg px-2 py-1 ${
-                  last ? "font-semibold text-fg" : "text-fg-muted hover:bg-bg-soft"
+                className={`flex h-11 items-center rounded-lg px-2 ${
+                  last ? "font-semibold text-fg" : "text-fg-muted hover:bg-surface"
                 }`}
               >
                 {frame.nom}
@@ -183,7 +194,7 @@ export function ExplorerPage() {
         </Link>
       )}
 
-      <ul className="divide-y divide-line">
+      <ul className={empty ? "hidden" : "liste"}>
         {childEmplacements.map((emp) => (
           <li key={`emp-${emp.id}`}>
             <button
@@ -191,7 +202,7 @@ export function ExplorerPage() {
               onClick={() =>
                 setPath((p) => [...p, { kind: "emplacement", id: emp.id, nom: emp.nom }])
               }
-              className="flex w-full items-center gap-3.5 py-4 text-left transition-opacity hover:opacity-70"
+              className="ligne"
             >
               <Tile icon="warehouse" />
               <div className="min-w-0 flex-1">
@@ -215,13 +226,13 @@ export function ExplorerPage() {
                   onClick={() =>
                     setPath((p) => [...p, { kind: "contenant", id: eq.id, nom: eq.nom }])
                   }
-                  className="flex w-full items-center gap-3.5 py-4 text-left transition-opacity hover:opacity-70"
+                  className="ligne"
                 >
                   <Tile photo={eq.photo_url} icon="inventory_2" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
                       <p className="truncate font-medium">{nomAffiche(eq)}</p>
-                      <StatusBadge statut={eq.statut_actuel} />
+                      {eq.statut_actuel !== "Fonctionnel" && <StatusBadge statut={eq.statut_actuel} />}
                     </div>
                     <p className="truncate font-mono text-xs text-fg-muted">
                       {eq.barcode_uid}
@@ -241,13 +252,13 @@ export function ExplorerPage() {
             <li key={`eq-${eq.id}`}>
               <Link
                 to={`/inventaire/${eq.id}`}
-                className="flex gap-3.5 py-4 transition-opacity hover:opacity-70"
+                className="ligne"
               >
                 <Tile photo={eq.photo_url} icon="label" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
                     <p className="truncate font-medium">{nomAffiche(eq)}</p>
-                    <StatusBadge statut={eq.statut_actuel} />
+                    {eq.statut_actuel !== "Fonctionnel" && <StatusBadge statut={eq.statut_actuel} />}
                   </div>
                   <p className="truncate font-mono text-xs text-fg-muted">
                     {eq.barcode_uid}
@@ -260,7 +271,7 @@ export function ExplorerPage() {
       </ul>
 
       {currentKind === "contenant" && loadingContenu && (
-        <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>
+        <Squelette />
       )}
 
       {empty && (

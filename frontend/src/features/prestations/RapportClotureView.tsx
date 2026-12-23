@@ -1,7 +1,10 @@
 import { useMemo } from "react";
 import type { Allocation } from "@/lib/types";
 import { Icon } from "@/shared/Icon";
-import { LigneAlloc } from "./LigneAlloc";
+import { NombreSeul } from "@/shared/Quantite";
+import { BadgesAlloc } from "./BadgesAlloc";
+import { LigneMateriel } from "./LigneMateriel";
+import { nomAlloc, nomAllocAffiche } from "./presta";
 import { rapportCloture, type LigneRapport } from "./rapportCloture";
 
 // --- Rapport de clôture -------------------------------------------------
@@ -11,55 +14,43 @@ export function RapportClotureView({ allocs }: { allocs: Allocation[] }) {
 
   if (rapport.anomalies === 0) {
     return (
-      <div className="space-y-3 py-8 text-center">
-        <Icon name="task_alt" className="text-4xl text-success" />
-        <p className="text-sm">Prestation clôturée : tout le matériel est rentré.</p>
-        <p className="text-xs text-fg-muted">
-          Pour ajouter un oubli, rouvre-la depuis l'onglet Détail.
-        </p>
-      </div>
+      <p className="flex items-center gap-2 text-sm">
+        <Icon name="task_alt" className="text-xl text-success-fg" />
+        Prestation clôturée : tout le matériel est rentré.
+      </p>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex gap-3 rounded-xl border border-warning/40 bg-warning/10 p-3">
-        <Icon name="warning" className="text-xl text-warning" />
-        <div className="min-w-0">
-          <p className="text-sm font-medium">
-            Clôturée avec {rapport.anomalies} anomalie
-            {rapport.anomalies > 1 ? "s" : ""}
-          </p>
-          <p className="text-xs text-fg-muted">
-            Du matériel n'est pas rentré en état. Chaque ligne renvoie à la fiche de
-            l'équipement et à son historique.
-          </p>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <p className="flex gap-2 rounded-xl bg-warning-soft px-3 py-2.5 text-sm text-warning-fg">
+        <Icon name="warning" className="flex-none text-xl" />
+        <span>
+          Clôturée avec {rapport.anomalies} anomalie{rapport.anomalies > 1 ? "s" : ""} : du matériel
+          n'est pas rentré en état.
+        </span>
+      </p>
       <RapportSection
         titre="Perdus"
         aide="Équipement passé en « Perdu »."
         icon="search_off"
-        accent="text-danger"
+        accent="text-fg-muted"
         lignes={rapport.perdus}
       />
       <RapportSection
         titre="Cassés"
         aide="Équipement passé en panne, ticket de réparation ouvert."
-        icon="build"
-        accent="text-warning"
+        icon="error"
+        accent="text-danger-fg"
         lignes={rapport.casses}
       />
       <RapportSection
         titre="Laissés en suspens"
         aide="Pas encore rentrés ni tranchés : l'écart reste à régler."
         icon="hourglass_empty"
-        accent="text-warning"
+        accent="text-warning-fg"
         lignes={rapport.enSuspens}
       />
-      <p className="text-xs text-fg-muted">
-        Pour ajouter un oubli, rouvre la prestation depuis l'onglet Détail.
-      </p>
     </div>
   );
 }
@@ -79,28 +70,26 @@ function RapportSection({
 }) {
   if (lignes.length === 0) return null;
   return (
-    <section className="space-y-1">
-      <h2 className={`flex items-center gap-1.5 text-sm font-semibold ${accent}`}>
-        <Icon name={icon} className="text-base" />
+    <section>
+      <h2 className="titre-section">
         {titre} ({lignes.length})
       </h2>
-      <p className="text-xs text-fg-muted">{aide}</p>
-      <ul className="divide-y divide-line">
+      <p className="mb-2 text-sm text-fg-muted">{aide}</p>
+      <ul className="liste">
         {lignes.map(({ alloc: a, manquant }) => (
-          <LigneAlloc
+          <LigneMateriel
             key={a.id}
-            alloc={a}
-            complement={
-              <p className="truncate text-xs text-fg-muted">
-                {[a.equipment_barcode, a.fournisseur_nom].filter(Boolean).join(" · ")}
-              </p>
+            testid={`ligne-${nomAlloc(a)}`}
+            titre={nomAllocAffiche(a)}
+            icone={<Icon name={icon} className={`text-xl ${accent}`} />}
+            sous={
+              <>
+                <BadgesAlloc alloc={a} />
+                <span>{[a.equipment_barcode, a.fournisseur_nom].filter(Boolean).join(", ")}</span>
+              </>
             }
             lien={`/inventaire/${a.equipment_id}`}
-            droite={
-              manquant > 1 && (
-                <span className="shrink-0 text-xs text-fg-muted">×{manquant}</span>
-              )
-            }
+            droite={<NombreSeul valeur={manquant} />}
           />
         ))}
       </ul>

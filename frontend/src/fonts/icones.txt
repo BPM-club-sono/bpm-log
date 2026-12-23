@@ -1,0 +1,10 @@
+account_tree add add_a_photo add_circle archive arrow_back arrow_forward assignment_late
+badge bookmark build cable category chat check check_circle chevron_left chevron_right
+circle close cloud_off code construction dark_mode dashboard delete delete_forever
+delete_sweep description edit engineering error euro event expand_more filter_list flight folder
+folder_open history home hourglass_empty indeterminate_check_box info inventory_2 label
+light_mode local_shipping location_off location_on lock lock_open login logout move_up
+notifications open_in_new person photo_camera pin_drop print published_with_changes
+qr_code_2 qr_code_scanner radio_button_unchecked refresh remove routine scan search
+search_off send settings shelves speaker star star_border start subdirectory_arrow_right
+swap_horiz sync task_alt tune unarchive unfold_more warehouse warning

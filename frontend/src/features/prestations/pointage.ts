@@ -1,4 +1,4 @@
-import type { Allocation } from "@/lib/types";
+import type { Allocation, TypePrestation } from "@/lib/types";
 import { allocsDe, indexDescendants, type Noeud } from "./arbrePresta";
 import { codeExact } from "./filtrePresta";
 import { current, target, type ChecklistSens } from "./presta";
@@ -7,6 +7,16 @@ import { current, target, type ChecklistSens } from "./presta";
 export interface Delta {
   alloc: Allocation;
   delta: number;
+}
+
+/** Ce que le dernier scan a donné : affiché sous la barre, et sur la ligne touchée. */
+export interface RetourScan {
+  texte: string;
+  ok: boolean;
+  /** Allocations comptées par ce scan. */
+  ids: number[];
+  /** Horodatage : deux scans de suite sur la même ligne la rallument. */
+  t: number;
 }
 
 /** Complète chaque ligne jusqu'à son objectif. */
@@ -65,4 +75,21 @@ export function deltasFlight(noeud: Noeud, sens: ChecklistSens, annuler: boolean
     if (cur > 0) out.push({ alloc: l, delta: -cur });
   }
   return out;
+}
+
+/** Ce qui se pointe : une prestation interne ne reçoit et ne rend que le loué. */
+export const pointables = (allocs: Allocation[], type: TypePrestation): Allocation[] =>
+  type === "Interne" ? allocs.filter((a) => a.equipment_externe) : allocs;
+
+/** Avancement d'un pointage, en unités (« 8 sur 12 »). */
+export function avancement(
+  allocs: Allocation[],
+  type: TypePrestation,
+  sens: ChecklistSens,
+): { fait: number; total: number } {
+  const lignes = pointables(allocs, type);
+  return {
+    fait: lignes.reduce((s, a) => s + Math.min(current(a, sens), target(a, sens)), 0),
+    total: lignes.reduce((s, a) => s + target(a, sens), 0),
+  };
 }

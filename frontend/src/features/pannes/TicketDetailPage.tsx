@@ -10,9 +10,12 @@ import type {
 } from "@/lib/types";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
+import { Puce } from "@/shared/Puce";
+import { Entete } from "@/shared/Entete";
 import { PhotoViewer } from "@/shared/PhotoViewer";
 import { useToast } from "@/shared/Toast";
 import { AvancementBadge } from "./PannesListPage";
+import { Squelette } from "@/shared/Squelette";
 
 const AVANCEMENTS: { value: AvancementTicket; label: string }[] = [
   { value: "A_faire", label: "À faire" },
@@ -212,12 +215,12 @@ export function TicketDetailPage() {
   }
 
   if (loading) {
-    return <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>;
+    return <Squelette fiche />;
   }
   if (error || !ticket) {
     return (
       <div className="space-y-4 py-8 text-center">
-        <p className="text-sm text-danger">{error ?? "Ticket introuvable."}</p>
+        <p className="text-sm text-danger-fg">{error ?? "Ticket introuvable."}</p>
         <Link to="/pannes/liste" className="text-sm text-fg-muted hover:text-fg">
           Retour à la liste
         </Link>
@@ -230,14 +233,16 @@ export function TicketDetailPage() {
 
   return (
     <div className="space-y-5">
-      <header className="space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <h1 className="text-xl font-bold">Réparation #{ticket.id}</h1>
+      <div className="space-y-4">
+        <Entete
+          retour={{ to: "/pannes/liste", label: "Pannes" }}
+          titre={`Réparation #${ticket.id}`}
+        >
           <AvancementBadge avancement={ticket.avancement} />
-        </div>
+        </Entete>
         <Link
           to={`/inventaire/${ticket.equipment_id}`}
-          className="-mx-1 flex items-center gap-2 rounded-lg px-1 py-2 transition-opacity hover:opacity-70"
+          className="ligne rounded-2xl bg-surface shadow-card"
         >
           <Icon name="inventory_2" className="text-xl text-fg-muted" />
           <div className="min-w-0 flex-1">
@@ -248,7 +253,7 @@ export function TicketDetailPage() {
           </div>
           <Icon name="chevron_right" className="text-fg-muted" />
         </Link>
-      </header>
+      </div>
 
       {/* Méta-données */}
       <section className="divide-y divide-line text-sm">
@@ -270,7 +275,7 @@ export function TicketDetailPage() {
 
       {ticket.description_panne && (
         <section className="space-y-1.5">
-          <h2 className="text-sm font-semibold text-fg-muted">Description</h2>
+          <h2 className="titre-section">Description</h2>
           <p className="whitespace-pre-wrap text-sm">
             {ticket.description_panne}
           </p>
@@ -279,31 +284,29 @@ export function TicketDetailPage() {
 
       {/* Avancement */}
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-fg-muted">Avancement</h2>
+        <h2 className="titre-section">Avancement</h2>
         <div className="flex flex-wrap gap-2">
           {AVANCEMENTS.map((a) => (
-            <button
+            <Puce
               key={a.value}
-              type="button"
+              active={ticket.avancement === a.value}
               disabled={savingStatut}
               onClick={() => changeAvancement(a.value)}
-              data-on={ticket.avancement === a.value}
-              className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted disabled:opacity-50 data-[on=true]:border-fg data-[on=true]:bg-bg-elev data-[on=true]:text-fg"
             >
               {a.label}
-            </button>
+            </Puce>
           ))}
         </div>
       </section>
 
       {/* Assignation */}
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-fg-muted">Assigné à</h2>
+        <h2 className="titre-section">Assigné à</h2>
         <select
           value={ticket.assigne?.id ?? ""}
           disabled={savingAssigne}
           onChange={(e) => changeAssigne(e.target.value)}
-          className="h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg disabled:opacity-50"
+          className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg disabled:opacity-50"
         >
           <option value="">Non assigné</option>
           {membres.map((m) => (
@@ -316,7 +319,7 @@ export function TicketDetailPage() {
 
       {/* Coût estimé */}
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-fg-muted">Coût estimé</h2>
+        <h2 className="titre-section">Coût estimé</h2>
         <div className="flex gap-2">
           <div className="relative flex-1">
             <input
@@ -326,28 +329,28 @@ export function TicketDetailPage() {
               value={coutInput}
               onChange={(e) => setCoutInput(e.target.value)}
               placeholder="—"
-              className="h-11 w-full rounded-xl border border-line bg-bg-soft pl-3 pr-8 text-sm outline-none focus:border-fg"
+              className="h-11 w-full rounded-xl border border-line-strong bg-surface pl-3 pr-8 text-base focus:border-accent-fg"
             />
             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-fg-muted">
               €
             </span>
           </div>
-          {coutChanged && (
-            <Button
-              type="button"
-              className="w-auto px-4"
-              loading={savingCout}
-              onClick={saveCout}
-            >
-              Enregistrer
-            </Button>
-          )}
+          {/* Toujours là : le champ ne rétrécit pas sous le doigt. */}
+          <Button
+            type="button"
+            variant="ghost"
+            loading={savingCout}
+            disabled={!coutChanged}
+            onClick={saveCout}
+          >
+            Enregistrer
+          </Button>
         </div>
       </section>
 
       {/* Photos */}
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-fg-muted">Photos</h2>
+        <h2 className="titre-section">Photos</h2>
         <div className="flex flex-wrap gap-2">
           {ticket.photos.map((p, i) => (
             <button
@@ -390,7 +393,7 @@ export function TicketDetailPage() {
 
       {/* Fil d'activité */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-fg-muted">Activité</h2>
+        <h2 className="titre-section">Activité</h2>
         {ticket.evenements.length === 0 && (
           <p className="text-sm text-fg-muted">Aucune activité pour l'instant.</p>
         )}
@@ -400,7 +403,7 @@ export function TicketDetailPage() {
             const isComment = ev.type === "Commentaire";
             return (
               <li key={ev.id} className="flex gap-2.5">
-                <span className="mt-0.5 flex h-7 w-7 flex-none items-center justify-center rounded-full border border-line bg-bg-soft text-fg-muted">
+                <span className="mt-0.5 flex h-7 w-7 flex-none items-center justify-center rounded-full border border-line bg-surface text-fg-muted">
                   <Icon name={icon} className="text-base" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -435,7 +438,7 @@ export function TicketDetailPage() {
           onChange={(e) => setComment(e.target.value)}
           rows={3}
           placeholder="Ajouter un commentaire…"
-          className="w-full rounded-xl border border-line bg-bg-soft p-3 text-sm outline-none focus:border-fg"
+          className="w-full rounded-xl border border-line-strong bg-surface p-3 text-base focus:border-accent-fg"
         />
         <Button
           type="button"

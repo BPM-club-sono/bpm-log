@@ -1,17 +1,14 @@
 import type { Allocation, StatutPrestation } from "@/lib/types";
+import type { Ton } from "@/shared/Badge";
 
-export const STATUT_LABEL: Record<StatutPrestation, string> = {
-  Ebauche: "Ébauche",
-  En_preparation: "En préparation",
-  En_cours: "En cours",
-  Terminee: "Terminée",
-};
-
-export const STATUT_STYLE: Record<StatutPrestation, string> = {
-  Ebauche: "bg-fg-muted/15 text-fg-muted",
-  En_preparation: "bg-warning/15 text-warning",
-  En_cours: "bg-fg text-bg",
-  Terminee: "bg-success/15 text-success",
+export const STATUT_BADGE: Record<
+  StatutPrestation,
+  { label: string; ton: Ton; icon?: string }
+> = {
+  Ebauche: { label: "Ébauche", ton: "neutre", icon: "edit" },
+  En_preparation: { label: "En préparation", ton: "info", icon: "inventory_2" },
+  En_cours: { label: "En cours", ton: "direct" },
+  Terminee: { label: "Terminée", ton: "neutre", icon: "check" },
 };
 
 /**

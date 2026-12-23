@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { api, ApiError } from "@/lib/api";
 import type { Fournisseur } from "@/lib/types";
 import { useAuth } from "@/app/AuthContext";
 import { Button } from "@/shared/Button";
+import { Champ, CHAMP } from "@/shared/Champ";
 import { Icon } from "@/shared/Icon";
 import { useToast } from "@/shared/Toast";
-
-const inputCls =
-  "h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg";
+import { Entete } from "@/shared/Entete";
+import { Feuille } from "@/shared/Feuille";
+import { Squelette } from "@/shared/Squelette";
 
 export function FournisseursPage() {
   const { user } = useAuth();
@@ -19,7 +19,7 @@ export function FournisseursPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Fournisseur | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [ouverte, setOuverte] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -35,6 +35,11 @@ export function FournisseursPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  function ouvrir(f: typeof editing) {
+    setEditing(f);
+    setOuverte(true);
+  }
 
   async function toggleFavori(f: Fournisseur) {
     // Optimiste
@@ -57,6 +62,7 @@ export function FournisseursPage() {
     try {
       await api(`/fournisseurs/${f.id}`, { method: "DELETE" });
       setItems((prev) => prev.filter((x) => x.id !== f.id));
+      setOuverte(false);
       toast("Fournisseur supprimé.", "success");
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -69,106 +75,86 @@ export function FournisseursPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <Link
-          to="/profil"
-          className="inline-flex items-center gap-1 text-sm text-fg-muted"
-        >
-          <Icon name="arrow_back" className="text-base" /> Profil
-        </Link>
-        {canManage && !creating && !editing && (
-          <Button className="h-9 px-3" onClick={() => setCreating(true)}>
-            <Icon name="add" className="text-base" />
-            Nouveau
-          </Button>
-        )}
-      </div>
+      <Entete
+        retour={{ to: "/gestion", label: "Gérer" }}
+        titre="Fournisseurs"
+        action={
+          canManage && (
+            <Button onClick={() => ouvrir(null)}>
+              <Icon name="add" className="text-xl" />
+              Nouveau
+            </Button>
+          )
+        }
+      />
 
-      <h1 className="text-2xl font-bold">Fournisseurs</h1>
-
-      {(creating || editing) && canManage && (
-        <FournisseurForm
-          initial={editing}
-          onCancel={() => {
-            setCreating(false);
-            setEditing(null);
-          }}
-          onSaved={async () => {
-            setCreating(false);
-            setEditing(null);
-            await load();
-          }}
-        />
-      )}
-
-      {loading && (
-        <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>
-      )}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {loading && <Squelette />}
+      {error && <p className="text-sm text-danger-fg">{error}</p>}
 
       {!loading && items.length === 0 && (
         <p className="text-sm text-fg-muted">Aucun fournisseur enregistré.</p>
       )}
 
-      <ul className="divide-y divide-line rounded-2xl border border-line bg-bg-soft">
+      {items.length > 0 && (
+      <ul className="liste">
         {items.map((f) => (
-          <li key={f.id} className="flex items-center gap-3 px-4 py-3">
+          <li key={f.id} className="flex items-stretch">
             <button
               type="button"
               disabled={!canManage}
               onClick={() => void toggleFavori(f)}
-              className={`flex h-9 w-9 flex-none items-center justify-center rounded-lg ${
-                f.favori ? "text-warning" : "text-fg-muted"
-              } disabled:opacity-40`}
+              className={`flex w-14 flex-none items-center justify-center pl-2 ${
+                f.favori ? "text-warning-fg" : "text-fg-muted"
+              }`}
               aria-label={f.favori ? "Retirer des favoris" : "Mettre en favori"}
             >
               <Icon name={f.favori ? "star" : "star_border"} className="text-xl" />
             </button>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">
-                {f.nom}
-                {f.code && (
-                  <span className="ml-2 rounded bg-bg-elev px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
-                    {f.code}
-                  </span>
-                )}
-              </p>
-              <p className="truncate text-xs text-fg-muted">{f.contact ?? "—"}</p>
-            </div>
-            {canManage && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setEditing(f)}
-                  className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-fg-muted"
-                  aria-label="Modifier"
-                >
-                  <Icon name="edit" className="text-lg" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void remove(f)}
-                  className="flex h-9 w-9 flex-none items-center justify-center rounded-lg border border-line text-danger"
-                  aria-label="Supprimer"
-                >
-                  <Icon name="delete" className="text-lg" />
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              disabled={!canManage}
+              onClick={() => ouvrir(f)}
+              className="ligne min-h-16 flex-1 pl-2"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{f.nom}</span>
+                <span className="block truncate text-sm text-fg-muted">
+                  {[f.code, f.contact].filter(Boolean).join(", ") || "Sans contact"}
+                </span>
+              </span>
+              {canManage && <Icon name="chevron_right" className="text-xl text-fg-muted" />}
+            </button>
           </li>
         ))}
       </ul>
+      )}
+
+      <Feuille
+        ouverte={ouverte}
+        titre={editing ? "Modifier le fournisseur" : "Nouveau fournisseur"}
+        onFermer={() => setOuverte(false)}
+      >
+        <FournisseurForm
+          key={editing?.id ?? "nouveau"}
+          initial={editing}
+          onDelete={() => editing && void remove(editing)}
+          onSaved={async () => {
+            setOuverte(false);
+            await load();
+          }}
+        />
+      </Feuille>
     </div>
   );
 }
 
 function FournisseurForm({
   initial,
-  onCancel,
+  onDelete,
   onSaved,
 }: {
   initial: Fournisseur | null;
-  onCancel: () => void;
+  onDelete: () => void;
   onSaved: () => Promise<void>;
 }) {
   const { toast } = useToast();
@@ -208,23 +194,16 @@ function FournisseurForm({
   }
 
   return (
-    <div className="space-y-3 rounded-2xl border border-line bg-bg-soft p-4">
-      <h2 className="text-sm font-semibold">
-        {initial ? "Modifier le fournisseur" : "Nouveau fournisseur"}
-      </h2>
-      <label className="block space-y-1">
-        <span className="text-xs font-medium text-fg-muted">Nom</span>
+    <div className="space-y-4">
+      <Champ label="Nom">
         <input
           value={nom}
           onChange={(e) => setNom(e.target.value)}
           placeholder="Impact, Novelty, …"
-          className={inputCls}
+          className={CHAMP}
         />
-      </label>
-      <label className="block space-y-1">
-        <span className="text-xs font-medium text-fg-muted">
-          Trigramme <span className="font-normal">(facultatif)</span>
-        </span>
+      </Champ>
+      <Champ label="Trigramme" facultatif>
         <input
           value={code}
           onChange={(e) =>
@@ -232,39 +211,39 @@ function FournisseurForm({
           }
           placeholder="NOV"
           maxLength={3}
-          className={`${inputCls} font-mono uppercase`}
+          className={`${CHAMP} font-mono uppercase`}
         />
-        <span className="block text-xs text-fg-muted">
+        <span className="block text-sm text-fg-muted">
           Préfixe des références du matériel loué ici : {code || "EXT"}-000042.
         </span>
-      </label>
-      <label className="block space-y-1">
-        <span className="text-xs font-medium text-fg-muted">Contact</span>
+      </Champ>
+      <Champ label="Contact">
         <input
           value={contact}
           onChange={(e) => setContact(e.target.value)}
           placeholder="Téléphone, e-mail, nom du commercial…"
-          className={inputCls}
+          className={CHAMP}
         />
-      </label>
-      <label className="flex items-center gap-2 text-sm font-medium">
+      </Champ>
+      <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
         <input
           type="checkbox"
           checked={favori}
           onChange={(e) => setFavori(e.target.checked)}
-          className="h-4 w-4 accent-fg"
+          className="h-5 w-5 flex-none accent-accent"
         />
         Favori (accès rapide lors de l'ajout de matériel)
       </label>
-      {err && <p className="text-sm text-danger">{err}</p>}
-      <div className="flex gap-2">
-        <Button variant="ghost" className="flex-1" onClick={onCancel}>
-          Annuler
+      {err && <p className="text-sm text-danger-fg">{err}</p>}
+      <Button className="w-full" loading={saving} onClick={() => void save()}>
+        Enregistrer
+      </Button>
+      {initial && (
+        <Button variant="ghost" className="w-full !text-danger-fg" onClick={onDelete}>
+          <Icon name="delete" className="text-xl" />
+          Supprimer le fournisseur
         </Button>
-        <Button className="flex-1" loading={saving} onClick={() => void save()}>
-          Enregistrer
-        </Button>
-      </div>
+      )}
     </div>
   );
 }

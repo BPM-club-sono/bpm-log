@@ -7,11 +7,13 @@ import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { useToast } from "@/shared/Toast";
 import { ModeleRow } from "@/features/modeles/ModeleRow";
+import { Entete } from "@/shared/Entete";
 import { CategorieForm } from "./CategorieForm";
 import { CategorieRow } from "./CategorieRow";
 import { Champs } from "./Champs";
 import { inputCls, pluriel, resumeChamp, useCanManage, useFail } from "./shared";
 import { statsCategories } from "./stats";
+import { Squelette } from "@/shared/Squelette";
 
 /** Filtre des modèles : tous, ceux d'une sous-catégorie directe (et de ses
  *  descendantes) ou ceux rangés directement dans la catégorie. */
@@ -136,14 +138,14 @@ export function CategorieDetailPage() {
   }
 
   if (loading) {
-    return <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>;
+    return <Squelette fiche />;
   }
   if (!categorie) {
     return (
       <div className="space-y-4">
-        <p className="py-8 text-center text-sm text-danger">{error}</p>
+        <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
         <Link to="/referentiel" className="text-sm text-fg-muted hover:text-fg">
-          ← Retour au référentiel
+          ← Retour aux fiches techniques
         </Link>
       </div>
     );
@@ -166,20 +168,46 @@ export function CategorieDetailPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <Link
-          to={retour ? `/referentiel/categories/${retour.id}` : "/referentiel"}
-          className="inline-flex items-center gap-1 text-sm text-fg-muted"
-        >
-          <Icon name="arrow_back" className="text-base" /> {retour?.nom ?? "Référentiel"}
-        </Link>
-        {canManage && !editing && (
-          <Button variant="ghost" onClick={() => setEditing(true)} className="h-9 px-3">
-            <Icon name="edit" className="text-base" />
-            Modifier
-          </Button>
+      <Entete
+        retour={
+          retour
+            ? { to: `/referentiel/categories/${retour.id}`, label: retour.nom }
+            : { to: "/referentiel", label: "Fiches techniques" }
+        }
+        titre={editing ? "Modifier la catégorie" : categorie.nom}
+        action={
+          canManage &&
+          !editing && (
+            <Button variant="ghost" onClick={() => setEditing(true)}>
+              <Icon name="edit" className="text-xl" />
+              Modifier
+            </Button>
+          )
+        }
+      >
+        {/* Le lien de retour nomme déjà le parent : le chemin ne sert qu'au-delà. */}
+        {!editing && parents.length > 1 && (
+          <nav
+            aria-label="Fil d'Ariane"
+            className="flex flex-wrap items-center gap-x-1 text-sm text-fg-muted"
+          >
+            {parents.map((p, i) => (
+              <span key={p.id} className="inline-flex items-center gap-1">
+                {i > 0 && <Icon name="chevron_right" className="text-base" />}
+                <Link
+                  to={`/referentiel/categories/${p.id}`}
+                  className="inline-flex h-11 items-center hover:text-fg"
+                >
+                  {p.nom}
+                </Link>
+              </span>
+            ))}
+          </nav>
         )}
-      </div>
+        {!editing && categorie.description && (
+          <p className="text-sm text-fg-muted">{categorie.description}</p>
+        )}
+      </Entete>
 
       {editing && canManage ? (
         <CategorieForm
@@ -192,26 +220,7 @@ export function CategorieDetailPage() {
           }}
         />
       ) : (
-        <div className="space-y-3">
-          <div className="min-w-0 space-y-1">
-            <nav aria-label="Fil d'Ariane" className="flex flex-wrap items-center gap-1 text-xs text-fg-muted">
-              <Link to="/referentiel" className="hover:text-fg">
-                Référentiel
-              </Link>
-              {parents.map((p) => (
-                <span key={p.id} className="inline-flex items-center gap-1">
-                  <Icon name="chevron_right" className="text-sm" />
-                  <Link to={`/referentiel/categories/${p.id}`} className="hover:text-fg">
-                    {p.nom}
-                  </Link>
-                </span>
-              ))}
-            </nav>
-            <h1 className="text-xl font-bold">{categorie.nom}</h1>
-            {categorie.description && (
-              <p className="text-sm text-fg-muted">{categorie.description}</p>
-            )}
-          </div>
+        <div>
           <dl className="grid grid-cols-3 gap-x-4 gap-y-3 text-sm">
             <Info label="Sous-cat." value={sousCats.length} />
             <Info label="Champs" value={lignee.length} />
@@ -221,13 +230,13 @@ export function CategorieDetailPage() {
       )}
 
       <section className="space-y-2 border-t border-line pt-5">
-        <h2 className="text-sm font-semibold text-fg-muted">
+        <h2 className="titre-section">
           Sous-catégories ({sousCats.length})
         </h2>
         {sousCats.length === 0 ? (
           <p className="text-sm text-fg-muted">Aucune sous-catégorie.</p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="liste">
             {sousCats.map((c) => (
               <CategorieRow key={c.id} categorie={c} stats={stats.get(c.id)} />
             ))}
@@ -257,7 +266,7 @@ export function CategorieDetailPage() {
 
       <section className="space-y-3 border-t border-line pt-5">
         <div className="space-y-1">
-          <h2 className="text-sm font-semibold text-fg-muted">
+          <h2 className="titre-section">
             Spécifications ({lignee.length})
           </h2>
           <p className="text-xs text-fg-muted">
@@ -298,7 +307,7 @@ export function CategorieDetailPage() {
 
       <section className="space-y-2 border-t border-line pt-5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-fg-muted">Modèles ({modeles.length})</h2>
+          <h2 className="titre-section">Modèles ({modeles.length})</h2>
           <Link
             to={`/modeles?categorie=${categorie.id}`}
             className="inline-flex items-center gap-1 text-xs font-medium text-fg-muted hover:text-fg"
@@ -326,7 +335,7 @@ export function CategorieDetailPage() {
                   onClick={() => setFiltre(f.value)}
                   data-on={filtre === f.value}
                   aria-pressed={filtre === f.value}
-                  className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted data-[on=true]:border-fg data-[on=true]:bg-bg-elev data-[on=true]:text-fg"
+                  className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted data-[on=true]:border-accent-fg data-[on=true]:bg-accent-soft data-[on=true]:text-accent-fg"
                 >
                   {f.label} <span className="tabular-nums opacity-70">{f.nb}</span>
                 </button>
@@ -336,7 +345,7 @@ export function CategorieDetailPage() {
         {modelesAffiches.length === 0 ? (
           <p className="py-4 text-sm text-fg-muted">Aucun modèle.</p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="liste">
             {modelesAffiches.map((m) => (
               <ModeleRow key={m.id} modele={m} />
             ))}
@@ -346,7 +355,7 @@ export function CategorieDetailPage() {
 
       {canManage && (
         <div className="space-y-3 border-t border-line pt-5">
-          <h2 className="text-sm font-semibold text-danger">Zone dangereuse</h2>
+          <h2 className="text-sm font-semibold text-danger-fg">Zone dangereuse</h2>
           <p className="text-xs text-fg-muted">
             {obstacles.length > 0
               ? `Suppression impossible : la catégorie a encore ${obstacles.join(", ")}.`
@@ -371,7 +380,7 @@ export function CategorieDetailPage() {
 function Info({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-fg-muted">{label}</dt>
+      <dt className="text-sm text-fg-muted">{label}</dt>
       <dd className="truncate">{value}</dd>
     </div>
   );

@@ -19,18 +19,18 @@ describe("TotauxCard", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("affiche les totaux sans badge partiel ni Entrées quand tout est renseigné", () => {
+  it("affiche les totaux sans alerte ni Entrées quand tout est renseigné", () => {
     render(<TotauxCard totaux={base} />);
     expect(screen.getByTestId("totaux-poids")).toHaveTextContent("25 kg");
     expect(screen.getByTestId("totaux-prix")).toHaveTextContent("60 €");
-    expect(screen.queryByText("partiel")).not.toBeInTheDocument();
+    expect(screen.queryByText(/sans poids|sans prix/)).not.toBeInTheDocument();
     expect(screen.queryByText("Entrées")).not.toBeInTheDocument();
     expect(screen.queryByText("Figé à la clôture")).not.toBeInTheDocument();
   });
 
   it("signale un total partiel quand des unités n'ont pas de poids", () => {
     render(<TotauxCard totaux={{ ...base, nb_sans_poids: 2 }} />);
-    expect(screen.getByText("partiel")).toBeInTheDocument();
+    expect(screen.getByText(/2 .*sans poids/)).toBeInTheDocument();
   });
 
   it("indique les totaux figés et affiche les entrées", () => {

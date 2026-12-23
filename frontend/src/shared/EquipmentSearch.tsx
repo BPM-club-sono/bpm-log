@@ -99,7 +99,7 @@ export function EquipmentSearch({
         iconLabel={iconLabel}
       />
       {visible.length > 0 && (
-        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-bg-soft">
+        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
           {visible.map((e) => {
             const meta = renderMeta?.(e);
             const raison = indisponible?.(e) ?? null;
@@ -109,7 +109,7 @@ export function EquipmentSearch({
                   type="button"
                   disabled={disabled || raison !== null}
                   onClick={() => onSelect(e)}
-                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-opacity hover:opacity-70 disabled:opacity-50"
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors hover:bg-surface-muted disabled:opacity-50"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 truncate text-sm font-medium">
@@ -124,7 +124,7 @@ export function EquipmentSearch({
                     </p>
                   </div>
                   {raison !== null ? (
-                    <span className="flex-none rounded-full bg-danger/15 px-2 py-0.5 text-[11px] font-semibold text-danger">
+                    <span className="flex-none rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger-fg">
                       {raison}
                     </span>
                   ) : (

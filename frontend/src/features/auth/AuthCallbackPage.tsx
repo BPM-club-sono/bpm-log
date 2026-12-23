@@ -50,7 +50,7 @@ export function AuthCallbackPage() {
   if (error) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
-        <p className="text-sm text-danger">Connexion impossible.</p>
+        <p className="text-sm text-danger-fg">Connexion impossible.</p>
         <Button onClick={() => navigate("/login", { replace: true })}>Réessayer</Button>
       </div>
     );

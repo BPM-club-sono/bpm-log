@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/lib/api";
 import { cheminDe, descendantsIds, enfants } from "@/lib/categories";
 import type { Categorie, Modele } from "@/lib/types";
 import { useAuth } from "@/app/AuthContext";
+import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
+import { Puce, Puces } from "@/shared/Puce";
 import { SearchInput } from "@/shared/SearchInput";
 import { ModeleForm } from "./ModeleForm";
 import { ModeleRow } from "./ModeleRow";
 import { correspond } from "@/lib/recherche";
+import { Entete } from "@/shared/Entete";
+import { Squelette } from "@/shared/Squelette";
 
 /** Filtre de catégorie : id, « aucune » (modèles sans catégorie) ou tous. */
 type Filtre = "tous" | "aucune" | number;
@@ -90,16 +94,23 @@ export function ModelesPage() {
 
   return (
     <div className="space-y-4">
-      <Link to="/inventaire" className="inline-flex items-center gap-1 text-sm text-fg-muted">
-        <Icon name="arrow_back" className="text-base" /> Parc
-      </Link>
-
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold">Modèles</h1>
+      <Entete
+        retour={{ to: "/gestion", label: "Gérer" }}
+        titre="Modèles"
+        action={
+          canManage &&
+          !creating && (
+            <Button onClick={() => setCreating(true)}>
+              <Icon name="add" className="text-xl" />
+              Nouveau modèle
+            </Button>
+          )
+        }
+      >
         <p className="text-sm text-fg-muted">
-          {filtered.length} modèle{filtered.length > 1 ? "s" : ""}
+          {loading ? "\u00a0" : `${filtered.length} modèle${filtered.length > 1 ? "s" : ""}`}
         </p>
-      </header>
+      </Entete>
 
       {creating && canManage && (
         <div ref={formRef}>
@@ -119,27 +130,24 @@ export function ModelesPage() {
         aria-label="Rechercher un modèle"
       />
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Catégorie">
+      <Puces label="Catégorie">
         {[
           { value: "tous" as Filtre, label: "Tous" },
           ...puces,
           ...(sansCategorie ? [{ value: "aucune" as Filtre, label: "Sans catégorie" }] : []),
         ].map((f) => (
-          <button
+          <Puce
             key={String(f.value)}
-            type="button"
+            active={filtre === f.value}
             onClick={() => selectFiltre(f.value)}
-            data-on={filtre === f.value}
-            aria-pressed={filtre === f.value}
-            className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg-muted data-[on=true]:border-fg data-[on=true]:bg-bg-elev data-[on=true]:text-fg"
           >
             {f.label}
-          </button>
+          </Puce>
         ))}
-      </div>
+      </Puces>
 
-      {loading && <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>}
-      {error && !loading && <p className="py-8 text-center text-sm text-danger">{error}</p>}
+      {loading && <Squelette />}
+      {error && !loading && <p className="py-8 text-center text-sm text-danger-fg">{error}</p>}
 
       {!loading && !error && filtered.length === 0 && (
         <div className="flex flex-col items-center gap-2 py-12 text-fg-muted">
@@ -149,23 +157,13 @@ export function ModelesPage() {
       )}
 
       {!loading && !error && filtered.length > 0 && (
-        <ul className="divide-y divide-line">
+        <ul className="liste">
           {filtered.map((m) => (
             <ModeleRow key={m.id} modele={m} />
           ))}
         </ul>
       )}
 
-      {canManage && !creating && (
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-fg text-bg shadow-lg"
-          aria-label="Nouveau modèle"
-        >
-          <Icon name="add" className="text-2xl" />
-        </button>
-      )}
     </div>
   );
 }

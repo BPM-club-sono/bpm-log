@@ -8,9 +8,10 @@ describe("StatusBadge", () => {
     expect(screen.getByText("En panne")).toBeInTheDocument();
   });
 
-  it("applique la couleur de succès pour un équipement fonctionnel", () => {
-    render(<StatusBadge statut="Fonctionnel" />);
-    const badge = screen.getByText("Fonctionnel");
-    expect(badge.className).toContain("text-success");
+  it("réserve le rouge au matériel cassé : un objet perdu reste neutre", () => {
+    const { container, rerender } = render(<StatusBadge statut="En_Panne" />);
+    expect(container.firstElementChild?.className).toContain("text-danger-fg");
+    rerender(<StatusBadge statut="Perdu" />);
+    expect(container.firstElementChild?.className).not.toContain("danger");
   });
 });

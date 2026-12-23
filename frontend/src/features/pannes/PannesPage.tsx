@@ -9,7 +9,9 @@ import { normaliser } from "@/lib/barcode";
 import { Button } from "@/shared/Button";
 import { EquipmentSearch } from "@/shared/EquipmentSearch";
 import { Icon } from "@/shared/Icon";
+import { Entete } from "@/shared/Entete";
 import { PhotoViewer } from "@/shared/PhotoViewer";
+import { vibrer } from "@/lib/mouvement";
 
 interface LocalPhoto {
   id: string;
@@ -95,6 +97,7 @@ export function PannesPage() {
         }
         setCreatedId(ticket.id);
         setSubmitted(true);
+        vibrer("fini");
         return;
       } catch (err) {
         // Équipement introuvable côté serveur : on remonte l'erreur.
@@ -131,6 +134,7 @@ export function PannesPage() {
 
     setCreatedId(null);
     setSubmitted(true);
+    vibrer("fini");
     setSaving(false);
   }
 
@@ -146,8 +150,8 @@ export function PannesPage() {
 
   if (submitted) {
     return (
-      <div className="space-y-4 py-8 text-center">
-        <Icon name="check_circle" className="text-5xl text-success" />
+      <div className="entree space-y-4 py-8 text-center">
+        <Icon name="check_circle" className="coche text-5xl text-success-fg" />
         <div>
           <h1 className="text-lg font-semibold">Panne enregistrée</h1>
           <p className="text-sm text-fg-muted">
@@ -174,10 +178,9 @@ export function PannesPage() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">
-      <header>
-        <h1 className="text-2xl font-bold">Déclarer une panne</h1>
-        <p className="text-sm text-fg-muted">Fonctionne hors-ligne</p>
-      </header>
+      <Entete retour={{ to: "/pannes/liste", label: "Pannes" }} titre="Déclarer une panne">
+        <p className="text-sm text-fg-muted">Marche aussi hors ligne.</p>
+      </Entete>
 
       <div className="space-y-1.5">
         <label className="block text-xs font-medium text-fg-muted">
@@ -195,7 +198,7 @@ export function PannesPage() {
           emptyHint="Inconnu en ligne — sera vérifié à la synchro."
         />
         {equipment && (
-          <p className="text-xs text-success">
+          <p className="text-xs text-success-fg">
             <Icon name="check" className="align-middle text-sm" /> {equipment.nom}
           </p>
         )}
@@ -210,7 +213,7 @@ export function PannesPage() {
           onChange={(e) => setDescription(e.target.value)}
           rows={4}
           placeholder="Symptômes, contexte…"
-          className="w-full rounded-xl border border-line bg-bg-soft p-3 text-sm outline-none focus:border-fg"
+          className="w-full rounded-xl border border-line-strong bg-surface p-3 text-base focus:border-accent-fg"
         />
       </div>
 
@@ -234,7 +237,7 @@ export function PannesPage() {
               <button
                 type="button"
                 onClick={() => removePhoto(p.id)}
-                className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-danger text-fg"
+                className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-danger text-danger-on"
               >
                 <Icon name="close" className="text-sm" />
               </button>

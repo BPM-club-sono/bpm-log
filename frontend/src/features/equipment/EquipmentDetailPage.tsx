@@ -27,12 +27,17 @@ import { BarcodeInput } from "@/shared/BarcodeInput";
 import { Button } from "@/shared/Button";
 import { Icon } from "@/shared/Icon";
 import { PhotoViewer } from "@/shared/PhotoViewer";
+import { Badge } from "@/shared/Badge";
 import { StatusBadge } from "@/shared/StatusBadge";
 import { useToast } from "@/shared/Toast";
 import { EquipmentSpecs } from "@/features/specs/EquipmentSpecs";
 import { ModeleField } from "./ModeleField";
 import { RangementField, type RangementMode } from "./RangementField";
 import { CategorieSelect } from "@/shared/CategorieSelect";
+import { Entete } from "@/shared/Entete";
+import { Feuille } from "@/shared/Feuille";
+import { Squelette } from "@/shared/Squelette";
+import { Saut } from "@/shared/Saut";
 
 const STATUTS: { value: StatutEquipment; label: string }[] = [
   { value: "Fonctionnel", label: "Fonctionnel" },
@@ -99,12 +104,12 @@ export function EquipmentDetailPage() {
   }
 
   if (loading) {
-    return <p className="py-8 text-center text-sm text-fg-muted">Chargement…</p>;
+    return <Squelette fiche />;
   }
   if (error && !eq) {
     return (
       <div className="space-y-4">
-        <p className="py-8 text-center text-sm text-danger">{error}</p>
+        <p className="py-8 text-center text-sm text-danger-fg">{error}</p>
         <Link to="/inventaire" className="text-sm text-fg-muted hover:text-fg">
           ← Retour au parc
         </Link>
@@ -128,20 +133,30 @@ export function EquipmentDetailPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <Link
-          to="/inventaire"
-          className="inline-flex items-center gap-1 text-sm text-fg-muted"
-        >
-          <Icon name="arrow_back" className="text-base" /> Parc
-        </Link>
-        {canEdit && (
-          <Button variant="ghost" onClick={() => setEditing(true)} className="h-9 px-3">
-            <Icon name="edit" className="text-base" />
-            Modifier
-          </Button>
+      <Entete
+        retour={{ to: "/inventaire", label: "Parc" }}
+        titre={eq.nom}
+        action={
+          canEdit && (
+            <Button variant="ghost" onClick={() => setEditing(true)}>
+              <Icon name="edit" className="text-xl" />
+              Modifier
+            </Button>
+          )
+        }
+      >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted">
+          <StatusBadge statut={eq.statut_actuel} />
+          {eq.archive && <Badge ton="warning" icon="archive" label="Archivé" />}
+          {eq.externe && <Badge ton="neutre" label="Loué" />}
+          <span className="font-mono">{eq.barcode_uid}</span>
+        </div>
+        {eq.nom_court && (
+          <p className="mt-1 text-sm text-fg-muted" data-testid="fiche-nom-court">
+            Nom court : {eq.nom_court}
+          </p>
         )}
-      </div>
+      </Entete>
 
       {eq.photo_url && (
         <>
@@ -154,7 +169,7 @@ export function EquipmentDetailPage() {
             <img
               src={eq.photo_url}
               alt={eq.nom}
-              className="aspect-video w-full rounded-2xl border border-line object-cover"
+              className="aspect-video w-full rounded-2xl object-cover"
             />
           </button>
           <PhotoViewer
@@ -167,38 +182,6 @@ export function EquipmentDetailPage() {
 
       <div className="space-y-3 border-b border-line pb-5">
         {eq.chemin && eq.chemin.length > 0 && <Chemin segments={eq.chemin} />}
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold">{eq.nom}</h1>
-            {eq.nom_court && (
-              <p className="text-sm text-fg-muted" data-testid="fiche-nom-court">
-                Nom court : {eq.nom_court}
-              </p>
-            )}
-            <p className="font-mono text-xs text-fg-muted">{eq.barcode_uid}</p>
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-1">
-            <StatusBadge statut={eq.statut_actuel} />
-            {eq.archive && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-warning px-2 py-0.5 text-[11px] font-semibold text-warning">
-                <Icon name="archive" className="text-xs" />
-                Archivé
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
-          <span className="inline-flex items-center gap-1">
-            <Icon name="label" className="text-sm" />
-            {TYPE_LABEL[eq.type]}
-          </span>
-          {eq.externe && (
-            <span className="inline-flex items-center gap-1 text-warning">
-              <Icon name="local_shipping" className="text-sm" />
-              Location externe
-            </span>
-          )}
-        </div>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
           {eq.modele_nom && (
             <Info
@@ -217,6 +200,7 @@ export function EquipmentDetailPage() {
               }
             />
           )}
+          <Info label="Type" value={TYPE_LABEL[eq.type]} />
           <Info label="Catégorie" value={eq.categorie_nom} />
           <Info
             label="Rangement"
@@ -243,33 +227,28 @@ export function EquipmentDetailPage() {
         </dl>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          variant="ghost"
-          onClick={() =>
-            navigate(`/pannes?barcode=${encodeURIComponent(eq.barcode_uid)}`)
-          }
-        >
-          <Icon name="build" className="text-xl" />
-          Déclarer une panne
-        </Button>
-        <Button variant={inCart ? "primary" : "ghost"} onClick={toggleLabel}>
-          <Icon name={inCart ? "check" : "qr_code_2"} className="text-xl" />
-          {inCart ? "Ajouté ✓" : "Imprimer étiquette"}
-        </Button>
-      </div>
+      <ul className="liste">
+        <Action
+          icon="build"
+          label="Déclarer une panne"
+          onClick={() => navigate(`/pannes?barcode=${encodeURIComponent(eq.barcode_uid)}`)}
+        />
+        <Action icon="move_up" label="Déplacer" onClick={() => setMoving(true)} />
+        <Action
+          icon={inCart ? "check" : "qr_code_2"}
+          label={inCart ? "Étiquette à imprimer" : "Imprimer l'étiquette"}
+          onClick={toggleLabel}
+          actif={inCart}
+        />
+      </ul>
 
-      <Button variant="ghost" onClick={() => setMoving((v) => !v)} className="w-full">
-        <Icon name="move_up" className="text-xl" />
-        Déplacer / ranger
-      </Button>
-      {moving && (
+      <Feuille ouverte={moving} titre="Déplacer" onFermer={() => setMoving(false)}>
         <MoveBlock
           equipmentId={equipmentId}
           currentName={eq.nom}
           onDone={() => setMoving(false)}
         />
-      )}
+      </Feuille>
 
       <EquipmentSpecs
         key={`${eq.modele_id ?? "sans-modele"}-${eq.categorie_id ?? ""}`}
@@ -287,10 +266,34 @@ export function EquipmentDetailPage() {
   );
 }
 
+/** Une action de la fiche : même ligne pour toutes, le libellé ne se coupe pas. */
+function Action({
+  icon,
+  label,
+  onClick,
+  actif,
+}: {
+  icon: string;
+  label: string;
+  onClick: () => void;
+  /** Défini : l'action se bascule. */
+  actif?: boolean;
+}) {
+  return (
+    <li>
+      <button type="button" onClick={onClick} aria-pressed={actif} className="ligne">
+        <Icon name={icon} className={`text-xl ${actif ? "text-success-fg" : "text-fg-muted"}`} />
+        <span className="min-w-0 flex-1 font-medium">{label}</span>
+        {actif === undefined && <Icon name="chevron_right" className="text-xl text-fg-muted" />}
+      </button>
+    </li>
+  );
+}
+
 function Info({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-fg-muted">{label}</dt>
+      <dt className="text-sm text-fg-muted">{label}</dt>
       <dd className="truncate">{value ?? "—"}</dd>
     </div>
   );
@@ -331,41 +334,38 @@ function ContenuBlock({ contenu }: { contenu: ContenuChild[] }) {
   return (
     <section className="space-y-3 border-t border-line pt-5">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-fg-muted">
+        <h2 className="titre-section">
           Contenu · {contenu.length} élément{contenu.length > 1 ? "s" : ""}
         </h2>
         <button
           type="button"
           onClick={addAllToCart}
-          className="inline-flex items-center gap-1 text-xs text-fg-muted hover:text-fg"
+          className="-my-2 inline-flex h-11 items-center gap-1.5 text-sm font-medium text-accent-fg"
         >
-          <Icon name="qr_code_2" className="text-sm" />
-          Pack list
+          <Icon name="qr_code_2" className="text-xl" />
+          Étiqueter tout
         </button>
       </div>
-      <div className="divide-y divide-line rounded-xl border border-line">
+      <ul className="liste">
         {contenu.map((c) => (
-          <Link
-            key={c.id}
-            to={`/inventaire/${c.id}`}
-            className="flex items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-bg-soft"
-          >
-            <div className="flex min-w-0 items-center gap-2">
+          <li key={c.id}>
+            <Link to={`/inventaire/${c.id}`} className="ligne min-h-16">
               <Icon
                 name={c.est_contenant ? "inventory_2" : "label"}
-                className="flex-none text-base text-fg-muted"
+                className="flex-none text-xl text-fg-muted"
               />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{nomAffiche(c)}</p>
-                <p className="truncate font-mono text-xs text-fg-muted">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{nomAffiche(c)}</span>
+                <span className="block truncate font-mono text-sm text-fg-muted">
                   {c.barcode_uid}
-                </p>
-              </div>
-            </div>
-            <StatusBadge statut={c.statut_actuel} />
-          </Link>
+                </span>
+              </span>
+              {/* L'exception ressort ; « Fonctionnel » partout n'apprend rien. */}
+              {c.statut_actuel !== "Fonctionnel" && <StatusBadge statut={c.statut_actuel} />}
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
@@ -421,27 +421,29 @@ function MoveBlock({
   }
 
   return (
-    <section className="space-y-3 rounded-xl border border-line bg-bg-soft p-3">
-      <div className="flex gap-1.5">
+    <section className="space-y-4">
+      <div className="flex gap-2">
         {(["emplacement", "contenant"] as const).map((m) => (
           <button
             key={m}
             type="button"
+            aria-pressed={mode === m}
             onClick={() => setMode(m)}
-            className={`flex-1 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
-              mode === m ? "border-fg bg-fg text-bg" : "border-line bg-bg-elev text-fg"
+            className={`h-11 flex-1 rounded-xl border px-3 text-sm font-medium transition-colors ${
+              mode === m ? "border-accent-fg bg-accent-soft text-accent-fg" : "border-line-strong text-fg-muted"
             }`}
           >
-            {m === "emplacement" ? "Emplacement" : "Dans un flight"}
+            {m === "emplacement" ? "Lieu" : "Dans un flight"}
           </button>
         ))}
       </div>
       <select
+        aria-label="Destination"
         value={target}
         onChange={(e) => setTarget(e.target.value === "" ? "" : Number(e.target.value))}
         className={inputCls}
       >
-        <option value="">— choisir —</option>
+        <option value="">Choisir…</option>
         {mode === "emplacement"
           ? emplacements.map((em) => (
               <option key={em.id} value={em.id}>
@@ -454,20 +456,52 @@ function MoveBlock({
               </option>
             ))}
       </select>
-      <div className="flex gap-2">
-        <Button variant="ghost" onClick={onDone} className="flex-1">
-          Annuler
-        </Button>
-        <Button
-          onClick={() => void confirm()}
-          loading={busy}
-          disabled={target === ""}
-          className="flex-1"
-        >
-          Déplacer
-        </Button>
-      </div>
+      <Button
+        onClick={() => void confirm()}
+        loading={busy}
+        disabled={target === ""}
+        className="w-full"
+      >
+        Déplacer
+      </Button>
     </section>
+  );
+}
+
+/** − et + d'un stock : de part et d'autre du centre, même taille dans les deux blocs. */
+function Compteur({
+  onDelta,
+  moins,
+  plus,
+}: {
+  onDelta: (delta: 1 | -1) => void;
+  moins: boolean;
+  plus: boolean;
+}) {
+  const cls =
+    "touche flex h-14 w-20 items-center justify-center rounded-xl border border-line-strong " +
+    "disabled:border-line disabled:text-fg-subtle";
+  return (
+    <div className="mt-4 flex items-center justify-center gap-3">
+      <button
+        type="button"
+        onClick={() => onDelta(-1)}
+        aria-label="Retirer une unité"
+        disabled={!moins}
+        className={cls}
+      >
+        <Icon name="remove" className="text-2xl" />
+      </button>
+      <button
+        type="button"
+        onClick={() => onDelta(1)}
+        aria-label="Ajouter une unité"
+        disabled={!plus}
+        className={cls}
+      >
+        <Icon name="add" className="text-2xl" />
+      </button>
+    </div>
   );
 }
 
@@ -547,12 +581,14 @@ function VracBlock({
 
   return (
     <section className="space-y-4 border-t border-line pt-5">
-      <h2 className="text-sm font-semibold text-fg-muted">Inventaire vrac</h2>
-      {err && <p className="text-sm text-danger">{err}</p>}
+      <h2 className="titre-section">Inventaire vrac</h2>
+      {err && <p className="text-sm text-danger-fg">{err}</p>}
 
       <div className="py-2 text-center">
-        <p className="text-xs uppercase tracking-wide text-fg-muted">Quantité actuelle</p>
-        <p className="my-1 text-5xl font-bold tabular-nums">{local.quantite_actuelle}</p>
+        <p className="text-sm text-fg-muted">Quantité actuelle</p>
+        <p className="my-1 text-5xl font-bold tabular-nums">
+          <Saut valeur={local.quantite_actuelle}>{local.quantite_actuelle}</Saut>
+        </p>
         <p className="text-sm text-fg-muted">
           {local.quantite_theorique} théorique ·{" "}
           <span
@@ -560,33 +596,18 @@ function VracBlock({
               local.ecart === 0
                 ? "text-fg-muted"
                 : local.ecart > 0
-                  ? "text-success"
-                  : "text-danger"
+                  ? "text-success-fg"
+                  : "text-danger-fg"
             }
           >
             {local.ecart > 0 ? `+${local.ecart}` : local.ecart} d'écart
           </span>
         </p>
-        <div className="mt-5 flex items-center justify-center gap-4">
-          <button
-            type="button"
-            onClick={() => void applyDelta(-1)}
-            aria-label="Retirer une unité"
-            disabled={!canCount}
-            className="flex h-14 w-14 items-center justify-center rounded-full border border-line text-fg disabled:opacity-30"
-          >
-            <Icon name="remove" className="text-2xl" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void applyDelta(+1)}
-            aria-label="Ajouter une unité"
-            disabled={!canCount}
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-fg text-bg disabled:opacity-30"
-          >
-            <Icon name="add" className="text-2xl" />
-          </button>
-        </div>
+        <Compteur
+          onDelta={(d) => void applyDelta(d)}
+          moins={canCount}
+          plus={canCount}
+        />
       </div>
 
       {!canCount ? (
@@ -594,12 +615,12 @@ function VracBlock({
           {lock ? (
             <p className="text-sm text-fg-muted">
               <Icon name="lock" className="mr-1 text-base" />
-              Verrouillée par {lock.membre_nom ?? "un autre membre"} jusqu'à{" "}
+              Verrouillée par {lock.membre_nom ?? "un autre membre"} jusqu'au{" "}
               {formatDate(lock.expires_at)}.
             </p>
           ) : (
             <p className="text-sm text-fg-muted">
-              Prenez le verrou pour démarrer une session d'inventaire.
+              Prends le verrou pour compter : personne d'autre ne pourra modifier.
             </p>
           )}
           <Button
@@ -637,7 +658,7 @@ function VracBlock({
               </div>
               <span
                 className={`shrink-0 font-semibold tabular-nums ${
-                  h.delta > 0 ? "text-success" : "text-danger"
+                  h.delta > 0 ? "text-success-fg" : "text-danger-fg"
                 }`}
               >
                 {h.delta > 0 ? `+${h.delta}` : h.delta}
@@ -676,42 +697,24 @@ function ConsoBlock({
 
   return (
     <section className="space-y-4 border-t border-line pt-5">
-      <h2 className="text-sm font-semibold text-fg-muted">Stock consommable</h2>
+      <h2 className="titre-section">Stock consommable</h2>
       <div className="py-2 text-center">
-        <p className="text-xs uppercase tracking-wide text-fg-muted">Stock actuel</p>
+        <p className="text-sm text-fg-muted">Stock actuel</p>
         <p
           className={`my-1 text-5xl font-bold tabular-nums ${
-            local.en_alerte ? "text-danger" : ""
+            local.en_alerte ? "text-danger-fg" : ""
           }`}
         >
-          {local.stock_actuel}
+          <Saut valeur={local.stock_actuel}>{local.stock_actuel}</Saut>
           {local.unite ? <span className="text-lg"> {local.unite}</span> : null}
         </p>
         <p className="text-sm text-fg-muted">
           seuil {local.seuil_alerte}
           {local.en_alerte && (
-            <span className="ml-1 font-medium text-danger">⚠ à réappro</span>
+            <span className="ml-1 font-medium text-danger-fg">à réapprovisionner</span>
           )}
         </p>
-        <div className="mt-5 flex items-center justify-center gap-4">
-          <button
-            type="button"
-            onClick={() => void applyDelta(-1)}
-            aria-label="Retirer une unité"
-            disabled={local.stock_actuel <= 0}
-            className="flex h-14 w-14 items-center justify-center rounded-full border border-line text-fg disabled:opacity-30"
-          >
-            <Icon name="remove" className="text-2xl" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void applyDelta(+1)}
-            aria-label="Ajouter une unité"
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-fg text-bg"
-          >
-            <Icon name="add" className="text-2xl" />
-          </button>
-        </div>
+        <Compteur onDelta={(d) => void applyDelta(d)} moins={local.stock_actuel > 0} plus />
       </div>
     </section>
   );
@@ -748,7 +751,7 @@ function ConditionalLink({
 }) {
   if (to) {
     return (
-      <Link to={to} className={`${className ?? ""} transition-colors hover:opacity-80`}>
+      <Link to={to} className={`${className ?? ""} hover:underline`}>
         {children}
       </Link>
     );
@@ -777,17 +780,17 @@ function scanLabel(typeAction: string, contexte: string | null): {
     case "Changement_Statut":
       // Les déplacements sont aussi loggés en Changement_Statut (contexte dédié).
       if (contexte && (contexte === "Déplacé" || contexte.startsWith("Rangé"))) {
-        return { title: contexte, icon: "move_up", accent: "bg-fg" };
+        return { title: contexte, icon: "move_up", accent: "bg-accent" };
       }
       return {
         title: `Statut ${contexte ?? "modifié"}`,
         icon: "swap_horiz",
-        accent: "bg-fg",
+        accent: "bg-accent",
       };
     case "Inventaire_Vrac":
-      return { title: "Inventaire vrac", icon: "inventory_2", accent: "bg-fg" };
+      return { title: "Inventaire vrac", icon: "inventory_2", accent: "bg-accent" };
     default:
-      return { title: typeAction, icon: "qr_code_2", accent: "bg-fg" };
+      return { title: typeAction, icon: "qr_code_2", accent: "bg-accent" };
   }
 }
 
@@ -824,7 +827,7 @@ function ActivityTimeline({
   if (events.length === 0) {
     return (
       <section className="space-y-2 border-t border-line pt-5">
-        <h2 className="text-sm font-semibold text-fg-muted">Activité</h2>
+        <h2 className="titre-section">Activité</h2>
         <p className="text-sm text-fg-muted">Aucune activité enregistrée.</p>
       </section>
     );
@@ -832,7 +835,7 @@ function ActivityTimeline({
 
   return (
     <section className="space-y-3 border-t border-line pt-5">
-      <h2 className="text-sm font-semibold text-fg-muted">Activité</h2>
+      <h2 className="titre-section">Activité</h2>
       <ol className="relative ml-1">
         {events.map((ev, i) => {
           const isLast = i === events.length - 1;
@@ -1092,13 +1095,13 @@ function EditForm({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Modifier</h1>
+        <h1 className="titre-ecran">Modifier</h1>
         <button onClick={onCancel} className="text-sm text-fg-muted hover:text-fg">
           Annuler
         </button>
       </div>
 
-      {err && <p className="text-sm text-danger">{err}</p>}
+      {err && <p className="text-sm text-danger-fg">{err}</p>}
 
       {photoPreview && (
         <img
@@ -1107,7 +1110,7 @@ function EditForm({
           className="aspect-video w-full rounded-2xl border border-line object-cover"
         />
       )}
-      <label className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-bg-soft text-sm font-medium">
+      <label className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface text-sm font-medium">
         <Icon name="photo_camera" className="text-xl" />
         {photoFile ? "Changer la photo" : "Ajouter une photo"}
         <input
@@ -1167,7 +1170,7 @@ function EditForm({
             type="checkbox"
             checked={estContenant}
             onChange={(e) => setEstContenant(e.target.checked)}
-            className="h-4 w-4 accent-fg"
+            className="h-4 w-4 accent-accent"
           />
           Flight (peut contenir du matériel)
         </label>
@@ -1243,7 +1246,7 @@ function EditForm({
       </Button>
 
       <div className="space-y-3 rounded-2xl border border-line p-4">
-        <h2 className="text-sm font-semibold text-danger">Zone dangereuse</h2>
+        <h2 className="text-sm font-semibold text-danger-fg">Zone dangereuse</h2>
         {!eq.archive ? (
           <>
             <p className="text-xs text-fg-muted">
@@ -1295,7 +1298,7 @@ function EditForm({
 }
 
 const inputCls =
-  "h-11 w-full rounded-xl border border-line bg-bg-soft px-3 text-sm outline-none focus:border-fg";
+  "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
 
 export function Field({
   label,
@@ -1349,13 +1352,13 @@ export function ExterneFields({
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-line bg-bg-soft p-3">
+    <div className="space-y-3 rounded-xl border border-line bg-surface p-3">
       <label className="flex items-center gap-2 text-sm font-medium">
         <input
           type="checkbox"
           checked={externe}
           onChange={(e) => setExterne(e.target.checked)}
-          className="h-4 w-4 accent-fg"
+          className="h-4 w-4 accent-accent"
         />
         Matériel en location externe
       </label>
@@ -1374,8 +1377,8 @@ export function ExterneFields({
                       onClick={() => pickFavori(f.id)}
                       className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                         active
-                          ? "border-fg bg-fg text-bg"
-                          : "border-line bg-bg-elev text-fg"
+                          ? "border-accent-fg bg-accent-soft text-accent-fg"
+                          : "border-line-strong text-fg-muted"
                       }`}
                     >
                       {f.nom}
@@ -1387,8 +1390,8 @@ export function ExterneFields({
                   onClick={() => setShowAll((v) => !v)}
                   className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                     showAll || (fournisseurId !== "" && !selectedIsFavori)
-                      ? "border-fg bg-fg text-bg"
-                      : "border-line bg-bg-elev text-fg"
+                      ? "border-accent-fg bg-accent-soft text-accent-fg"
+                      : "border-line-strong text-fg-muted"
                   }`}
                 >
                   Autre…

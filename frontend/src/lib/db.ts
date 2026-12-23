@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { Allocation, PrestationDetail, StatutEquipment } from "./types";
+import type { Allocation, EquipmentType, PrestationDetail, StatutEquipment } from "./types";
 
 /** Type d'évènement métier mis en file pour synchronisation. */
 export type SyncItemType =
@@ -46,6 +46,8 @@ export interface EquipmentMirrorRow {
   barcode_uid: string;
   nom: string;
   statut_actuel: StatutEquipment;
+  /** Absent des lignes écrites avant son ajout. */
+  type?: EquipmentType;
   /** ISO 8601 — date du dernier rafraîchissement, pour diagnostic. */
   mirrored_at: string;
 }

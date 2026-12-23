@@ -149,12 +149,12 @@ export function SpecsEditor({
     }
   }
 
-  if (loadError) return <p className="text-sm text-danger">Impossible de charger les spécifications.</p>;
+  if (loadError) return <p className="text-sm text-danger-fg">Impossible de charger les spécifications.</p>;
   if (!specs) return <p className="text-sm text-fg-muted">Chargement…</p>;
 
   return (
-    <div className="space-y-3 rounded-2xl border border-line bg-bg-soft p-4">
-      <h2 className="text-sm font-semibold">Spécifications</h2>
+    <div className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+      <h2 className="titre-section">Spécifications</h2>
 
       {specs.categorie_id === null && (
         <p className="text-xs text-fg-muted">
@@ -172,7 +172,7 @@ export function SpecsEditor({
               onChange={(e) => setFixes((p) => ({ ...p, [key]: e.target.value }))}
               className={inputCls}
             />
-            {errs[key] && <span className="block text-xs text-danger">{errs[key]}</span>}
+            {errs[key] && <span className="block text-xs text-danger-fg">{errs[key]}</span>}
           </label>
         ))}
       </div>
@@ -184,7 +184,7 @@ export function SpecsEditor({
       {applicables.map((c, i) => (
         <Fragment key={c.id}>
           {plusieursSources && applicables[i - 1]?.categorie_id !== c.categorie_id && (
-            <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-fg-muted">
+            <p className="pt-1 text-sm font-semibold text-fg-muted">
               {c.categorie_nom}
             </p>
           )}
@@ -222,7 +222,7 @@ export function SpecsEditor({
               />
             )}
             {errs[`champ-${c.id}`] && (
-              <span className="block text-xs text-danger">{errs[`champ-${c.id}`]}</span>
+              <span className="block text-xs text-danger-fg">{errs[`champ-${c.id}`]}</span>
             )}
           </label>
         </Fragment>
@@ -268,17 +268,17 @@ export function SpecsEditor({
             <button
               type="button"
               onClick={() => setLignes((prev) => prev.filter((_, k) => k !== i))}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-danger"
+              className="flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong text-danger-fg"
               aria-label="Retirer"
             >
               <Icon name="delete" className="text-lg" />
             </button>
           </div>
         ))}
-        {errs.connectiques && <p className="text-xs text-danger">{errs.connectiques}</p>}
+        {errs.connectiques && <p className="text-xs text-danger-fg">{errs.connectiques}</p>}
         <Button
           variant="ghost"
-          className="h-9 px-3"
+          className="px-3"
           onClick={() =>
             setLignes((prev) => [...prev, { connecteur_id: "", sens: "entree", quantite: 1 }])
           }

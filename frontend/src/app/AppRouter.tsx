@@ -63,6 +63,17 @@ const PrestationDetailPage = lazy(() =>
     default: m.PrestationDetailPage,
   })),
 );
+const PrestaCreatePage = lazy(() =>
+  import("@/features/prestations/PrestaFormPage").then((m) => ({
+    default: m.PrestaCreatePage,
+  })),
+);
+const PrestaEditPage = lazy(() =>
+  import("@/features/prestations/PrestaFormPage").then((m) => ({ default: m.PrestaEditPage })),
+);
+const AjoutPage = lazy(() =>
+  import("@/features/prestations/AjoutPage").then((m) => ({ default: m.AjoutPage })),
+);
 const EmplacementsPage = lazy(() =>
   import("@/features/emplacements/EmplacementsPage").then((m) => ({
     default: m.EmplacementsPage,
@@ -72,6 +83,9 @@ const FournisseursPage = lazy(() =>
   import("@/features/fournisseurs/FournisseursPage").then((m) => ({
     default: m.FournisseursPage,
   })),
+);
+const GestionPage = lazy(() =>
+  import("@/features/gestion/GestionPage").then((m) => ({ default: m.GestionPage })),
 );
 const ModelesPage = lazy(() =>
   import("@/features/modeles/ModelesPage").then((m) => ({ default: m.ModelesPage })),
@@ -94,7 +108,7 @@ const CategorieDetailPage = lazy(() =>
 );
 
 function PageFallback() {
-  return <p className="p-8 text-center text-sm text-fg-muted">Chargement…</p>;
+  return <p className="squelette p-8 text-center text-sm text-fg-muted">Chargement…</p>;
 }
 
 function lazyRoute(element: React.ReactNode) {
@@ -113,6 +127,7 @@ const router = createBrowserRouter([
           { path: "/", element: lazyRoute(<HomePage />) },
           { path: "/scan", element: lazyRoute(<ScanPage />) },
           { path: "/inventaire", element: lazyRoute(<CatalogPage />) },
+          { path: "/gestion", element: lazyRoute(<GestionPage />) },
           { path: "/inventaire/rangement", element: lazyRoute(<ExplorerPage />) },
           { path: "/inventaire/nouveau", element: lazyRoute(<EquipmentCreatePage />) },
           { path: "/inventaire/:id", element: lazyRoute(<EquipmentDetailPage />) },
@@ -122,7 +137,10 @@ const router = createBrowserRouter([
           { path: "/pannes/:id", element: lazyRoute(<TicketDetailPage />) },
           { path: "/conflits", element: lazyRoute(<ConflictsPage />) },
           { path: "/prestations", element: lazyRoute(<PrestationsPage />) },
+          { path: "/prestations/nouvelle", element: lazyRoute(<PrestaCreatePage />) },
           { path: "/prestations/:id", element: lazyRoute(<PrestationDetailPage />) },
+          { path: "/prestations/:id/ajouter", element: lazyRoute(<AjoutPage />) },
+          { path: "/prestations/:id/modifier", element: lazyRoute(<PrestaEditPage />) },
           { path: "/emplacements", element: lazyRoute(<EmplacementsPage />) },
           { path: "/fournisseurs", element: lazyRoute(<FournisseursPage />) },
           { path: "/modeles", element: lazyRoute(<ModelesPage />) },
@@ -140,5 +158,6 @@ const router = createBrowserRouter([
 ]);
 
 export function AppRouter() {
-  return <RouterProvider router={router} />;
+  // L'écran quitté reste affiché le temps de charger le suivant, au lieu d'une page vide.
+  return <RouterProvider router={router} future={{ v7_startTransition: true }} />;
 }
