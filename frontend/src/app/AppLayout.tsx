@@ -1,15 +1,22 @@
 import { useLayoutEffect, useRef } from "react";
-import { Outlet, useLocation, useNavigationType } from "react-router-dom";
+import { Outlet, useLocation, useMatches, useNavigationType } from "react-router-dom";
 import { animer } from "@/lib/mouvement";
 import { OfflineIndicator } from "@/shared/OfflineIndicator";
 import { ongletActif } from "@/shared/onglets";
 import { TabBar } from "@/shared/TabBar";
+
+/** `handle` d'une route. */
+export interface OptionsEcran {
+  /** Prend la largeur de l'écran sur ordinateur. Sans lui, une colonne de téléphone. */
+  large?: boolean;
+}
 
 const position = (): number => window.history.state?.idx ?? 0;
 
 export function AppLayout() {
   const { pathname, state } = useLocation();
   const type = useNavigationType();
+  const large = useMatches().some((m) => (m.handle as OptionsEcran | undefined)?.large);
   const zone = useRef<HTMLElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const prec = useRef({ pathname, idx: position() });
@@ -36,7 +43,7 @@ export function AppLayout() {
   return (
     <div className="flex h-full flex-col">
       <main ref={zone} className="flex-1 overflow-y-auto overflow-x-hidden">
-        <div ref={page} className="mx-auto max-w-md px-4 py-4">
+        <div ref={page} className={`mx-auto max-w-md px-4 py-4 ${large ? "lg:max-w-6xl lg:px-8" : ""}`}>
           <Outlet />
         </div>
       </main>

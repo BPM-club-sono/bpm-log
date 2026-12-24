@@ -34,7 +34,9 @@ services:
         condition: service_healthy
     volumes:
       - photos:/var/bpm/photos
+      - plans:/var/bpm/plans
 
 volumes:
   pgdata:
   photos:
+  plans:

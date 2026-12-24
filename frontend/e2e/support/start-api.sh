@@ -42,6 +42,7 @@ EOF
 export DATABASE_URL="${PG/postgresql:/postgresql+asyncpg:}/$E2E_DB_NAME"
 export DEBUG=false
 export PHOTOS_DIR="$(mktemp -d -t bpm-e2e-photos-XXXX)"
+export PLANS_DIR="$(mktemp -d -t bpm-e2e-plans-XXXX)"
 # Pas de web-push en e2e.
 export VAPID_PUBLIC_KEY="" VAPID_PRIVATE_KEY=""
 

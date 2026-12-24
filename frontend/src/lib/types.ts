@@ -148,6 +148,59 @@ export interface ModeleDispo {
   retirables: number;
 }
 
+export type GenreObjetPlan =
+  | "pont"
+  | "projecteur"
+  | "ecran"
+  | "praticable"
+  | "son"
+  | "decor"
+  | "autre";
+
+/** Un type d'objet d'un plan Vectorworks, face au Parc et à la prestation. */
+export interface LignePlan {
+  genre: GenreObjetPlan;
+  nom: string;
+  objets: number;
+  /** Unités à prévoir : comme `objets`, sauf un écran, compté en dalles. */
+  prevu: number;
+  /** Écrans aux dimensions illisibles, absents de `prevu`. */
+  illisibles: number;
+  ignore: boolean;
+  /** Modèle choisi (ou type ignoré) à la main, et non proposé par une règle. */
+  memorise: boolean;
+  modele_id: number | null;
+  modele_nom: string | null;
+  deja: number;
+  /** Unités BPM libres que l'ajout prendra. */
+  a_ajouter: number;
+  manquant: number;
+  /** Unités de la prestation au-delà de ce que le plan demande. */
+  en_trop: number;
+  loueurs: string[];
+}
+
+/** Ce que le dernier export change pour un type d'objet. */
+export interface EcartPlan {
+  genre: GenreObjetPlan;
+  nom: string;
+  ajoutes: number;
+  retires: number;
+  deplaces: number;
+}
+
+export interface PlanMvr {
+  nom_fichier: string;
+  source: string;
+  importe_le: string;
+  importe_par: string | null;
+  presta_datee: boolean;
+  lignes: LignePlan[];
+  decor: number;
+  /** Null au premier import, vide si le nouvel export est identique. */
+  ecarts: EcartPlan[] | null;
+}
+
 export interface Emplacement {
   id: number;
   nom: string;

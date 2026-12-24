@@ -82,6 +82,17 @@ Enum sens_connectique {
   sortie
 }
 
+// Ce qu'est un objet d'un plan Vectorworks (backend/app/services/mvr.py).
+Enum genre_objet_plan {
+  pont
+  projecteur
+  ecran
+  praticable
+  son // indicatif : le vrai modèle se choisit plus tard
+  decor // murs, radiateurs… : pas du matériel
+  autre
+}
+
 Table membres {
   id integer [primary key, increment]
   nom varchar
@@ -321,6 +332,47 @@ Table prestations {
   responsable_membre_id integer
 }
 
+// Plan Vectorworks (export MVR) d'une prestation. Le réimporter le remplace, sans jamais
+// toucher aux allocations (backend/app/services/plan_mvr.py).
+Table plans_mvr {
+  id integer [primary key, increment]
+  presta_id integer [unique, not null]
+  nom_fichier varchar(255) [not null, note: 'Nom du fichier déposé, pour s\'y retrouver']
+  chemin varchar(80) [not null, note: 'Nom sur le disque, dans PLANS_DIR']
+  source varchar(120) [not null, note: 'Logiciel et version d\'export']
+  importe_par_membre_id integer [null]
+  importe_le timestamptz [not null]
+  ecarts jsonb [null, note: 'Écarts avec l\'export précédent, par type d\'objet ; NULL au premier import']
+}
+
+Table objets_plan {
+  id integer [primary key, increment]
+  plan_id integer [not null]
+  uuid varchar(64) [not null, note: 'Identifiant donné par Vectorworks : relie la ligne à la pièce 3D']
+  genre genre_objet_plan [not null]
+  nom varchar(200) [not null]
+  quantite integer [not null, note: 'Unités représentées : nombre de dalles pour un écran, sinon 1. 0 = écran illisible']
+  x float [not null, note: 'mm']
+  y float [not null, note: 'mm']
+  z float [not null, note: 'mm']
+
+  indexes {
+    (plan_id, uuid) [unique]
+  }
+}
+
+// Choix retenu pour un type d'objet, valable pour tous les plans. Prime sur les règles.
+Table correspondances_plan {
+  id integer [primary key, increment]
+  genre genre_objet_plan [not null]
+  nom varchar(200) [not null]
+  modele_id integer [null, note: 'NULL = ignorer ce type']
+
+  indexes {
+    (genre, nom) [unique]
+  }
+}
+
 // Table de liaison équipement <-> prestation
 // Couvre le stock BPM ET le matériel loué (les deux sont dans equipments)
 Table allocations_presta {
@@ -383,6 +435,11 @@ Ref: equipments_location.equipment_id - equipments.id
 Ref: equipments_location.fournisseur_id > fournisseurs.id
 
 Ref: prestations.responsable_membre_id > membres.id
+
+Ref: plans_mvr.presta_id - prestations.id [delete: cascade]
+Ref: plans_mvr.importe_par_membre_id > membres.id
+Ref: objets_plan.plan_id > plans_mvr.id [delete: cascade]
+Ref: correspondances_plan.modele_id > modeles.id [delete: cascade]
 
 Ref: allocations_presta.presta_id > prestations.id
 Ref: allocations_presta.equipment_id > equipments.id

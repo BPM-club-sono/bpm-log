@@ -1,5 +1,5 @@
 """Tests des locations sur une prestation : enrichissement prestataire des
-allocations (_location_map) et retour d'une location au pointage.
+allocations (location_map) et retour d'une location au pointage.
 
 Session non commitée (rollback en teardown).
 """
@@ -21,9 +21,9 @@ from app.models import (
     Prestation,
 )
 from app.models.enums import StatutAllocation, StatutPrestation, TypePrestation
-from app.routers.prestations import _location_map
 from app.routers.sync import _apply_presta_check
 from app.schemas.sync import SyncItemIn
+from app.services.unites_modele import location_map
 
 
 async def _mk_eq(session, nom: str, **kw) -> Equipment:
@@ -43,7 +43,7 @@ async def test_location_map_lie_equipement_a_son_prestataire(db_session):
     bpm = await _mk_eq(session, "Enceinte BPM")
     await session.flush()
 
-    loc_map = await _location_map(session)
+    loc_map = await location_map(session)
 
     assert loc_map.get(loue.id) == (fournisseur.id, "Trocadéro", None)
     assert bpm.id not in loc_map  # matériel BPM : pas de prestataire

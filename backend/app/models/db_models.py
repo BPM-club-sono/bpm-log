@@ -30,6 +30,7 @@ from app.database import Base
 from app.models.enums import (
     AvancementTicket,
     DecisionCloture,
+    GenreObjetPlan,
     RoleMembre,
     SensConnectique,
     StatutAllocation,
@@ -455,3 +456,60 @@ class AllocationPresta(Base):
     )
 
     equipment: Mapped[Equipment] = relationship(lazy="raise")
+
+
+class PlanMvr(Base):
+    """Plan Vectorworks d'une prestation (export MVR). Le réimporter le remplace, sans
+    jamais toucher aux allocations. Règles : services/plan_mvr.py."""
+
+    __tablename__ = "plans_mvr"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    presta_id: Mapped[int] = mapped_column(
+        ForeignKey("prestations.id", ondelete="CASCADE"), unique=True
+    )
+    # Nom du fichier déposé, pour s'y retrouver ; `chemin` est son nom sur le disque.
+    nom_fichier: Mapped[str] = mapped_column(String(255))
+    chemin: Mapped[str] = mapped_column(String(80))
+    # Logiciel et version d'export (« Vectorworks 31.4.0 »).
+    source: Mapped[str] = mapped_column(String(120))
+    importe_par_membre_id: Mapped[int | None] = mapped_column(ForeignKey("membres.id"))
+    importe_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Écarts avec l'export précédent, par type d'objet ; NULL au premier import.
+    ecarts: Mapped[list[dict] | None] = mapped_column(JSONB(none_as_null=True))
+
+
+class ObjetPlan(Base):
+    """Objet d'un plan. `uuid` vient de Vectorworks : c'est lui qui relie une ligne de la
+    liste à sa pièce dans la vue 3D."""
+
+    __tablename__ = "objets_plan"
+    __table_args__ = (UniqueConstraint("plan_id", "uuid"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("plans_mvr.id", ondelete="CASCADE"))
+    uuid: Mapped[str] = mapped_column(String(64))
+    genre: Mapped[GenreObjetPlan] = mapped_column(_enum(GenreObjetPlan, "genre_objet_plan"))
+    nom: Mapped[str] = mapped_column(String(200))
+    # Unités de matériel représentées : nombre de dalles pour un écran, sinon 1.
+    # 0 = écran aux dimensions illisibles.
+    quantite: Mapped[int] = mapped_column(Integer)
+    # Position dans la scène (mm).
+    x: Mapped[float] = mapped_column(Float)
+    y: Mapped[float] = mapped_column(Float)
+    z: Mapped[float] = mapped_column(Float)
+
+
+class CorrespondancePlan(Base):
+    """Choix retenu pour un type d'objet, valable pour tous les plans : son modèle au Parc,
+    ou NULL pour l'ignorer. Prime sur les règles automatiques."""
+
+    __tablename__ = "correspondances_plan"
+    __table_args__ = (UniqueConstraint("genre", "nom"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    genre: Mapped[GenreObjetPlan] = mapped_column(_enum(GenreObjetPlan, "genre_objet_plan"))
+    nom: Mapped[str] = mapped_column(String(200))
+    modele_id: Mapped[int | None] = mapped_column(
+        ForeignKey("modeles.id", ondelete="CASCADE"), index=True
+    )

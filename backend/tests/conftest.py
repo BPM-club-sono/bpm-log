@@ -14,6 +14,7 @@ import pytest
 
 # Doit être défini avant l'import de app.* (settings est mis en cache au import).
 os.environ.setdefault("PHOTOS_DIR", tempfile.mkdtemp(prefix="bpm-photos-"))
+os.environ.setdefault("PLANS_DIR", tempfile.mkdtemp(prefix="bpm-plans-"))
 os.environ.setdefault("DEBUG", "true")
 os.environ.setdefault(
     "DATABASE_URL", "postgresql+asyncpg://bpm:bpm@localhost:5432/bpm_log"

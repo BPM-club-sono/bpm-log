@@ -8,7 +8,7 @@ moteur de synchronisation (`POST /sync/batch`, type `presta_check`).
 from uuid import uuid4
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.deps import CurrentUser, DbSession
@@ -19,6 +19,7 @@ from app.models import (
     Fournisseur,
     LogScan,
     Modele,
+    PlanMvr,
     Prestation,
     TicketReparation,
 )
@@ -47,11 +48,12 @@ from app.schemas.prestation import (
     valide_periode,
 )
 from app.security.rbac import RequireStaff
-from app.services import contenants, disponibilite, quantites
+from app.services import contenants, disponibilite, plan_mvr, quantites
 from app.services.locations_rendues import TriLocations, trier_locations_rendues
 from app.services.prestation_statut import recalculer_statut, statut_derive
 from app.services.recherche import filtre_recherche
 from app.services.totaux_presta import calculer_totaux, defiger_allocations, figer_allocations
+from app.services.unites_modele import location_map, unites_modele, verrouiller
 
 router = APIRouter(prefix="/prestations", tags=["prestations"])
 
@@ -125,19 +127,6 @@ async def _unites_descendantes(db: DbSession, root_id: int) -> list[int]:
     return collected
 
 
-async def _location_map(db: DbSession) -> dict[int, tuple[int, str, str | None]]:
-    """equipment_id → (fournisseur_id, fournisseur_nom, trigramme) pour le matériel loué.
-
-    Sert au filtre interne/location et au regroupement par prestataire côté UI.
-    """
-    rows = await db.execute(
-        select(
-            EquipmentLocation.equipment_id, Fournisseur.id, Fournisseur.nom, Fournisseur.code
-        ).join(Fournisseur, Fournisseur.id == EquipmentLocation.fournisseur_id)
-    )
-    return {eid: (fid, fnom, code) for eid, fid, fnom, code in rows.all()}
-
-
 async def _get_presta_or_404(db: DbSession, presta_id: int) -> Prestation:
     presta = await db.get(Prestation, presta_id)
     if presta is None:
@@ -195,7 +184,7 @@ async def _detail_response(db: DbSession, presta: Prestation) -> PrestationDetai
         .order_by(AllocationPresta.id)
     )
     rows = list(allocs.all())
-    loc_map = await _location_map(db)
+    loc_map = await location_map(db)
     modele_ids = {a.equipment.modele_id for a in rows if a.equipment.modele_id}
     modele_map = (
         {m.id: m for m in await db.scalars(select(Modele).where(Modele.id.in_(modele_ids)))}
@@ -299,8 +288,14 @@ async def delete_prestation(
             AllocationPresta.presta_id == presta_id
         )
     )
+    # Attend un dépôt de plan en cours, pour lire le chemin de son fichier. Après les
+    # allocations : même ordre de verrous que le pointage et la clôture.
+    await db.execute(select(Prestation.id).where(Prestation.id == presta_id).with_for_update())
+    plan = await db.scalar(select(PlanMvr.chemin).where(PlanMvr.presta_id == presta_id))
     await db.delete(presta)
     await db.commit()
+    if plan is not None:
+        plan_mvr.effacer_fichier(plan)
 
 
 # --- Allocations -----------------------------------------------------------
@@ -516,92 +511,12 @@ async def _supprimer_allocation(db: DbSession, alloc: AllocationPresta) -> None:
 # même modèle a son propre compteur.
 
 
-#: Clé de `pg_advisory_xact_lock` réservée à l'ajout par modèle (2e clé = modele_id).
-_VERROU_MODELE = 4201
-
-
-class _UnitesModele:
-    """Unités d'un ensemble de modèles vues depuis une prestation."""
-
-    def __init__(
-        self,
-        unites: list[Equipment],
-        loc_map: dict[int, tuple[int, str, str | None]],
-        allocs: dict[int, AllocationPresta],
-        occ: dict[int, tuple[int, str]],
-    ) -> None:
-        self.unites = unites
-        self.loc_map = loc_map
-        self.allocs = allocs
-        self.occ = occ
-
-    def fournisseur(self, eq: Equipment) -> int | None:
-        loc = self.loc_map.get(eq.id)
-        return loc[0] if loc else None
-
-    def ajoutable(self, eq: Equipment) -> bool:
-        return (
-            eq.id not in self.allocs
-            and disponibilite.raison_blocage(eq) is None
-            and eq.id not in self.occ
-        )
-
-    def retirable(self, eq: Equipment) -> bool:
-        """Toute allocation du modèle peut sortir de la prestation (non clôturée)."""
-        return eq.id in self.allocs
-
-    def retirable_libre(self, eq: Equipment) -> bool:
-        """Planifiée et pas venue avec son flight : retrait sans risque."""
-        alloc = self.allocs.get(eq.id)
-        return (
-            alloc is not None
-            and alloc.statut == StatutAllocation.PLANIFIE
-            and eq.contenant_id not in self.allocs
-        )
-
-    def rang_retrait(self, eq: Equipment) -> int:
-        """Ordre du retrait forcé : libre, puis planifiée en flight, sortie, retournée."""
-        if self.retirable_libre(eq):
-            return 0
-        return {
-            StatutAllocation.PLANIFIE: 1,
-            StatutAllocation.SORTI: 2,
-            StatutAllocation.RETOURNE: 3,
-        }[self.allocs[eq.id].statut]
-
-
-async def _unites_modele(
-    db: DbSession, presta: Prestation, modele_ids: list[int]
-) -> _UnitesModele:
-    unites = list(
-        (
-            await db.scalars(
-                select(Equipment).where(
-                    Equipment.modele_id.in_(modele_ids), Equipment.archive.is_(False)
-                )
-            )
-        ).all()
-    )
-    allocs = {
-        a.equipment_id: a
-        for a in (
-            await db.scalars(
-                select(AllocationPresta).where(AllocationPresta.presta_id == presta.id)
-            )
-        ).all()
-    }
-    occ = await disponibilite.occupations(
-        db, presta, [u.id for u in unites if u.id not in allocs]
-    )
-    return _UnitesModele(unites, await _location_map(db), allocs, occ)
-
-
 async def _lignes_modeles(
     db: DbSession, presta: Prestation, modeles: list[Modele]
 ) -> list[ModeleDispo]:
     if not modeles:
         return []
-    vue = await _unites_modele(db, presta, [m.id for m in modeles])
+    vue = await unites_modele(db, presta, [m.id for m in modeles])
     lignes: dict[tuple[int, int | None], ModeleDispo] = {}
 
     def ligne(
@@ -724,18 +639,9 @@ async def ajouter_unite_modele(
     modele = await _modele_or_404(db, modele_id)
     # Deux « + » simultanés (ici ou sur une autre prestation) ne doivent pas
     # choisir la même unité : on sérialise par modèle jusqu'au commit.
-    await db.execute(
-        text("SELECT pg_advisory_xact_lock(:k, :m)"), {"k": _VERROU_MODELE, "m": modele.id}
-    )
-    vue = await _unites_modele(db, presta, [modele.id])
-    candidates = sorted(
-        (
-            eq
-            for eq in vue.unites
-            if vue.fournisseur(eq) == data.fournisseur_id and vue.ajoutable(eq)
-        ),
-        key=lambda eq: (eq.contenant_id is not None, eq.nom, eq.barcode_uid),
-    )
+    await verrouiller(db, [modele.id])
+    vue = await unites_modele(db, presta, [modele.id])
+    candidates = vue.candidates(data.fournisseur_id)
     if not candidates:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -770,10 +676,8 @@ async def retirer_unite_modele(
     presta = await _get_presta_or_404(db, presta_id)
     modele = await _modele_or_404(db, modele_id)
     _refuser_si_cloturee(presta)
-    await db.execute(
-        text("SELECT pg_advisory_xact_lock(:k, :m)"), {"k": _VERROU_MODELE, "m": modele.id}
-    )
-    vue = await _unites_modele(db, presta, [modele.id])
+    await verrouiller(db, [modele.id])
+    vue = await unites_modele(db, presta, [modele.id])
     du_fournisseur = [eq for eq in vue.unites if vue.fournisseur(eq) == data.fournisseur_id]
     admis = vue.retirable if data.force else vue.retirable_libre
     retirables = [eq for eq in du_fournisseur if admis(eq)]
@@ -906,7 +810,7 @@ async def rouvrir_prestation(
 
 
 async def _locations_rendues(db: DbSession, tri: TriLocations) -> LocationsRendues:
-    loc = await _location_map(db)
+    loc = await location_map(db)
 
     def ligne(eq: Equipment, raison: str | None) -> LocationRendue:
         fournisseur = loc.get(eq.id)

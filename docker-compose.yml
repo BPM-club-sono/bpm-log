@@ -41,6 +41,7 @@ services:
         condition: service_healthy
     volumes:
       - bpm_photos:/var/bpm/photos
+      - bpm_plans:/var/bpm/plans
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status==200 else 1)\""]
       interval: 30s
@@ -70,3 +71,4 @@ services:
 volumes:
   bpm_pgdata:
   bpm_photos:
+  bpm_plans:

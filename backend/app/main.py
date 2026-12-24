@@ -18,6 +18,7 @@ from app.routers import (
     membres,
     modeles,
     notifications,
+    plans,
     prestations,
     referentiel,
     specs,
@@ -60,6 +61,7 @@ app.include_router(fournisseurs.router, prefix="/api")
 app.include_router(membres.router, prefix="/api")
 app.include_router(modeles.router, prefix="/api")
 app.include_router(notifications.router, prefix="/api")
+app.include_router(plans.router, prefix="/api")
 app.include_router(prestations.router, prefix="/api")
 app.include_router(referentiel.router, prefix="/api")
 app.include_router(specs.router, prefix="/api")
