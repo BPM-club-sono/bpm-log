@@ -34,7 +34,7 @@ async def _verifier_categorie(db: DbSession, categorie_id: int | None) -> None:
         )
 
 
-async def _read(db: DbSession, modele: Modele) -> ModeleRead:
+async def lire_modele(db: DbSession, modele: Modele) -> ModeleRead:
     categorie = await db.get(Categorie, modele.categorie_id) if modele.categorie_id else None
     nb = await db.scalar(
         select(func.count()).select_from(Equipment).where(Equipment.modele_id == modele.id)
@@ -47,6 +47,7 @@ async def _read(db: DbSession, modele: Modele) -> ModeleRead:
         categorie_id=modele.categorie_id,
         categorie_nom=categorie.nom if categorie else None,
         categorie_chemin=await chemin(db, modele.categorie_id),
+        description=modele.description,
         nb_unites=nb or 0,
     )
 
@@ -77,6 +78,7 @@ async def list_modeles(
             categorie_id=m.categorie_id,
             categorie_nom=cat_nom,
             categorie_chemin=tous_chemins.get(m.categorie_id) if m.categorie_id else None,
+            description=m.description,
             nb_unites=nb,
         )
         for m, cat_nom, nb in rows.all()
@@ -85,11 +87,19 @@ async def list_modeles(
 
 @router.get("/modeles/{modele_id}", response_model=ModeleRead)
 async def get_modele(modele_id: int, _user: CurrentUser, db: DbSession) -> ModeleRead:
-    return await _read(db, await modele_or_404(db, modele_id))
+    return await lire_modele(db, await modele_or_404(db, modele_id))
 
 
 @router.post("/modeles", response_model=ModeleRead, status_code=status.HTTP_201_CREATED)
 async def create_modele(payload: ModeleCreate, _user: RequireStaff, db: DbSession) -> ModeleRead:
+    modele = await ajouter_modele(db, payload)
+    await db.commit()
+    await db.refresh(modele)
+    return await lire_modele(db, modele)
+
+
+async def ajouter_modele(db: DbSession, payload: ModeleCreate) -> Modele:
+    """Vérifie et ajoute, sans valider : à l'appelant de clore la transaction."""
     await _verifier_nom(db, payload.nom, None)
     await _verifier_categorie(db, payload.categorie_id)
     modele = Modele(
@@ -97,11 +107,11 @@ async def create_modele(payload: ModeleCreate, _user: RequireStaff, db: DbSessio
         nom_court=payload.nom_court,
         marque=(payload.marque or "").strip() or None,
         categorie_id=payload.categorie_id,
+        description=(payload.description or "").strip() or None,
     )
     db.add(modele)
-    await db.commit()
-    await db.refresh(modele)
-    return await _read(db, modele)
+    await db.flush()
+    return modele
 
 
 @router.patch("/modeles/{modele_id}", response_model=ModeleRead)
@@ -117,6 +127,8 @@ async def update_modele(
         modele.nom_court = payload.nom_court
     if "marque" in champs:
         modele.marque = (payload.marque or "").strip() or None
+    if "description" in champs:
+        modele.description = (payload.description or "").strip() or None
     if "categorie_id" in champs and payload.categorie_id != modele.categorie_id:
         await _verifier_categorie(db, payload.categorie_id)
         # Les valeurs saisies restent en base, masquées tant que leurs champs ne
@@ -130,7 +142,7 @@ async def update_modele(
         )
     await db.commit()
     await db.refresh(modele)
-    return await _read(db, modele)
+    return await lire_modele(db, modele)
 
 
 @router.delete("/modeles/{modele_id}", status_code=status.HTTP_204_NO_CONTENT)

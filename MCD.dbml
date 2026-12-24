@@ -200,6 +200,7 @@ Table modeles {
   hauteur numeric(8,1) [null, note: 'cm']
   prix_interne numeric(10,2) [null]
   prix_externe numeric(10,2) [null]
+  description text [null]
 }
 
 Table emplacements {
@@ -311,6 +312,71 @@ Table fournisseurs {
   code varchar(3) [unique, null, note: 'Trigramme préfixant les références du matériel loué ici (ex: NOV). Facultatif : sans lui le matériel prend EXT. BPM, EXT et TST sont réservés.']
   contact varchar
   favori boolean [note: 'Fournisseur prioritaire affiché en accès rapide lors de l\'ajout de matériel loué']
+  catalogue varchar(30) [null, note: 'Clé du lecteur de son site (« impact ») ; NULL = pas de catalogue en ligne']
+}
+
+// Catalogue en ligne d'un fournisseur, séparé du Parc (backend/app/services/catalogue/).
+// La mise à jour n'efface rien et ne touche jamais aux modèles.
+Table articles_fournisseur {
+  id integer [primary key, increment]
+  fournisseur_id integer [not null]
+  ref_externe varchar(40) [not null, note: 'Identifiant WordPress de la fiche']
+  url varchar(500) [not null]
+  nom varchar(300) [not null]
+  marque varchar(120) [null]
+  sous_titre varchar(300) [null]
+  description text [null]
+  infos text [null, note: '« Infos utiles » du site']
+  rubrique varchar(300) [null]
+  poids numeric(8,2) [null, note: 'kg ; NULL si illisible ou ambigu, comme les cotes']
+  longueur numeric(8,1) [null, note: 'cm']
+  largeur numeric(8,1) [null, note: 'cm']
+  hauteur numeric(8,1) [null, note: 'cm']
+  modifie_le timestamptz [null, note: 'Date du plan de site : la fiche n\'est relue que si elle change']
+  lu_le timestamptz [not null]
+  retire_le timestamptz [null, note: 'Disparu du site ; vidé s\'il revient']
+
+  indexes {
+    (fournisseur_id, ref_externe) [unique]
+  }
+}
+
+// Une fiche peut couvrir plusieurs pièces (longueurs d'une poutre, d'un câble).
+Table declinaisons_article {
+  id integer [primary key, increment]
+  article_id integer [not null]
+  code varchar(60) [not null, note: 'M29S-L050 ; formé sur ref_externe quand le site n\'en donne pas']
+  libelle varchar(120) [not null, note: '« 0,50 m »']
+  retire_le timestamptz [null]
+
+  indexes {
+    (article_id, code) [unique]
+  }
+}
+
+// Modèle du Parc <-> fiche en ligne : au plus une par fournisseur.
+Table references_fournisseur {
+  id integer [primary key, increment]
+  modele_id integer [not null]
+  fournisseur_id integer [not null, note: 'Celui de l\'article']
+  article_id integer [not null]
+  declinaison_id integer [null]
+
+  indexes {
+    (modele_id, fournisseur_id) [unique]
+  }
+}
+
+// Dernière mise à jour du catalogue d'un fournisseur.
+Table etats_catalogue {
+  fournisseur_id integer [primary key]
+  debut timestamptz [null]
+  fin timestamptz [null]
+  dernier_succes timestamptz [null]
+  nb_a_lire integer [not null, default: 0]
+  nb_lus integer [not null, default: 0]
+  erreur text [null]
+  alerte_envoyee boolean [not null, default: false, note: 'Admins prévenus une fois, réarmé au succès']
 }
 
 // Entité dépendante (spécialisation) — n'existe que si l'équipement est du matériel loué à l'externe
@@ -435,6 +501,14 @@ Ref: equipments_location.equipment_id - equipments.id
 Ref: equipments_location.fournisseur_id > fournisseurs.id
 
 Ref: prestations.responsable_membre_id > membres.id
+
+Ref: articles_fournisseur.fournisseur_id > fournisseurs.id [delete: cascade]
+Ref: declinaisons_article.article_id > articles_fournisseur.id [delete: cascade]
+Ref: references_fournisseur.modele_id > modeles.id [delete: cascade]
+Ref: references_fournisseur.fournisseur_id > fournisseurs.id [delete: cascade]
+Ref: references_fournisseur.article_id > articles_fournisseur.id [delete: cascade]
+Ref: references_fournisseur.declinaison_id > declinaisons_article.id [delete: set null]
+Ref: etats_catalogue.fournisseur_id - fournisseurs.id [delete: cascade]
 
 Ref: plans_mvr.presta_id - prestations.id [delete: cascade]
 Ref: plans_mvr.importe_par_membre_id > membres.id

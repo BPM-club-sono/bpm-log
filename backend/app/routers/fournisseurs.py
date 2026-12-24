@@ -5,9 +5,11 @@ from sqlalchemy import select
 
 from app.deps import CurrentUser, DbSession
 from app.models import EquipmentLocation, Fournisseur
+from app.models.enums import RoleMembre
 from app.schemas.equipment import FournisseurCreate, FournisseurRead, FournisseurUpdate
 from app.security.rbac import RequireStaff
 from app.services import barcode
+from app.services.catalogue import LECTEURS
 
 router = APIRouter(tags=["fournisseurs"])
 
@@ -71,7 +73,7 @@ async def create_fournisseur(
 async def update_fournisseur(
     fournisseur_id: int,
     payload: FournisseurUpdate,
-    _user: RequireStaff,
+    user: RequireStaff,
     db: DbSession,
 ) -> Fournisseur:
     fournisseur = await db.get(Fournisseur, fournisseur_id)
@@ -88,6 +90,17 @@ async def update_fournisseur(
         fournisseur.contact = payload.contact
     if payload.favori is not None:
         fournisseur.favori = payload.favori
+    if "catalogue" in payload.model_fields_set and payload.catalogue != fournisseur.catalogue:
+        if user.role != RoleMembre.ADMIN:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Seul un Admin choisit le catalogue en ligne.",
+            )
+        if payload.catalogue is not None and payload.catalogue not in LECTEURS:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Catalogue inconnu."
+            )
+        fournisseur.catalogue = payload.catalogue
     await db.commit()
     await db.refresh(fournisseur)
     return fournisseur

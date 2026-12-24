@@ -6,6 +6,7 @@ import { Button } from "@/shared/Button";
 import { Champ, CHAMP } from "@/shared/Champ";
 import { Icon } from "@/shared/Icon";
 import { useToast } from "@/shared/Toast";
+import { LienBouton } from "@/shared/LienBouton";
 import { Entete } from "@/shared/Entete";
 import { Feuille } from "@/shared/Feuille";
 import { Squelette } from "@/shared/Squelette";
@@ -124,6 +125,14 @@ export function FournisseursPage() {
               </span>
               {canManage && <Icon name="chevron_right" className="text-xl text-fg-muted" />}
             </button>
+            {canManage && f.catalogue && (
+              <LienBouton
+                to={`/fournisseurs/${f.id}/catalogue`}
+                icon="inventory_2"
+                label={`Catalogue ${f.nom}`}
+                className="mr-2 flex-none self-center"
+              />
+            )}
           </li>
         ))}
       </ul>
@@ -162,6 +171,15 @@ function FournisseurForm({
   const [code, setCode] = useState(initial?.code ?? "");
   const [contact, setContact] = useState(initial?.contact ?? "");
   const [favori, setFavori] = useState(initial?.favori ?? false);
+  const { user } = useAuth();
+  const choisitCatalogue = !!initial && user?.role === "Admin";
+  const [catalogue, setCatalogue] = useState(initial?.catalogue ?? "");
+  const [lecteurs, setLecteurs] = useState<{ cle: string; nom: string }[]>([]);
+
+  useEffect(() => {
+    if (!choisitCatalogue) return;
+    api<{ cle: string; nom: string }[]>("/catalogue/lecteurs").then(setLecteurs, () => {});
+  }, [choisitCatalogue]);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -180,7 +198,13 @@ function FournisseurForm({
         favori,
       };
       if (initial) {
-        await api(`/fournisseurs/${initial.id}`, { method: "PATCH", body });
+        // Envoyé seulement s'il change : le serveur le réserve aux Admins.
+        const choix =
+          catalogue !== (initial.catalogue ?? "") ? { catalogue: catalogue || null } : {};
+        await api(`/fournisseurs/${initial.id}`, {
+          method: "PATCH",
+          body: { ...body, ...choix },
+        });
       } else {
         await api("/fournisseurs", { method: "POST", body });
       }
@@ -234,6 +258,18 @@ function FournisseurForm({
         />
         Favori (accès rapide lors de l'ajout de matériel)
       </label>
+      {choisitCatalogue && lecteurs.length > 0 && (
+        <Champ label="Catalogue en ligne">
+          <select value={catalogue} onChange={(e) => setCatalogue(e.target.value)} className={CHAMP}>
+            <option value="">Aucun</option>
+            {lecteurs.map((l) => (
+              <option key={l.cle} value={l.cle}>
+                Site {l.nom}
+              </option>
+            ))}
+          </select>
+        </Champ>
+      )}
       {err && <p className="text-sm text-danger-fg">{err}</p>}
       <Button className="w-full" loading={saving} onClick={() => void save()}>
         Enregistrer

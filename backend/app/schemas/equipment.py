@@ -64,6 +64,7 @@ class ModeleRead(BaseModel):
     categorie_id: int | None
     categorie_nom: str | None = None
     categorie_chemin: str | None = None
+    description: str | None = None
     nb_unites: int = 0
 
 
@@ -72,15 +73,17 @@ class ModeleCreate(BaseModel):
     nom_court: NomCourt = None
     marque: str | None = None
     categorie_id: int | None = None
+    description: str | None = Field(default=None, max_length=20_000)
 
 
 class ModeleUpdate(BaseModel):
-    """Champs absents = inchangés ; `marque`/`categorie_id` à null = effacés."""
+    """Champs absents = inchangés ; `marque`/`categorie_id`/`description` à null = effacés."""
 
     nom: NomModele | None = None
     nom_court: NomCourt = None
     marque: str | None = None
     categorie_id: int | None = None
+    description: str | None = Field(default=None, max_length=20_000)
 
 
 class EmplacementRead(BaseModel):
@@ -131,6 +134,7 @@ class FournisseurRead(BaseModel):
     code: str | None = None
     contact: str | None
     favori: bool = False
+    catalogue: str | None = None
 
 
 class FournisseurCreate(BaseModel):
@@ -145,6 +149,8 @@ class FournisseurUpdate(BaseModel):
     code: TrigrammeFournisseur | None = None
     contact: str | None = None
     favori: bool | None = None
+    # Admin seulement ; null = plus de catalogue.
+    catalogue: str | None = None
 
 
 class EquipmentRead(BaseModel):

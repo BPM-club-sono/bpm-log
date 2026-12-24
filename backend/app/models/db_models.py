@@ -205,6 +205,7 @@ class Modele(Base):
     hauteur: Mapped[float | None] = mapped_column(Numeric(8, 1, asdecimal=False))
     prix_interne: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False))
     prix_externe: Mapped[float | None] = mapped_column(Numeric(10, 2, asdecimal=False))
+    description: Mapped[str | None] = mapped_column(Text)
 
 
 class Emplacement(Base):
@@ -401,6 +402,90 @@ class Fournisseur(Base):
     code: Mapped[str | None] = mapped_column(String(3), unique=True, index=True)
     contact: Mapped[str | None] = mapped_column(String(200))
     favori: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Clé du lecteur de site (services/catalogue/) ; NULL = pas de catalogue en ligne.
+    catalogue: Mapped[str | None] = mapped_column(String(30))
+
+
+class ArticleFournisseur(Base):
+    """Produit lu sur le site d'un fournisseur, séparé du Parc. Jamais effacé par la mise à
+    jour : disparu du site, il reçoit `retire_le`. Règles : services/catalogue/maj.py."""
+
+    __tablename__ = "articles_fournisseur"
+    __table_args__ = (UniqueConstraint("fournisseur_id", "ref_externe"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    fournisseur_id: Mapped[int] = mapped_column(
+        ForeignKey("fournisseurs.id", ondelete="CASCADE")
+    )
+    # Identifiant de la fiche chez le fournisseur : stable quand son adresse change.
+    ref_externe: Mapped[str] = mapped_column(String(40))
+    url: Mapped[str] = mapped_column(String(500))
+    nom: Mapped[str] = mapped_column(String(300))
+    marque: Mapped[str | None] = mapped_column(String(120))
+    sous_titre: Mapped[str | None] = mapped_column(String(300))
+    description: Mapped[str | None] = mapped_column(Text)
+    infos: Mapped[str | None] = mapped_column(Text)
+    rubrique: Mapped[str | None] = mapped_column(String(300))
+    poids: Mapped[float | None] = mapped_column(Numeric(8, 2, asdecimal=False))  # kg
+    longueur: Mapped[float | None] = mapped_column(Numeric(8, 1, asdecimal=False))  # cm
+    largeur: Mapped[float | None] = mapped_column(Numeric(8, 1, asdecimal=False))  # cm
+    hauteur: Mapped[float | None] = mapped_column(Numeric(8, 1, asdecimal=False))  # cm
+    # Date annoncée par le plan du site : la fiche n'est relue que si elle change.
+    modifie_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lu_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    retire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DeclinaisonArticle(Base):
+    """Une des pièces couvertes par une fiche (longueur de poutre, de câble)."""
+
+    __tablename__ = "declinaisons_article"
+    __table_args__ = (UniqueConstraint("article_id", "code"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    article_id: Mapped[int] = mapped_column(
+        ForeignKey("articles_fournisseur.id", ondelete="CASCADE")
+    )
+    code: Mapped[str] = mapped_column(String(60))
+    libelle: Mapped[str] = mapped_column(String(120))
+    retire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ReferenceFournisseur(Base):
+    """Lien d'un modèle du Parc vers sa fiche en ligne : au plus une par fournisseur."""
+
+    __tablename__ = "references_fournisseur"
+    __table_args__ = (UniqueConstraint("modele_id", "fournisseur_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    modele_id: Mapped[int] = mapped_column(ForeignKey("modeles.id", ondelete="CASCADE"))
+    fournisseur_id: Mapped[int] = mapped_column(
+        ForeignKey("fournisseurs.id", ondelete="CASCADE")
+    )
+    article_id: Mapped[int] = mapped_column(
+        ForeignKey("articles_fournisseur.id", ondelete="CASCADE"), index=True
+    )
+    declinaison_id: Mapped[int | None] = mapped_column(
+        ForeignKey("declinaisons_article.id", ondelete="SET NULL")
+    )
+
+
+class EtatCatalogue(Base):
+    """Dernière mise à jour du catalogue d'un fournisseur."""
+
+    __tablename__ = "etats_catalogue"
+
+    fournisseur_id: Mapped[int] = mapped_column(
+        ForeignKey("fournisseurs.id", ondelete="CASCADE"), primary_key=True
+    )
+    debut: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fin: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    dernier_succes: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    nb_a_lire: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    nb_lus: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    erreur: Mapped[str | None] = mapped_column(Text)
+    # Les Admins ne sont prévenus qu'une fois par série d'échecs.
+    alerte_envoyee: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class EquipmentLocation(Base):

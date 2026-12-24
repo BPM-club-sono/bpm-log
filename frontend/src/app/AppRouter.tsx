@@ -87,6 +87,9 @@ const FournisseursPage = lazy(() =>
     default: m.FournisseursPage,
   })),
 );
+const CataloguePage = lazy(() =>
+  import("@/features/fournisseurs/CataloguePage").then((m) => ({ default: m.CataloguePage })),
+);
 const GestionPage = lazy(() =>
   import("@/features/gestion/GestionPage").then((m) => ({ default: m.GestionPage })),
 );
@@ -150,6 +153,7 @@ const router = createBrowserRouter([
           { path: "/prestations/:id/plan", element: lazyRoute(<PlanPage />), handle: LARGE },
           { path: "/emplacements", element: lazyRoute(<EmplacementsPage />) },
           { path: "/fournisseurs", element: lazyRoute(<FournisseursPage />) },
+          { path: "/fournisseurs/:id/catalogue", element: lazyRoute(<CataloguePage />) },
           { path: "/modeles", element: lazyRoute(<ModelesPage />) },
           { path: "/modeles/:id", element: lazyRoute(<ModeleDetailPage />) },
           { path: "/referentiel", element: lazyRoute(<ReferentielPage />) },

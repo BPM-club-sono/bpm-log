@@ -118,6 +118,7 @@ export interface Modele {
   categorie_nom?: string | null;
   categorie_chemin?: string | null;
   nb_unites?: number;
+  description?: string | null;
 }
 
 /** Réponse de la création en série (Parc ou prestation). */
@@ -483,6 +484,67 @@ export interface Fournisseur {
   code?: string | null;
   contact: string | null;
   favori?: boolean;
+  /** Clé du lecteur de son site ; absent = pas de catalogue en ligne. */
+  catalogue?: string | null;
+}
+
+// --- Catalogues en ligne des fournisseurs ---
+
+export interface EtatCatalogue {
+  fournisseur_id: number;
+  catalogue: string | null;
+  sync_active: boolean;
+  en_cours: boolean;
+  debut: string | null;
+  fin: string | null;
+  dernier_succes: string | null;
+  nb_a_lire: number;
+  nb_lus: number;
+  erreur: string | null;
+  nb_articles: number;
+}
+
+export interface ArticleResume {
+  id: number;
+  fournisseur_id: number;
+  nom: string;
+  marque: string | null;
+  sous_titre: string | null;
+  rubrique: string | null;
+  retire_le: string | null;
+}
+
+export interface Declinaison {
+  id: number;
+  code: string;
+  libelle: string;
+  retire_le: string | null;
+}
+
+export interface ArticleDetail extends ArticleResume {
+  fournisseur_nom: string;
+  url: string;
+  description: string | null;
+  infos: string | null;
+  poids: number | null;
+  longueur: number | null;
+  largeur: number | null;
+  hauteur: number | null;
+  lu_le: string;
+  declinaisons: Declinaison[];
+  modeles: { modele_id: number; modele_nom: string; declinaison_id: number | null }[];
+}
+
+export interface ReferenceFournisseur {
+  fournisseur_id: number;
+  fournisseur_nom: string;
+  article_id: number;
+  article_nom: string;
+  url: string;
+  retire_le: string | null;
+  declinaison_id: number | null;
+  declinaison_code: string | null;
+  declinaison_libelle: string | null;
 }
 
 // --- Tableau de bord d'accueil ---
