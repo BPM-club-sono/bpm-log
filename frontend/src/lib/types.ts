@@ -172,13 +172,45 @@ export interface LignePlan {
   memorise: boolean;
   modele_id: number | null;
   modele_nom: string | null;
+  /** Répartition : `bpm` (= `deja` + `a_ajouter`), `loue` déjà dans la prestation et
+   *  `a_louer` font `prevu`. */
+  bpm: number;
+  /** Le plus que BPM puisse fournir. */
+  bpm_max: number;
+  /** Unités du modèle que BPM possède, libres ou non. */
+  bpm_parc: number;
   deja: number;
   /** Unités BPM libres que l'ajout prendra. */
   a_ajouter: number;
-  manquant: number;
+  loue: number;
+  a_louer: number;
   /** Unités de la prestation au-delà de ce que le plan demande. */
   en_trop: number;
   loueurs: string[];
+  repartition_manuelle: boolean;
+  /** Un nouvel export a changé la quantité : le choix à la main est annulé. */
+  repartition_perimee: boolean;
+  /** Référence retenue : choisie à la main, sinon la première « sûre ». */
+  reference: ReferencePlan | null;
+  reference_choisie: boolean;
+  propositions: ReferencePlan[];
+  a_choisir: boolean;
+}
+
+/** Une référence chez un loueur ; `article_id` nul = ligne libre, sous le nom du plan. */
+export interface ReferencePlan {
+  fournisseur_id: number;
+  fournisseur_nom: string;
+  article_id: number | null;
+  article_nom: string | null;
+  marque: string | null;
+  declinaison_id: number | null;
+  declinaison_code: string | null;
+  declinaison_libelle: string | null;
+  url: string | null;
+  confiance: "sur" | "probable" | null;
+  motif: "modele" | "code" | "nom" | "proche" | "equivalent" | null;
+  retiree: boolean;
 }
 
 /** Ce que le dernier export change pour un type d'objet. */
@@ -200,6 +232,7 @@ export interface PlanMvr {
   decor: number;
   /** Null au premier import, vide si le nouvel export est identique. */
   ecarts: EcartPlan[] | null;
+  catalogue_vide: boolean;
 }
 
 export interface Emplacement {

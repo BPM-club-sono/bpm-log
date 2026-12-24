@@ -72,7 +72,7 @@ def _ligne(plan: dict, nom: str) -> dict:
 
 
 def _compte(ligne: dict) -> tuple[int, int, int, int]:
-    return ligne["prevu"], ligne["deja"], ligne["a_ajouter"], ligne["manquant"]
+    return ligne["prevu"], ligne["deja"] + ligne["loue"], ligne["a_ajouter"], ligne["a_louer"]
 
 
 async def test_deposer_lire_ajouter_sans_doublon(api_import, db_session):
@@ -160,7 +160,7 @@ async def test_correspondance_memorisee_ignoree_puis_oubliee(api_import, db_sess
     p1, p2 = await _presta(db_session), await _presta(db_session)
     contenu = mvr(objet("Fixture", nom, "A"))
     ligne = _ligne((await _deposer(api_import, p1, contenu)).json(), nom)
-    assert (ligne["modele_id"], ligne["memorise"], ligne["manquant"]) == (None, False, 0)
+    assert (ligne["modele_id"], ligne["memorise"], ligne["a_louer"]) == (None, False, 1)
 
     async def choisir(**choix):
         r = await api_import.put(

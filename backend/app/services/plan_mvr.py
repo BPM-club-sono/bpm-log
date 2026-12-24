@@ -19,19 +19,26 @@ from app.config import settings
 from app.deps import DbSession
 from app.models import (
     AllocationPresta,
+    ArticleFournisseur,
     CorrespondancePlan,
+    DeclinaisonArticle,
     Equipment,
     EquipmentLocation,
+    Fournisseur,
     Membre,
     Modele,
     ObjetPlan,
     PlanMvr,
     Prestation,
+    ReferenceFournisseur,
+    RepartitionPlan,
 )
 from app.models.enums import GenreObjetPlan, StatutPrestation
-from app.schemas.plan import EcartPlan, LignePlan, PlanRead
+from app.schemas.plan import EcartPlan, LignePlan, PlanRead, ReferencePlan
+from app.services import propositions
 from app.services.erreurs import conflit, introuvable
 from app.services.recherche import normaliser
+from app.services.repartition import Besoin, Stock, repartir
 from app.services.unites_modele import unites_modele, verrouiller
 
 #: Deux positions plus proches que ça (mm) sont la même : l'export arrondit.
@@ -232,6 +239,7 @@ class _Vue:
     #: Unités BPM à ajouter pour couvrir le plan, déjà réparties entre les lignes.
     a_ajouter: list[Equipment]
     decor: int
+    choix: dict
 
 
 async def _types(db: DbSession, plan: PlanMvr):
@@ -250,16 +258,20 @@ async def _types(db: DbSession, plan: PlanMvr):
     return sorted(rows.all(), key=lambda r: (_ORDRE[r[0]], r[1].lower()))
 
 
-async def _associer(db: DbSession, types) -> dict[tuple[GenreObjetPlan, str], tuple]:
-    """Type d'objet → (modèle ou None, choisi à la main)."""
-    choix = {
-        (genre, nom): modele_id
-        for genre, nom, modele_id in await db.execute(
-            select(
-                CorrespondancePlan.genre, CorrespondancePlan.nom, CorrespondancePlan.modele_id
-            )
-        )
-    }
+Cle = tuple[GenreObjetPlan, str]
+
+
+async def _choix(db: DbSession) -> dict[Cle, CorrespondancePlan]:
+    lignes = await db.scalars(
+        select(CorrespondancePlan).execution_options(populate_existing=True)
+    )
+    return {(c.genre, c.nom): c for c in lignes}
+
+
+async def _associer(
+    db: DbSession, types, choix: dict[Cle, CorrespondancePlan]
+) -> dict[Cle, tuple]:
+    """Type d'objet → (modèle ou None, choisi à la main, ignoré)."""
     modeles = {m.id: m for m in (await db.scalars(select(Modele))).all()}
     stock = {
         modele_id: (bpm, total)
@@ -277,18 +289,22 @@ async def _associer(db: DbSession, types) -> dict[tuple[GenreObjetPlan, str], tu
     rapprocheur = Rapprocheur(modeles.values(), stock)
     resultat = {}
     for genre, nom, *_ in types:
-        cle = (genre, nom)
-        if cle in choix and genre not in SANS_MODELE:
-            resultat[cle] = (modeles.get(choix[cle]), True)
+        retenu = None if genre in SANS_MODELE else choix.get((genre, nom))
+        if retenu is not None and retenu.ignore:
+            resultat[genre, nom] = (None, True, True)
+        elif retenu is not None and retenu.modele_id is not None:
+            resultat[genre, nom] = (modeles.get(retenu.modele_id), True, False)
         else:
-            resultat[cle] = (modeles.get(rapprocheur.trouver(genre, nom)), False)
+            modele = modeles.get(rapprocheur.trouver(genre, nom))
+            resultat[genre, nom] = (modele, False, False)
     return resultat
 
 
 async def _vue(db: DbSession, presta: Prestation, plan: PlanMvr, *, verrou: bool = False) -> _Vue:
     types = await _types(db, plan)
-    assoc = await _associer(db, types)
-    modele_ids = sorted({m.id for m, _ in assoc.values() if m is not None})
+    choix = await _choix(db)
+    assoc = await _associer(db, types, choix)
+    modele_ids = sorted({m.id for m, *_ in assoc.values() if m is not None})
     if verrou:
         # Modèles d'abord, prestation ensuite, comme le « + » : l'ordre inverse s'interbloque.
         await verrouiller(db, modele_ids)
@@ -305,63 +321,194 @@ async def _vue(db: DbSession, presta: Prestation, plan: PlanMvr, *, verrou: bool
             raise conflit("Prestation clôturée : rouvre-la pour ajouter du matériel.")
     unites = await unites_modele(db, presta, modele_ids) if modele_ids else None
 
-    # Deux types du plan peuvent viser le même modèle : ils se partagent ses unités.
-    deja: Counter = Counter()
+    dans_presta: Counter = Counter()
+    louees: Counter = Counter()
     libres: dict[int, list[Equipment]] = defaultdict(list)
     loueurs: dict[int, set[str]] = defaultdict(set)
+    possedees: Counter = Counter()
     if unites is not None:
         for eq in unites.unites:
-            if eq.id in unites.allocs:
-                deja[eq.modele_id] += 1
-            if loc := unites.loc_map.get(eq.id):
+            loc = unites.loc_map.get(eq.id)
+            if loc:
                 loueurs[eq.modele_id].add(loc[1])
+            else:
+                possedees[eq.modele_id] += 1
+            if eq.id in unites.allocs:
+                (louees if loc else dans_presta)[eq.modele_id] += 1
         for eq in unites.candidates(None):
             libres[eq.modele_id].append(eq)
+    repartitions = {
+        (r.genre, r.nom): r
+        for r in await db.scalars(
+            select(RepartitionPlan)
+            .where(RepartitionPlan.presta_id == presta.id)
+            .execution_options(populate_existing=True)
+        )
+    }
+
+    listes = [t for t in types if t[0] is not GenreObjetPlan.DECOR]
+    besoins = []
+    for genre, nom, _, prevu, _ in listes:
+        modele, _, ignore = assoc[genre, nom]
+        repartition = repartitions.get((genre, nom))
+        besoins.append(
+            Besoin(
+                modele_id=modele.id if modele else None,
+                prevu=prevu,
+                choix=repartition.bpm if repartition else None,
+                hors_compte=ignore or genre in SANS_MODELE,
+            )
+        )
+    parts = repartir(
+        besoins,
+        {m: Stock(dans_presta[m], len(libres[m]), louees[m]) for m in modele_ids},
+    )
 
     lignes: list[LignePlan] = []
     a_ajouter: list[Equipment] = []
-    decor = 0
-    derniere: dict[int, LignePlan] = {}
-    for genre, nom, objets, prevu, illisibles in types:
-        if genre is GenreObjetPlan.DECOR:
-            decor += objets
-            continue
-        modele, memorise = assoc[(genre, nom)]
-        n_deja = n_ajout = 0
-        if modele is not None:
-            n_deja = min(prevu, deja[modele.id])
-            deja[modele.id] -= n_deja
-            pris = libres[modele.id][: prevu - n_deja]
-            del libres[modele.id][: len(pris)]
-            a_ajouter += pris
-            n_ajout = len(pris)
-        ligne = LignePlan(
-            genre=genre,
-            nom=nom,
-            objets=objets,
-            prevu=prevu,
-            illisibles=illisibles,
-            ignore=memorise and modele is None,
-            memorise=memorise,
-            modele_id=modele.id if modele else None,
-            modele_nom=modele.nom if modele else None,
-            deja=n_deja,
-            a_ajouter=n_ajout,
-            manquant=prevu - n_deja - n_ajout if modele else 0,
-            en_trop=0,
-            loueurs=sorted(loueurs[modele.id]) if modele else [],
+    for (genre, nom, objets, prevu, illisibles), part in zip(listes, parts, strict=True):
+        modele, memorise, ignore = assoc[genre, nom]
+        repartition = repartitions.get((genre, nom))
+        if modele is not None and part.a_ajouter:
+            a_ajouter += libres[modele.id][: part.a_ajouter]
+            del libres[modele.id][: part.a_ajouter]
+        lignes.append(
+            LignePlan(
+                genre=genre,
+                nom=nom,
+                objets=objets,
+                prevu=prevu,
+                illisibles=illisibles,
+                ignore=ignore,
+                memorise=memorise,
+                modele_id=modele.id if modele else None,
+                modele_nom=modele.nom if modele else None,
+                **vars(part),
+                bpm_parc=possedees[modele.id] if modele else 0,
+                loueurs=sorted(loueurs[modele.id]) if modele else [],
+                repartition_manuelle=repartition is not None and repartition.bpm is not None,
+                repartition_perimee=repartition is not None and repartition.bpm is None,
+            )
         )
-        lignes.append(ligne)
-        if modele is not None:
-            derniere[modele.id] = ligne
-    # Ce que toutes les lignes du modèle n'ont pas consommé est en trop, dit une seule fois.
-    for modele_id, ligne in derniere.items():
-        ligne.en_trop = deja[modele_id]
-    return _Vue(lignes, a_ajouter, decor)
+    decor = sum(t[2] for t in types if t[0] is GenreObjetPlan.DECOR)
+    return _Vue(lignes, a_ajouter, decor, choix)
+
+
+async def _catalogue(db: DbSession):
+    """Tout le catalogue, lu une fois : (articles rangés, lignes ORM, déclinaisons, loueurs)."""
+    loueurs = {
+        f.id: f
+        for f in await db.scalars(
+            select(Fournisseur).order_by(Fournisseur.favori.desc(), Fournisseur.nom)
+        )
+    }
+    rang = {ident: i for i, ident in enumerate(loueurs)}
+    articles = sorted(
+        await db.scalars(select(ArticleFournisseur)),
+        key=lambda a: (rang[a.fournisseur_id], a.nom.lower(), a.id),
+    )
+    declinaisons = {
+        d.id: d
+        for d in await db.scalars(select(DeclinaisonArticle).order_by(DeclinaisonArticle.id))
+    }
+    par_article: dict[int, list] = defaultdict(list)
+    for d in declinaisons.values():
+        par_article[d.article_id].append(
+            propositions.Declinaison(d.id, d.code, d.libelle, d.retire_le is not None)
+        )
+    comparateur = propositions.Comparateur(
+        propositions.Article(
+            id=a.id,
+            fournisseur_id=a.fournisseur_id,
+            nom=a.nom,
+            marque=a.marque,
+            description=a.description,
+            infos=a.infos,
+            retire=a.retire_le is not None,
+            declinaisons=tuple(par_article[a.id]),
+        )
+        for a in articles
+    )
+    return comparateur, {a.id: a for a in articles}, declinaisons, loueurs
+
+
+async def _proposer(db: DbSession, vue: _Vue) -> bool:
+    """Ajoute à chaque ligne ses propositions et la référence retenue. Vrai si aucun
+    produit de loueur n'est disponible."""
+    comparateur, articles, declinaisons, loueurs = await _catalogue(db)
+    lies: dict[int, list[tuple[int, int | None]]] = defaultdict(list)
+    for modele_id, article_id, declinaison_id in await db.execute(
+        select(
+            ReferenceFournisseur.modele_id,
+            ReferenceFournisseur.article_id,
+            ReferenceFournisseur.declinaison_id,
+        ).where(ReferenceFournisseur.modele_id.in_({li.modele_id for li in vue.lignes}))
+    ):
+        lies[modele_id].append((article_id, declinaison_id))
+
+    def reference(fournisseur_id, article_id, declinaison_id, p=None) -> ReferencePlan:
+        article = articles.get(article_id)
+        declinaison = declinaisons.get(declinaison_id)
+        return ReferencePlan(
+            fournisseur_id=fournisseur_id,
+            fournisseur_nom=loueurs[fournisseur_id].nom,
+            article_id=article.id if article else None,
+            article_nom=article.nom if article else None,
+            marque=article.marque if article else None,
+            declinaison_id=declinaison.id if declinaison else None,
+            declinaison_code=declinaison.code if declinaison else None,
+            declinaison_libelle=declinaison.libelle if declinaison else None,
+            url=article.url if article else None,
+            confiance=p.confiance if p else None,
+            motif=p.motif if p else None,
+            retiree=bool(
+                (article and article.retire_le) or (declinaison and declinaison.retire_le)
+            ),
+        )
+
+    for ligne in vue.lignes:
+        if ligne.ignore or ligne.genre in SANS_MODELE:
+            continue
+        ligne.propositions = [
+            reference(
+                articles[p.article_id].fournisseur_id, p.article_id, p.declinaison_id, p
+            )
+            for p in comparateur.proposer(ligne.nom, lies.get(ligne.modele_id, ()))
+        ]
+        retenu = vue.choix.get((ligne.genre, ligne.nom))
+        if retenu is not None and retenu.fournisseur_id is not None:
+            cle = (retenu.fournisseur_id, retenu.article_id, retenu.declinaison_id)
+            ligne.reference = next(
+                (
+                    r
+                    for r in ligne.propositions
+                    if (r.fournisseur_id, r.article_id, r.declinaison_id) == cle
+                ),
+                None,
+            ) or reference(*cle)
+            ligne.reference_choisie = True
+        else:
+            ligne.reference = next(
+                (r for r in ligne.propositions if r.confiance is propositions.Confiance.SUR),
+                None,
+            )
+        ligne.a_choisir = ligne.a_louer > 0 and (
+            ligne.reference is None or ligne.reference.retiree
+        )
+    return not any(a.retire_le is None for a in articles.values())
+
+
+async def ligne(
+    db: DbSession, presta: Prestation, plan: PlanMvr, genre: GenreObjetPlan, nom: str
+) -> LignePlan | None:
+    """La répartition d'un type, sans lire le catalogue : de quoi valider une écriture."""
+    vue = await _vue(db, presta, plan)
+    return next((x for x in vue.lignes if (x.genre, x.nom) == (genre, nom)), None)
 
 
 async def lire(db: DbSession, presta: Prestation, plan: PlanMvr) -> PlanRead:
     vue = await _vue(db, presta, plan)
+    catalogue_vide = await _proposer(db, vue)
     auteur = (
         await db.get(Membre, plan.importe_par_membre_id) if plan.importe_par_membre_id else None
     )
@@ -377,7 +524,22 @@ async def lire(db: DbSession, presta: Prestation, plan: PlanMvr) -> PlanRead:
         lignes=vue.lignes,
         decor=vue.decor,
         ecarts=None if plan.ecarts is None else [EcartPlan(**e) for e in plan.ecarts],
+        catalogue_vide=catalogue_vide,
     )
+
+
+async def perimer_repartitions(db: DbSession, presta_id: int, objets: Iterable) -> None:
+    """Un nouvel export qui change la quantité d'un type annule sa répartition à la main."""
+    prevu: Counter = Counter()
+    for o in objets:
+        prevu[o.genre, o.nom] += o.quantite
+    for r in await db.scalars(
+        select(RepartitionPlan).where(
+            RepartitionPlan.presta_id == presta_id, RepartitionPlan.bpm.is_not(None)
+        )
+    ):
+        if prevu[r.genre, r.nom] != r.prevu:
+            r.bpm = None
 
 
 async def ajouter(db: DbSession, presta: Prestation, plan: PlanMvr) -> int:

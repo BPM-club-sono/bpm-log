@@ -112,6 +112,23 @@ class Banc:
                 await asyncio.sleep(0.01)
 
 
+async def test_choix_simultanes_sur_un_type_sans_erreur():
+    """L'un retient, l'autre efface : la ligne peut disparaître entre deux instructions."""
+    async with Banc() as banc:
+        assert (await banc.deposer()).status_code == 200
+
+        async def choisir(ignorer: bool) -> int:
+            corps = {"genre": "pont", "nom": banc.nom, "ignorer": ignorer}
+            return (await banc.api.put(f"{banc.url}/correspondances", json=corps)).status_code
+
+        try:
+            for _ in range(8):
+                codes = await asyncio.gather(*(choisir(i % 2 == 0) for i in range(12)))
+                assert set(codes) == {200}
+        finally:
+            await choisir(False)
+
+
 def _fichiers() -> set[Path]:
     return set(Path(settings.plans_dir).glob("*"))
 

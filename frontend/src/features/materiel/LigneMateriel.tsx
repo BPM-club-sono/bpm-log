@@ -1,4 +1,9 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { Link } from "react-router-dom";
 import { animer } from "@/lib/mouvement";
 import { Icon } from "@/shared/Icon";
@@ -16,6 +21,8 @@ interface LigneMaterielProps {
   lien?: string;
   /** Toucher le nom fait ceci (sans `lien` ni `contenu`). */
   onOuvrir?: () => void;
+  /** Attributs du bouton de `onOuvrir` : ligne courante, choix radio, focus. */
+  bouton?: ButtonHTMLAttributes<HTMLButtonElement> & { [data: `data-${string}`]: string };
   /** Le nom déplie ce contenu ; la colonne de gauche devient un chevron. */
   contenu?: ReactNode;
   ouvert?: boolean;
@@ -37,6 +44,7 @@ export function LigneMateriel({
   droite,
   lien,
   onOuvrir,
+  bouton,
   contenu,
   ouvert = false,
   onBasculer,
@@ -97,7 +105,8 @@ export function LigneMateriel({
             <button
               type="button"
               onClick={onOuvrir}
-              className="flex min-w-0 flex-1 self-stretch text-left"
+              {...bouton}
+              className={`flex min-w-0 flex-1 self-stretch text-left ${bouton?.className ?? ""}`}
             >
               {texte}
             </button>

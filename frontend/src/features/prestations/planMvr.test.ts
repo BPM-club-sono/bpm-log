@@ -1,6 +1,30 @@
 import { describe, expect, it } from "vitest";
-import type { LignePlan } from "@/lib/types";
-import { bilanPlan, etatsLigne, grouperPlan, resumeEcart } from "./planMvr";
+import type { LignePlan, ReferencePlan } from "@/lib/types";
+import {
+  avecBpm,
+  bilanPlan,
+  destinations,
+  grouperPlan,
+  optionsParLoueur,
+  prochainAChoisir,
+  resumeEcart,
+} from "./planMvr";
+
+const ref = (extra: Partial<ReferencePlan> = {}): ReferencePlan => ({
+  fournisseur_id: 1,
+  fournisseur_nom: "Impact",
+  article_id: 1,
+  article_nom: "A",
+  marque: null,
+  declinaison_id: null,
+  declinaison_code: null,
+  declinaison_libelle: null,
+  url: null,
+  confiance: "sur",
+  motif: "code",
+  retiree: false,
+  ...extra,
+});
 
 const ligne = (extra: Partial<LignePlan>): LignePlan => ({
   genre: "pont",
@@ -12,43 +36,87 @@ const ligne = (extra: Partial<LignePlan>): LignePlan => ({
   memorise: false,
   modele_id: 1,
   modele_nom: "H30D-L200",
+  bpm: 0,
+  bpm_max: 0,
+  bpm_parc: 0,
   deja: 0,
   a_ajouter: 0,
-  manquant: 0,
+  loue: 0,
+  a_louer: 0,
   en_trop: 0,
   loueurs: [],
+  repartition_manuelle: false,
+  repartition_perimee: false,
+  reference: null,
+  reference_choisie: false,
+  propositions: [],
+  a_choisir: false,
   ...extra,
 });
-const libelles = (extra: Partial<LignePlan>) => etatsLigne(ligne(extra)).map((e) => e.label);
+const libelles = (extra: Partial<LignePlan>) => destinations(ligne(extra)).map((e) => e.label);
 
-describe("etatsLigne", () => {
-  it("dit ce qu'on ajoute et ce qui manque, ensemble", () => {
-    expect(libelles({ a_ajouter: 3, manquant: 1 })).toEqual(["3 à ajouter", "1 manquant"]);
+describe("destinations", () => {
+  it("dit ce qui vient de BPM, ce qui se loue et ce qui reste à choisir", () => {
+    expect(libelles({ bpm: 2, a_louer: 2, reference: ref() })).toEqual(["2 BPM", "2 Impact"]);
+    expect(libelles({ bpm: 3, a_louer: 1 })).toEqual(["3 BPM", "1 à choisir"]);
+    expect(libelles({ loue: 4 })).toEqual(["4 déjà loués"]);
   });
-  it("dit quand tout est là", () => {
-    expect(libelles({ deja: 4 })).toEqual(["Dans la prestation"]);
+  it("distingue ignoré et indicatif, et signale une référence retirée", () => {
+    expect(libelles({ ignore: true })).toEqual(["Ignoré"]);
+    expect(libelles({ genre: "son" })).toEqual(["Indicatif"]);
+    expect(libelles({ a_louer: 1, reference: ref({ retiree: true }) })).toContain("Retirée");
   });
-  it("distingue inconnu, ignoré et indicatif", () => {
-    expect(libelles({ modele_id: null })).toEqual(["À associer"]);
-    expect(libelles({ modele_id: null, ignore: true })).toEqual(["Ignoré"]);
-    expect(libelles({ genre: "son", modele_id: null })).toEqual(["Indicatif"]);
-  });
-  it("ne dit pas complet un écran dont on ignore la taille", () => {
+  it("ne dit rien d'un écran dont on ignore la taille", () => {
     expect(libelles({ genre: "ecran", prevu: 0, illisibles: 1 })).toEqual([]);
   });
 });
 
-describe("bilanPlan", () => {
-  it("laisse de côté le son et l'ignoré", () => {
-    expect(
-      bilanPlan([
-        ligne({ deja: 1, a_ajouter: 2, manquant: 1 }),
-        ligne({ modele_id: null, prevu: 3 }),
-        ligne({ modele_id: null, prevu: 9, ignore: true }),
-        ligne({ genre: "son", modele_id: null, prevu: 6 }),
-      ]),
-    ).toEqual({ prevu: 7, deja: 1, aAjouter: 2, manquant: 1, aAssocier: 3 });
+it("bilanPlan additionne par loueur et laisse de côté le son et l'ignoré", () => {
+  expect(
+    bilanPlan([
+      ligne({ bpm: 3, a_ajouter: 2, a_louer: 1, reference: ref() }),
+      ligne({ a_louer: 2, reference: ref() }),
+      ligne({ a_louer: 3, loue: 1 }),
+      ligne({ a_louer: 9, ignore: true }),
+      ligne({ genre: "son", prevu: 6 }),
+    ]),
+  ).toEqual({
+    prevu: 12,
+    bpm: 3,
+    aAjouter: 2,
+    loue: 1,
+    aChoisir: 3,
+    loueurs: [{ nom: "Impact", n: 3 }],
   });
+});
+
+it("prochainAChoisir suit la liste puis repart du haut", () => {
+  const lignes = [
+    ligne({ nom: "a", a_choisir: true }),
+    ligne({ nom: "b", a_choisir: true }),
+    ligne({ nom: "c" }),
+    ligne({ nom: "d", a_choisir: true }),
+  ];
+  expect(prochainAChoisir(lignes, "pont b")).toBe("pont d");
+  expect(prochainAChoisir(lignes, "pont d")).toBe("pont a");
+  expect(prochainAChoisir([ligne({ nom: "a", a_choisir: true })], "pont a")).toBeNull();
+});
+
+it("optionsParLoueur ajoute la référence retenue hors propositions", () => {
+  const groupes = optionsParLoueur(
+    ligne({
+      propositions: [
+        ref(),
+        ref({ fournisseur_id: 2, fournisseur_nom: "B" }),
+        ref({ article_id: 2 }),
+      ],
+      reference: ref({ fournisseur_id: 2, fournisseur_nom: "B", article_id: null }),
+    }),
+  );
+  expect(groupes.map((g) => [g.nom, g.options.map((o) => o.article_id)])).toEqual([
+    ["B", [null, 1]],
+    ["Impact", [1, 2]],
+  ]);
 });
 
 it("grouperPlan garde l'ordre de l'API", () => {
@@ -66,4 +134,11 @@ it("grouperPlan garde l'ordre de l'API", () => {
 it("resumeEcart ne cite que ce qui change", () => {
   const e = { genre: "pont" as const, nom: "H30D-200", ajoutes: 2, retires: 0, deplaces: 1 };
   expect(resumeEcart(e)).toBe("2 ajoutés, 1 déplacé");
+});
+
+it("une référence retirée compte dans « à choisir », pas chez le loueur", () => {
+  const l = ligne({ a_louer: 2, reference: ref({ retiree: true }) });
+  expect(destinations(l).map((e) => e.label)).toEqual(["2 à choisir", "Retirée"]);
+  expect(bilanPlan([l])).toMatchObject({ aChoisir: 2, loueurs: [] });
+  expect(avecBpm(l, 0).a_choisir).toBe(true);
 });

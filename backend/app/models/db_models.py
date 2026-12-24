@@ -586,8 +586,8 @@ class ObjetPlan(Base):
 
 
 class CorrespondancePlan(Base):
-    """Choix retenu pour un type d'objet, valable pour tous les plans : son modèle au Parc,
-    ou NULL pour l'ignorer. Prime sur les règles automatiques."""
+    """Choix retenus pour un type d'objet, valables pour tous les plans. Ils priment sur les
+    règles automatiques ; chacun est facultatif et les deux côtés (BPM, loueur) coexistent."""
 
     __tablename__ = "correspondances_plan"
     __table_args__ = (UniqueConstraint("genre", "nom"),)
@@ -595,6 +595,35 @@ class CorrespondancePlan(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     genre: Mapped[GenreObjetPlan] = mapped_column(_enum(GenreObjetPlan, "genre_objet_plan"))
     nom: Mapped[str] = mapped_column(String(200))
+    ignore: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Côté BPM : le modèle du Parc.
     modele_id: Mapped[int | None] = mapped_column(
-        ForeignKey("modeles.id", ondelete="CASCADE"), index=True
+        ForeignKey("modeles.id", ondelete="SET NULL"), index=True
     )
+    # Côté loueur. Un fournisseur sans article = « ligne libre », sous le nom du plan.
+    fournisseur_id: Mapped[int | None] = mapped_column(
+        ForeignKey("fournisseurs.id", ondelete="SET NULL")
+    )
+    article_id: Mapped[int | None] = mapped_column(
+        ForeignKey("articles_fournisseur.id", ondelete="SET NULL")
+    )
+    declinaison_id: Mapped[int | None] = mapped_column(
+        ForeignKey("declinaisons_article.id", ondelete="SET NULL")
+    )
+
+
+class RepartitionPlan(Base):
+    """Quantité BPM choisie à la main pour un type du plan d'une prestation ; le reste se loue.
+
+    Survit à un nouvel export tant que `prevu` ne change pas ; sinon `bpm` passe à NULL, ce
+    qui veut dire « recalculée, à signaler »."""
+
+    __tablename__ = "repartitions_plan"
+    __table_args__ = (UniqueConstraint("presta_id", "genre", "nom"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    presta_id: Mapped[int] = mapped_column(ForeignKey("prestations.id", ondelete="CASCADE"))
+    genre: Mapped[GenreObjetPlan] = mapped_column(_enum(GenreObjetPlan, "genre_objet_plan"))
+    nom: Mapped[str] = mapped_column(String(200))
+    prevu: Mapped[int] = mapped_column(Integer)
+    bpm: Mapped[int | None] = mapped_column(Integer)

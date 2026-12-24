@@ -427,15 +427,33 @@ Table objets_plan {
   }
 }
 
-// Choix retenu pour un type d'objet, valable pour tous les plans. Prime sur les règles.
+// Choix retenus pour un type d'objet, valables pour tous les plans. Priment sur les règles.
 Table correspondances_plan {
   id integer [primary key, increment]
   genre genre_objet_plan [not null]
   nom varchar(200) [not null]
-  modele_id integer [null, note: 'NULL = ignorer ce type']
+  ignore boolean [not null, default: false]
+  modele_id integer [null, note: 'Côté BPM ; NULL = règle automatique']
+  fournisseur_id integer [null, note: 'Côté loueur ; NULL = règle automatique']
+  article_id integer [null, note: 'NULL avec un fournisseur = ligne libre, sous le nom du plan']
+  declinaison_id integer [null]
 
   indexes {
     (genre, nom) [unique]
+  }
+}
+
+// Quantité BPM choisie à la main pour un type du plan d'une prestation ; le reste se loue.
+Table repartitions_plan {
+  id integer [primary key, increment]
+  presta_id integer [not null]
+  genre genre_objet_plan [not null]
+  nom varchar(200) [not null]
+  prevu integer [not null, note: 'Quantité du plan au moment du choix']
+  bpm integer [null, note: 'NULL = annulée par un nouvel export : calcul automatique, signalé']
+
+  indexes {
+    (presta_id, genre, nom) [unique]
   }
 }
 
@@ -513,7 +531,11 @@ Ref: etats_catalogue.fournisseur_id - fournisseurs.id [delete: cascade]
 Ref: plans_mvr.presta_id - prestations.id [delete: cascade]
 Ref: plans_mvr.importe_par_membre_id > membres.id
 Ref: objets_plan.plan_id > plans_mvr.id [delete: cascade]
-Ref: correspondances_plan.modele_id > modeles.id [delete: cascade]
+Ref: correspondances_plan.modele_id > modeles.id [delete: set null]
+Ref: correspondances_plan.fournisseur_id > fournisseurs.id [delete: set null]
+Ref: correspondances_plan.article_id > articles_fournisseur.id [delete: set null]
+Ref: correspondances_plan.declinaison_id > declinaisons_article.id [delete: set null]
+Ref: repartitions_plan.presta_id > prestations.id [delete: cascade]
 
 Ref: allocations_presta.presta_id > prestations.id
 Ref: allocations_presta.equipment_id > equipments.id

@@ -11,7 +11,9 @@ export function RechercheArticles({
   fournisseurId,
   version,
   onChoisir,
+  autoFocus,
 }: {
+  autoFocus?: boolean;
   fournisseurId?: number;
   /** Change quand le catalogue a été mis à jour : la liste se relit. */
   version?: string | null;
@@ -48,6 +50,7 @@ export function RechercheArticles({
         onChange={setQ}
         placeholder="Nom, marque, code ou rubrique…"
         aria-label="Rechercher un produit"
+        autoFocus={autoFocus}
       />
       {erreur && <p className="text-sm text-danger-fg">Recherche indisponible.</p>}
       {!erreur && !page && <Squelette lignes={3} />}

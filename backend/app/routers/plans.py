@@ -14,11 +14,26 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.config import settings
 from app.deps import CurrentUser, DbSession
-from app.models import CorrespondancePlan, ObjetPlan, PlanMvr, Prestation
-from app.schemas.plan import AjoutPlan, CorrespondanceIn, PlanRead
+from app.models import (
+    ArticleFournisseur,
+    CorrespondancePlan,
+    DeclinaisonArticle,
+    Fournisseur,
+    ObjetPlan,
+    PlanMvr,
+    Prestation,
+    RepartitionPlan,
+)
+from app.schemas.plan import (
+    AjoutPlan,
+    CorrespondanceIn,
+    PlanRead,
+    ReferenceIn,
+    RepartitionIn,
+)
 from app.security.rbac import RequireStaff
 from app.services import plan_mvr
-from app.services.erreurs import modele_or_404
+from app.services.erreurs import introuvable, modele_or_404
 from app.services.mvr import MvrInvalide, lire_mvr
 from app.services.prestation_statut import recalculer_statut
 
@@ -104,6 +119,7 @@ async def deposer_plan(
         plan.source = lu.source
         plan.importe_par_membre_id = user.id
         plan.importe_le = func.now()
+        await plan_mvr.perimer_repartitions(db, presta_id, lu.objets)
         await db.flush()
         if lu.objets:
             await db.execute(
@@ -158,13 +174,28 @@ async def telecharger_plan(presta_id: int, _user: CurrentUser, db: DbSession) ->
     return FileResponse(chemin, media_type="application/zip", filename=plan.nom_fichier)
 
 
+async def _verifier_reference(db: DbSession, ref: ReferenceIn) -> None:
+    if await db.get(Fournisseur, ref.fournisseur_id) is None:
+        raise introuvable("Fournisseur introuvable.")
+    if ref.article_id is None:
+        if ref.declinaison_id is not None:
+            raise introuvable("Déclinaison introuvable pour cet article.")
+        return
+    article = await db.get(ArticleFournisseur, ref.article_id)
+    if article is None or article.fournisseur_id != ref.fournisseur_id:
+        raise introuvable("Article introuvable chez ce fournisseur.")
+    if ref.declinaison_id is not None:
+        declinaison = await db.get(DeclinaisonArticle, ref.declinaison_id)
+        if declinaison is None or declinaison.article_id != article.id:
+            raise introuvable("Déclinaison introuvable pour cet article.")
+
+
 @router.put("/correspondances", response_model=PlanRead)
 async def choisir_correspondance(
     presta_id: int, data: CorrespondanceIn, _user: RequireStaff, db: DbSession
 ) -> PlanRead:
-    """Associe un type d'objet à un modèle, l'ignore, ou revient à la règle automatique.
-
-    Le choix vaut pour tous les plans, présents et à venir.
+    """Retient, pour un type d'objet, son modèle au Parc, sa référence chez un loueur, ou de
+    l'ignorer. Le choix vaut pour tous les plans, présents et à venir.
     """
     presta = await _presta_or_404(db, presta_id)
     plan = await _plan_or_404(db, presta_id)
@@ -173,24 +204,89 @@ async def choisir_correspondance(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Le son et le décor d'un plan sont indicatifs : ils ne s'associent pas.",
         )
-    if data.modele_id is None and not data.ignorer:
-        await db.execute(
-            delete(CorrespondancePlan).where(
-                CorrespondancePlan.genre == data.genre, CorrespondancePlan.nom == data.nom
-            )
-        )
+    envoyes = data.model_fields_set & {"modele_id", "ignorer", "reference"}
+    du_type = (CorrespondancePlan.genre == data.genre, CorrespondancePlan.nom == data.nom)
+    if not envoyes:
+        await db.execute(delete(CorrespondancePlan).where(*du_type))
     else:
         if data.modele_id is not None:
             await modele_or_404(db, data.modele_id)
-        await db.execute(
+        if data.reference is not None:
+            await _verifier_reference(db, data.reference)
+        # Créée et verrouillée d'un seul coup : une autre requête ne peut pas l'effacer
+        # entre les deux, et deux choix sur un type ne s'écrasent pas.
+        ident = await db.scalar(
             pg_insert(CorrespondancePlan)
-            .values(genre=data.genre, nom=data.nom, modele_id=data.modele_id)
-            .on_conflict_do_update(
-                index_elements=["genre", "nom"], set_={"modele_id": data.modele_id}
-            )
+            .values(genre=data.genre, nom=data.nom)
+            .on_conflict_do_update(index_elements=["genre", "nom"], set_={"nom": data.nom})
+            .returning(CorrespondancePlan.id)
         )
+        choix = await db.get(CorrespondancePlan, ident, populate_existing=True)
+        if "modele_id" in envoyes:
+            avant = await plan_mvr.ligne(db, presta, plan, data.genre, data.nom)
+            choix.modele_id = data.modele_id
+            choix.ignore = False
+        if "ignorer" in envoyes:
+            choix.ignore = data.ignorer
+        if "reference" in envoyes:
+            ref = data.reference
+            choix.fournisseur_id = ref.fournisseur_id if ref else None
+            choix.article_id = ref.article_id if ref else None
+            choix.declinaison_id = ref.declinaison_id if ref else None
+        if "modele_id" in envoyes and avant is not None and not avant.ignore:
+            await db.flush()
+            apres = await plan_mvr.ligne(db, presta, plan, data.genre, data.nom)
+            if apres.modele_id != avant.modele_id:
+                # Les quantités choisies à la main valaient pour l'ancien modèle.
+                await db.execute(
+                    delete(RepartitionPlan).where(
+                        RepartitionPlan.genre == data.genre, RepartitionPlan.nom == data.nom
+                    )
+                )
+        if not choix.ignore and choix.modele_id is None and choix.fournisseur_id is None:
+            await db.delete(choix)
     await db.commit()
     return await plan_mvr.lire(db, presta, plan)
+
+
+@router.put("/repartition", response_model=PlanRead)
+async def repartir_type(
+    presta_id: int, data: RepartitionIn, _user: RequireStaff, db: DbSession
+) -> PlanRead:
+    """Fixe ce que BPM fournit à un type du plan, pour cette prestation seulement."""
+    # Attend un dépôt en cours : la quantité prévue retenue doit être la sienne.
+    presta = await _presta_or_404(db, presta_id, verrou=True)
+    plan = await _plan_or_404(db, presta_id)
+    ligne = await plan_mvr.ligne(db, presta, plan, data.genre, data.nom)
+    if ligne is None:
+        raise introuvable("Ce type n'est pas sur le plan.")
+    du_type = (
+        RepartitionPlan.presta_id == presta_id,
+        RepartitionPlan.genre == data.genre,
+        RepartitionPlan.nom == data.nom,
+    )
+    if data.bpm is None:
+        await db.execute(delete(RepartitionPlan).where(*du_type))
+    else:
+        if ligne.ignore or ligne.genre in plan_mvr.SANS_MODELE:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Ce type n'est pas à répartir.",
+            )
+        if data.bpm > ligne.bpm_max:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"BPM ne peut en fournir que {ligne.bpm_max}.",
+            )
+        valeurs = {"prevu": ligne.prevu, "bpm": data.bpm}
+        await db.execute(
+            pg_insert(RepartitionPlan)
+            .values(presta_id=presta_id, genre=data.genre, nom=data.nom, **valeurs)
+            .on_conflict_do_update(index_elements=["presta_id", "genre", "nom"], set_=valeurs)
+        )
+    reponse = await plan_mvr.lire(db, presta, plan)
+    await db.commit()
+    return reponse
 
 
 @router.post("/ajout", response_model=AjoutPlan)
