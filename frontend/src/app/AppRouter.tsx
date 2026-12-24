@@ -74,6 +74,9 @@ const PrestaEditPage = lazy(() =>
 const AjoutPage = lazy(() =>
   import("@/features/prestations/AjoutPage").then((m) => ({ default: m.AjoutPage })),
 );
+const DemandePage = lazy(() =>
+  import("@/features/prestations/DemandePage").then((m) => ({ default: m.DemandePage })),
+);
 const PlanPage = lazy(() =>
   import("@/features/prestations/PlanPage").then((m) => ({ default: m.PlanPage })),
 );
@@ -151,6 +154,11 @@ const router = createBrowserRouter([
           { path: "/prestations/:id/ajouter", element: lazyRoute(<AjoutPage />) },
           { path: "/prestations/:id/modifier", element: lazyRoute(<PrestaEditPage />) },
           { path: "/prestations/:id/plan", element: lazyRoute(<PlanPage />), handle: LARGE },
+          {
+            path: "/prestations/:id/plan/demande/:fournisseurId",
+            element: lazyRoute(<DemandePage />),
+            handle: LARGE,
+          },
           { path: "/emplacements", element: lazyRoute(<EmplacementsPage />) },
           { path: "/fournisseurs", element: lazyRoute(<FournisseursPage />) },
           { path: "/fournisseurs/:id/catalogue", element: lazyRoute(<CataloguePage />) },

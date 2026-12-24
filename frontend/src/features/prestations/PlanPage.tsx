@@ -16,6 +16,7 @@ import { useOrdinateur } from "@/lib/useOrdinateur";
 import { Button } from "@/shared/Button";
 import { Entete } from "@/shared/Entete";
 import { Icon } from "@/shared/Icon";
+import { LienBouton } from "@/shared/LienBouton";
 import { Puce, Puces } from "@/shared/Puce";
 import { Squelette } from "@/shared/Squelette";
 import { useToast } from "@/shared/Toast";
@@ -212,6 +213,7 @@ function Plan({ detail }: { detail: PrestationDetail }) {
       {plan && (
         <div className="space-y-3">
           <Bilan plan={plan} />
+          {gere && <Demandes presta={id} plan={plan} />}
           {gere && terminee && (
             <p className="text-sm text-fg-muted">
               Prestation clôturée : rouvre-la pour ajouter du matériel.
@@ -592,6 +594,25 @@ function Bilan({ plan }: { plan: PlanMvr }) {
         ))}
       </dl>
     </section>
+  );
+}
+
+/** Un lien par loueur qui a au moins une pièce : sa demande de devis. */
+function Demandes({ presta, plan }: { presta: number; plan: PlanMvr }) {
+  const { loueurs } = bilanPlan(plan.lignes);
+  if (loueurs.length === 0) return null;
+  return (
+    <nav aria-label="Demandes de devis" className="flex flex-wrap gap-2">
+      {loueurs.map((l) => (
+        <LienBouton
+          key={l.id}
+          to={`/prestations/${presta}/plan/demande/${l.id}`}
+          icon="description"
+        >
+          Demande à {l.nom}
+        </LienBouton>
+      ))}
+    </nav>
   );
 }
 

@@ -19,6 +19,7 @@ from app.models import (
     CorrespondancePlan,
     DeclinaisonArticle,
     Fournisseur,
+    Membre,
     ObjetPlan,
     PlanMvr,
     Prestation,
@@ -27,12 +28,13 @@ from app.models import (
 from app.schemas.plan import (
     AjoutPlan,
     CorrespondanceIn,
+    DemandeRead,
     PlanRead,
     ReferenceIn,
     RepartitionIn,
 )
 from app.security.rbac import RequireStaff
-from app.services import plan_mvr
+from app.services import demande, plan_mvr
 from app.services.erreurs import introuvable, modele_or_404
 from app.services.mvr import MvrInvalide, lire_mvr
 from app.services.prestation_statut import recalculer_statut
@@ -287,6 +289,40 @@ async def repartir_type(
     reponse = await plan_mvr.lire(db, presta, plan)
     await db.commit()
     return reponse
+
+
+@router.get("/demande/{fournisseur_id}", response_model=DemandeRead)
+async def lire_demande(
+    presta_id: int, fournisseur_id: int, _user: RequireStaff, db: DbSession
+) -> DemandeRead:
+    """La demande de devis à un loueur, selon les choix du moment. Rien n'est enregistré."""
+    presta = await _presta_or_404(db, presta_id)
+    plan = await _plan_or_404(db, presta_id)
+    fournisseur = await db.get(Fournisseur, fournisseur_id)
+    if fournisseur is None:
+        raise introuvable("Fournisseur introuvable.")
+    lignes = (await plan_mvr.lire(db, presta, plan)).lignes
+    rubriques, libres, retirees = demande.contenu(lignes, fournisseur_id)
+    membre = (
+        await db.get(Membre, presta.responsable_membre_id)
+        if presta.responsable_membre_id
+        else None
+    )
+    # Le texte part hors de BPM : ni adresse ni repli sur elle, le nom seul.
+    nom = " ".join(v for v in (membre.prenom, membre.nom) if v) if membre else ""
+    return DemandeRead(
+        prestation=presta.nom,
+        date_debut=presta.date_debut,
+        date_fin=presta.date_fin,
+        responsable=nom if nom and "@" not in nom else None,
+        fournisseur=fournisseur.nom,
+        contact=fournisseur.contact,
+        rubriques=rubriques,
+        libres=libres,
+        retirees=retirees,
+        a_choisir=sum(x.a_louer for x in lignes if x.a_choisir),
+        illisibles=sum(x.illisibles for x in lignes if not x.ignore),
+    )
 
 
 @router.post("/ajout", response_model=AjoutPlan)

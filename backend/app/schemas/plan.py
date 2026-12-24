@@ -1,6 +1,6 @@
 """Schémas du plan Vectorworks d'une prestation."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated
 
 from pydantic import BaseModel, Field, model_validator
@@ -31,6 +31,7 @@ class ReferencePlan(BaseModel):
     declinaison_code: str | None = None
     declinaison_libelle: str | None = None
     url: str | None = None
+    rubrique: str | None = None
     #: Nuls pour une référence choisie à la main qu'aucune règle ne propose.
     confiance: Confiance | None = None
     motif: Motif | None = None
@@ -135,3 +136,49 @@ class RepartitionIn(BaseModel):
     genre: GenreObjetPlan
     nom: NomType
     bpm: int | None = Field(ge=0)
+
+
+class ArticleDemande(BaseModel):
+    nom: str
+    declinaison: str | None
+    #: Nul quand le loueur n'en publie pas.
+    code: str | None
+    url: str | None
+    quantite: int
+
+
+class RubriqueDemande(BaseModel):
+    nom: str
+    articles: list[ArticleDemande]
+
+
+class LigneLibre(BaseModel):
+    """Une pièce sans fiche chez le loueur, sous son nom au plan."""
+
+    genre: GenreObjetPlan
+    nom: str
+    quantite: int
+
+
+class ReferenceRetiree(BaseModel):
+    nom: str
+    quantite: int
+
+
+class DemandeRead(BaseModel):
+    """Ce qu'on demande à un loueur de chiffrer. Calculée à chaque lecture."""
+
+    prestation: str
+    date_debut: date | None
+    date_fin: date | None
+    responsable: str | None
+    fournisseur: str
+    contact: str | None
+    rubriques: list[RubriqueDemande]
+    libres: list[LigneLibre]
+    #: Retenues chez ce loueur puis retirées de son catalogue : hors de la demande.
+    retirees: list[ReferenceRetiree]
+    #: Pièces encore à choisir, tous loueurs confondus.
+    a_choisir: int
+    #: Écrans du plan aux dimensions illisibles, donc comptés nulle part.
+    illisibles: int

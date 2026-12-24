@@ -308,6 +308,64 @@ test("associer un modèle du Parc, ignorer un type, filtrer les « à choisir »
   await expect(ligne(autre)).toContainText("1 à choisir");
 });
 
+test("choisir, ouvrir la demande au loueur, la copier et l'imprimer", async ({
+  page,
+  api,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const s = serie();
+  const [angle, te] = [`${s}-C204`, `${s}-C301`];
+  const loueur = await creerLoueur(api);
+  article(loueur.id, `angle ${angle} noir`);
+  const presta = await creerPresta(api);
+  await api.put(`prestations/${presta.id}/plan`, {
+    multipart: {
+      fichier: fichierMvr("p.mvr", [
+        { balise: "Truss", nom: angle, uuid: "A" },
+        { balise: "Truss", nom: angle, uuid: "B", x: 1000 },
+        { balise: "Truss", nom: te, uuid: "C" },
+      ]),
+    },
+  });
+
+  await page.goto(`/prestations/${presta.id}/plan`);
+  const demandes = page.getByRole("navigation", { name: "Demandes de devis" });
+  await demandes.getByRole("link", { name: `Demande à ${loueur.nom}` }).click();
+  const feuille = page.getByRole("article", { name: "Demande de devis" });
+  await expect(feuille.getByRole("row", { name: new RegExp(`2 angle ${angle} noir`) })).toBeVisible();
+  await expect(page.getByText("Demande incomplète : 1 pièce encore à choisir.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Revenir choisir" }).click();
+  await page.locator(`[data-cle$=" ${te}"]`).click();
+  const propositions = page.getByRole("region", { name: "Propositions" });
+  await propositions.getByRole("button", { name: "Ligne libre" }).click();
+  await page.getByLabel("Loueur de la ligne libre").selectOption({ label: loueur.nom });
+  await propositions.getByRole("button", { name: "Prendre" }).click();
+  await expect(page.getByText("Tout est choisi.")).toBeVisible();
+  await demandes.getByRole("link", { name: `Demande à ${loueur.nom}` }).click();
+  await expect(page.getByText(/Demande incomplète/)).toHaveCount(0);
+
+  await page.getByLabel("Lieu").fill("Gymnase");
+  await page.getByRole("button", { name: "Copier le texte" }).click();
+  await expect(page.getByText("Texte copié.")).toBeVisible();
+  const texte = await page.evaluate(() => navigator.clipboard.readText());
+  expect(texte).toContain(`Objet : Demande de devis location : ${presta.nom}, à partir du 31`);
+  expect(texte).toContain("Lieu : Gymnase\n");
+  expect(texte).toContain(`- 2 × angle ${angle} noir\n  https://loueur.example/`);
+  expect(texte).toContain(`- 1 × ${te} (structure)`);
+  expect(texte).not.toContain("@");
+
+  // Sur le papier : la feuille seule, noir sur blanc.
+  await page.emulateMedia({ media: "print" });
+  await expect(feuille).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copier le texte" })).toBeHidden();
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await expect(page.getByLabel("Lieu")).toBeHidden();
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(feuille).toHaveCSS("color", "rgb(0, 0, 0)");
+});
+
 test("un fichier qui n'est pas un plan est refusé avec un message", async ({ page, api }) => {
   const presta = await creerPresta(api);
   await page.goto(`/prestations/${presta.id}/plan`);

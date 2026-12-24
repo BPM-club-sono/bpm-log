@@ -459,6 +459,7 @@ async def _proposer(db: DbSession, vue: _Vue) -> bool:
             declinaison_code=declinaison.code if declinaison else None,
             declinaison_libelle=declinaison.libelle if declinaison else None,
             url=article.url if article else None,
+            rubrique=article.rubrique if article else None,
             confiance=p.confiance if p else None,
             motif=p.motif if p else None,
             retiree=bool(

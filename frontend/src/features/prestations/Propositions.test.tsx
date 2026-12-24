@@ -14,6 +14,7 @@ const reference: ReferencePlan = {
   declinaison_code: null,
   declinaison_libelle: null,
   url: null,
+  rubrique: null,
   confiance: "sur",
   motif: "code",
   retiree: false,

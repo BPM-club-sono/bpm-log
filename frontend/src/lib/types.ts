@@ -208,6 +208,7 @@ export interface ReferencePlan {
   declinaison_code: string | null;
   declinaison_libelle: string | null;
   url: string | null;
+  rubrique: string | null;
   confiance: "sur" | "probable" | null;
   motif: "modele" | "code" | "nom" | "proche" | "equivalent" | null;
   retiree: boolean;
@@ -233,6 +234,31 @@ export interface PlanMvr {
   /** Null au premier import, vide si le nouvel export est identique. */
   ecarts: EcartPlan[] | null;
   catalogue_vide: boolean;
+}
+
+/** La demande de devis à un loueur, calculée à partir des choix du plan. */
+export interface Demande {
+  prestation: string;
+  date_debut: string | null;
+  date_fin: string | null;
+  responsable: string | null;
+  fournisseur: string;
+  contact: string | null;
+  rubriques: {
+    nom: string;
+    articles: {
+      nom: string;
+      declinaison: string | null;
+      code: string | null;
+      url: string | null;
+      quantite: number;
+    }[];
+  }[];
+  libres: { genre: GenreObjetPlan; nom: string; quantite: number }[];
+  retirees: { nom: string; quantite: number }[];
+  a_choisir: number;
+  /** Écrans du plan aux dimensions illisibles, donc comptés nulle part. */
+  illisibles: number;
 }
 
 export interface Emplacement {

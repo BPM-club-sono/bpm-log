@@ -20,6 +20,7 @@ const ref = (extra: Partial<ReferencePlan> = {}): ReferencePlan => ({
   declinaison_code: null,
   declinaison_libelle: null,
   url: null,
+  rubrique: null,
   confiance: "sur",
   motif: "code",
   retiree: false,
@@ -86,7 +87,7 @@ it("bilanPlan additionne par loueur et laisse de côté le son et l'ignoré", ()
     aAjouter: 2,
     loue: 1,
     aChoisir: 3,
-    loueurs: [{ nom: "Impact", n: 3 }],
+    loueurs: [{ id: 1, nom: "Impact", n: 3 }],
   });
 });
 

@@ -73,14 +73,14 @@ export interface BilanPlan {
   aAjouter: number;
   /** Déjà loué dans la prestation. */
   loue: number;
-  loueurs: { nom: string; n: number }[];
+  loueurs: { id: number; nom: string; n: number }[];
   aChoisir: number;
 }
 
 /** Le plan en quelques nombres. Le son et ce qu'on ignore n'y comptent pas. */
 export function bilanPlan(lignes: LignePlan[]): BilanPlan {
   const bilan = { prevu: 0, bpm: 0, aAjouter: 0, loue: 0, aChoisir: 0 };
-  const loueurs = new Map<string, number>();
+  const loueurs = new Map<number, BilanPlan["loueurs"][number]>();
   for (const l of lignes) {
     if (l.genre === "son" || l.ignore) continue;
     bilan.prevu += l.prevu;
@@ -90,11 +90,11 @@ export function bilanPlan(lignes: LignePlan[]): BilanPlan {
     if (l.a_louer === 0) continue;
     if (!l.reference || l.reference.retiree) bilan.aChoisir += l.a_louer;
     else {
-      const nom = l.reference.fournisseur_nom;
-      loueurs.set(nom, (loueurs.get(nom) ?? 0) + l.a_louer);
+      const { fournisseur_id: id, fournisseur_nom: nom } = l.reference;
+      loueurs.set(id, { id, nom, n: (loueurs.get(id)?.n ?? 0) + l.a_louer });
     }
   }
-  return { ...bilan, loueurs: [...loueurs].map(([nom, n]) => ({ nom, n })) };
+  return { ...bilan, loueurs: [...loueurs.values()] };
 }
 
 /** Le type « à choisir » qui suit `cle` dans la liste, en repartant du haut au besoin. */

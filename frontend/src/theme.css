@@ -115,3 +115,17 @@
   --shadow-card: 0 1px 2px rgb(17 22 30 / 0.08);
   --shadow-overlay: 0 12px 32px rgb(17 22 30 / 0.18);
 }
+
+/* La demande de devis s'imprime en noir sur blanc, quel que soit le thème de l'écran. */
+@media print {
+  :root:has(.feuille-demande) {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --fg: #000000;
+    --fg-muted: #333333;
+    --line: #bbbbbb;
+    --line-strong: #000000;
+    --accent-fg: #000000;
+  }
+}
