@@ -9,7 +9,7 @@ Un code ne compte que s'il désigne la pièce : un accessoire qui le cite (houss
 """
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
@@ -159,6 +159,8 @@ class Comparateur:
         self._par_nom: dict[str, list[int]] = defaultdict(list)
         self._par_mot: dict[str, list[int]] = defaultdict(list)
         self._articles: dict[int, Article] = {}
+        #: Marque, nombre de mots qui comptent et nombres du nom.
+        self._noms: dict[int, tuple[str, int, frozenset[str]]] = {}
         for rang, a in enumerate(x for x in articles if not x.retire):
             self._articles[a.id] = a
             self._rang[a.id] = rang
@@ -167,7 +169,9 @@ class Comparateur:
             nu = _sans_marque(nom, marque)
             for variante in {nom, nu, f"{marque} {nu}".strip()}:
                 self._par_nom[variante].append(a.id)
-            for mot in _mots(nom, marque)[0]:
+            mots, nombres = _mots(nom, marque)
+            self._noms[a.id] = (marque, len(mots), nombres)
+            for mot in mots:
                 self._par_mot[mot].append(a.id)
             vivantes = [d for d in a.declinaisons if not d.retiree]
             accessoire = _accessoire(a.nom)
@@ -254,18 +258,26 @@ class Comparateur:
         ]
 
     def _proches(self, nom: str, connus: set[int]) -> list[int]:
-        candidats = {i for mot in _MOT.findall(nom) for i in self._par_mot.get(mot, [])}
+        # Un plan peut avoir des centaines de types, et chacun partager un mot avec tout le
+        # catalogue : on compte les mots communs sans relire le nom d'aucun article.
+        du_plan = set(_MOT.findall(nom)) - _VIDES
+        communs: Counter[int] = Counter()
+        for mot in du_plan:
+            communs.update(self._par_mot.get(mot, ()))
+        en_lettres: set[int] = set()
+        for mot in du_plan:
+            if not mot.isdigit():
+                en_lettres.update(self._par_mot.get(mot, ()))
+        par_marque: dict[str, tuple[int, frozenset[str]]] = {}
         notes = []
-        for article_id in candidats - connus:
-            a = self._articles[article_id]
-            marque = normaliser(a.marque or "")
-            mots, nombres = _mots(nom, marque)
-            autres, autres_nombres = _mots(normaliser(a.nom), marque)
-            communs = mots & autres
+        for article_id in en_lettres - connus:
+            marque, autres, autres_nombres = self._noms[article_id]
+            if marque not in par_marque:
+                mots, nombres = _mots(nom, marque)
+                par_marque[marque] = len(mots), nombres
+            total, nombres = par_marque[marque]
+            note = 2 * communs[article_id] / (total + autres)
             # « Atomic 3000 » n'est pas « Atomic 300 ».
-            if nombres != autres_nombres or all(m.isdigit() for m in communs):
-                continue
-            note = 2 * len(communs) / (len(mots) + len(autres))
-            if note >= _SEUIL_PROCHE:
+            if note >= _SEUIL_PROCHE and nombres == autres_nombres:
                 notes.append((-note, self._rang[article_id], article_id))
         return [article_id for *_, article_id in sorted(notes)[:_MAX_PROCHES]]

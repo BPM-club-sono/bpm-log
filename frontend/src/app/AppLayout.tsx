@@ -9,6 +9,9 @@ import { TabBar } from "@/shared/TabBar";
 export interface OptionsEcran {
   /** Prend la largeur de l'écran sur ordinateur. Sans lui, une colonne de téléphone. */
   large?: boolean;
+  /** Écran de travail : toute la largeur, et la hauteur de la fenêtre, que l'écran partage
+   *  entre des zones qui défilent chacune pour soi. */
+  plein?: boolean;
 }
 
 const position = (): number => window.history.state?.idx ?? 0;
@@ -16,7 +19,12 @@ const position = (): number => window.history.state?.idx ?? 0;
 export function AppLayout() {
   const { pathname, state } = useLocation();
   const type = useNavigationType();
-  const large = useMatches().some((m) => (m.handle as OptionsEcran | undefined)?.large);
+  const options = useMatches().map((m) => m.handle as OptionsEcran | undefined);
+  const largeur = options.some((o) => o?.plein)
+    ? "lg:h-full lg:max-w-[110rem] lg:px-8"
+    : options.some((o) => o?.large)
+      ? "lg:max-w-6xl lg:px-8"
+      : "";
   const zone = useRef<HTMLElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const prec = useRef({ pathname, idx: position() });
@@ -43,7 +51,7 @@ export function AppLayout() {
   return (
     <div className="flex h-full flex-col">
       <main ref={zone} className="flex-1 overflow-y-auto overflow-x-hidden">
-        <div ref={page} className={`mx-auto max-w-md px-4 py-4 ${large ? "lg:max-w-6xl lg:px-8" : ""}`}>
+        <div ref={page} className={`mx-auto max-w-md px-4 py-4 ${largeur}`}>
           <Outlet />
         </div>
       </main>

@@ -81,7 +81,7 @@ test("choisir au clavier, répartir, ajouter à la prestation, réimporter", asy
   await page.getByRole("link", { name: /Plan Vectorworks/ }).click();
   await page
     .locator('input[type="file"]')
-    .setInputFiles(fichierMvr("Halloween.mvr", [...ponts(pont.nom, 4), ...reste]));
+    .setInputFiles(fichierMvr("Soirée.mvr", [...ponts(pont.nom, 4), ...reste]));
 
   const ligne = (nom: string) => page.locator(`[data-cle$=" ${nom}"]`);
   const propositions = page.getByRole("region", { name: "Propositions" });
@@ -188,16 +188,16 @@ test("choisir au clavier, répartir, ajouter à la prestation, réimporter", asy
   // Même quantité de ponts : la répartition tient. Les tés, eux, ont changé.
   const remplacer = page.locator('input[type="file"]');
   await remplacer.setInputFiles(
-    fichierMvr("Halloween v2.mvr", [...ponts(pont.nom, 4), ...reste, ...ponts(angle, 3).slice(2)]),
+    fichierMvr("Soirée v2.mvr", [...ponts(pont.nom, 4), ...reste, ...ponts(angle, 3).slice(2)]),
   );
-  await expect(page.getByText("Halloween v2.mvr")).toBeVisible();
+  await expect(page.getByText("Soirée v2.mvr")).toBeVisible();
   await expect(page.getByRole("region", { name: "Changements du plan" })).toContainText("1 ajouté");
   await expect(ligne(pont.nom)).toContainText("2 BPM");
   await expect(ligne(angle)).toContainText(`3 ${loueur.nom}`);
   await expect(ligne(pont.nom)).not.toContainText("Répartition recalculée");
 
-  await remplacer.setInputFiles(fichierMvr("Halloween v3.mvr", [...ponts(pont.nom, 5), ...reste]));
-  await expect(page.getByText("Halloween v3.mvr")).toBeVisible();
+  await remplacer.setInputFiles(fichierMvr("Soirée v3.mvr", [...ponts(pont.nom, 5), ...reste]));
+  await expect(page.getByText("Soirée v3.mvr")).toBeVisible();
   await expect(ligne(pont.nom)).toContainText("Répartition recalculée");
   await expect(ligne(pont.nom)).toContainText("3 BPM");
   expect(await nbAllocations(api, presta.id)).toBe(2);
@@ -392,7 +392,136 @@ test("les propositions restent à côté de la liste", async ({ page, api }) => 
   await expect(ligne).toBeVisible();
   const [p, l] = [(await propositions.boundingBox())!, (await ligne.boundingBox())!];
   expect(p.x).toBeGreaterThan(l.x + l.width);
-  expect(p.width).toBeGreaterThan(500);
+  expect(p.width).toBeGreaterThan(400);
+});
+
+test.describe("la structure en 3D", () => {
+  /** Un type au milieu de la structure, les autres à ses côtés, tous sans modèle 3D. */
+  async function preparer(api: APIRequestContext) {
+    const presta = await creerPresta(api);
+    const objets: ObjetMvr[] = [
+      { balise: "Truss", nom: "AA-gauche", uuid: "G", x: -600 },
+      ...Array.from({ length: 14 }, (_, i): ObjetMvr => {
+        return { balise: "Truss", nom: `Droite ${i}`, uuid: `D${i}`, x: 600 };
+      }),
+      { balise: "Fixture", nom: "ZZ-milieu", uuid: "M" },
+    ];
+    await api.put(`prestations/${presta.id}/plan`, {
+      multipart: { fichier: fichierMvr("p.mvr", objets) },
+    });
+    return presta;
+  }
+
+  test("la liste montre ses pièces dans la structure, et la structure sa ligne", async ({
+    page,
+    api,
+  }) => {
+    const presta = await preparer(api);
+    await page.goto(`/prestations/${presta.id}/plan`);
+    const structure = page.getByRole("region", { name: "Structure", exact: true });
+    const toile = structure.locator("canvas");
+    const ligne = (nom: string) => page.locator(`[data-cle$=" ${nom}"]`);
+    const propositions = page.getByRole("region", { name: "Propositions" });
+    await expect(toile).toBeVisible();
+
+    await ligne("Droite 0").click();
+    await expect(structure).toContainText("Droite 0 · 1 pièce repérée");
+    await page.mouse.move(0, 0);
+    const avant = await toile.screenshot();
+    await ligne("AA-gauche").click();
+    await expect(structure).toContainText("AA-gauche · 1 pièce repérée");
+    await expect(structure).toContainText("Sans modèle 3D dans le fichier");
+    await page.mouse.move(0, 0);
+    await expect.poll(async () => avant.equals(await toile.screenshot())).toBe(false);
+    await expect(ligne("ZZ-milieu")).not.toBeInViewport();
+
+    // La pièce du milieu, dans la structure : sa ligne s'ouvre et vient à l'écran.
+    await toile.click();
+    await expect(ligne("ZZ-milieu")).toHaveAttribute("aria-current", "true");
+    await expect(ligne("ZZ-milieu")).toBeInViewport({ ratio: 1 });
+    await expect(propositions.getByRole("heading", { name: "ZZ-milieu" })).toBeVisible();
+    // Et le clavier repart de là.
+    await page.keyboard.press("ArrowUp");
+    await expect(ligne("Droite 9")).toBeFocused();
+
+    // Tourner la vue n'est pas choisir ; « Recadrer » la remet en place.
+    await page.mouse.move(0, 0);
+    const cadree = await toile.screenshot();
+    const { x, y, width, height } = (await toile.boundingBox())!;
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width / 2 + 90, y + height / 2 + 30, { steps: 4 });
+    await page.mouse.up();
+    await expect(ligne("Droite 9")).toHaveAttribute("aria-current", "true");
+    await page.mouse.move(0, 0);
+    await expect.poll(async () => cadree.equals(await toile.screenshot())).toBe(false);
+    await structure.getByRole("button", { name: "Recadrer" }).click();
+    await page.mouse.move(0, 0);
+    await expect.poll(async () => cadree.equals(await toile.screenshot())).toBe(true);
+  });
+
+  test("sans WebGL, une phrase et le reste de l'écran", async ({ page, api }) => {
+    const presta = await preparer(api);
+    const charges: string[] = [];
+    page.on("request", (r) => {
+      if (/moteur3d|plan\/scene/.test(r.url())) charges.push(r.url());
+    });
+    await page.addInitScript(() => {
+      const origine = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string) {
+        return type.startsWith("webgl") ? null : origine.call(this, type as "2d");
+      } as typeof origine;
+    });
+    await page.goto(`/prestations/${presta.id}/plan`);
+    await expect(page.getByText("Ce navigateur n'affiche pas la 3D")).toBeVisible();
+    await page.locator('[data-cle$=" Droite 0"]').click();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator('[data-cle$=" Droite 1"]')).toBeFocused();
+    await expect(page.locator("canvas")).toHaveCount(0);
+    expect(charges).toEqual([]);
+  });
+
+  test("un chargement raté se dit et se relance", async ({ page, api }) => {
+    const presta = await preparer(api);
+    await page.route("**/plan/scene", (route) => route.abort());
+    await page.goto(`/prestations/${presta.id}/plan`);
+    await expect(page.getByText("La structure n'a pas pu se charger.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Propositions" })).toBeVisible();
+    await page.unroute("**/plan/scene");
+    await page.getByRole("button", { name: "Réessayer" }).click();
+    await expect(page.locator("canvas")).toBeVisible();
+  });
+
+  test("ni la 3D ni ses données n'entrent dans les caches hors ligne", async ({ page, api }) => {
+    const presta = await preparer(api);
+    const moteurs: string[] = [];
+    page.on("request", (r) => {
+      if (/moteur3d-.*\.js/.test(r.url())) moteurs.push(r.url());
+    });
+    await page.goto(`/prestations/${presta.id}/plan`);
+    // Une fois que le service worker tient la page, tout passe par lui.
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await expect(page.locator("canvas")).toBeVisible();
+    expect(moteurs.length).toBeGreaterThan(0);
+
+    const caches_ = await page.evaluate(async () => {
+      const lus = [];
+      for (const nom of await caches.keys()) {
+        for (const requete of await (await caches.open(nom)).keys()) {
+          const js = new URL(requete.url).pathname.endsWith(".js");
+          const texte = js ? await (await caches.match(requete))!.text() : "";
+          lus.push({ url: requete.url, three: texte.includes("WebGLRenderer") });
+        }
+      }
+      return lus;
+    });
+    const urls = caches_.map((c) => c.url);
+    expect(urls.filter((u) => u.includes("PlanPage"))).toHaveLength(1);
+    expect(urls.filter((u) => u.endsWith(`/prestations/${presta.id}/plan`))).toHaveLength(1);
+    expect(urls.filter((u) => u.includes("/plan/scene"))).toEqual([]);
+    expect(caches_.filter((c) => c.three || c.url.includes("moteur3d"))).toEqual([]);
+  });
 });
 
 test("hors ligne, l'écran le dit au lieu d'échouer", async ({ page, api, context }) => {
@@ -414,7 +543,7 @@ test.describe("sur téléphone", () => {
     const presta = await creerPresta(api);
     const appelsPlan: string[] = [];
     page.on("request", (r) => {
-      if (/\/api\/prestations\/\d+\/plan/.test(r.url())) appelsPlan.push(r.url());
+      if (/\/api\/prestations\/\d+\/plan|moteur3d/.test(r.url())) appelsPlan.push(r.url());
     });
 
     await page.goto(`/prestations/${presta.id}`);

@@ -5,9 +5,11 @@ la file de synchronisation.
 """
 
 import asyncio
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import delete, func, insert, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -34,8 +36,8 @@ from app.schemas.plan import (
     RepartitionIn,
 )
 from app.security.rbac import RequireStaff
-from app.services import demande, plan_mvr
-from app.services.erreurs import introuvable, modele_or_404
+from app.services import demande, plan_mvr, scene3d
+from app.services.erreurs import introuvable, invalide, modele_or_404
 from app.services.mvr import MvrInvalide, lire_mvr
 from app.services.prestation_statut import recalculer_statut
 
@@ -43,6 +45,16 @@ router = APIRouter(prefix="/prestations/{presta_id}/plan", tags=["plans"])
 
 #: Un peu sous le `client_max_body_size 20m` de nginx, qui compte aussi l'enveloppe.
 MAX_OCTETS = 20_000_000
+SANS_PLAN = "Cette prestation n'a pas de plan."
+FICHIER_PERDU = "Le fichier du plan a disparu : dépose-le à nouveau."
+
+#: Lire un plan peut prendre 200 Mo et quelques secondes : un seul à la fois, dépôts et
+#: scènes confondus, même si le navigateur n'attend plus la réponse.
+_lecteur = ThreadPoolExecutor(max_workers=1, thread_name_prefix="plan")
+
+
+async def _lire_seul[T](lire: Callable[[], T]) -> T:
+    return await asyncio.get_running_loop().run_in_executor(_lecteur, lire)
 
 
 async def _presta_or_404(db: DbSession, presta_id: int, *, verrou: bool = False) -> Prestation:
@@ -64,9 +76,7 @@ async def _plan(db: DbSession, presta_id: int) -> PlanMvr | None:
 async def _plan_or_404(db: DbSession, presta_id: int) -> PlanMvr:
     plan = await _plan(db, presta_id)
     if plan is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Cette prestation n'a pas de plan."
-        )
+        raise introuvable(SANS_PLAN)
     return plan
 
 
@@ -90,8 +100,10 @@ async def deposer_plan(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail="Plan trop volumineux (max 20 Mo).",
         )
+    # Rien d'écrit encore : rend la connexion à la base pendant la lecture.
+    await db.commit()
     try:
-        lu = await asyncio.to_thread(lire_mvr, contenu)
+        lu = await _lire_seul(lambda: lire_mvr(contenu))
     except MvrInvalide as err:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(err)
@@ -169,11 +181,62 @@ async def telecharger_plan(presta_id: int, _user: CurrentUser, db: DbSession) ->
     plan = await _plan_or_404(db, presta_id)
     chemin = Path(settings.plans_dir) / plan.chemin
     if not chemin.is_file():
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Le fichier du plan a disparu : dépose-le à nouveau.",
-        )
+        raise introuvable(FICHIER_PERDU)
     return FileResponse(chemin, media_type="application/zip", filename=plan.nom_fichier)
+
+
+#: La dernière scène construite et le fichier dont elle vient. Un dépôt crée toujours un
+#: nouveau fichier : celle-ci ne se périme pas. Seul `_lecteur` y touche.
+_derniere_scene: tuple[str, bytes] = ("", b"")
+
+
+def _construire_scene(chemin: str, objets: list) -> bytes:
+    global _derniere_scene
+    fichier = Path(settings.plans_dir) / chemin
+    fichier.stat()  # disparu : on le dit, même si sa scène est encore là
+    if _derniere_scene[0] != chemin:
+        _derniere_scene = ("", b"")  # pas deux scènes en mémoire
+        _derniere_scene = (chemin, scene3d.construire(fichier.read_bytes(), objets))
+    return _derniere_scene[1]
+
+
+async def _scene(db: DbSession, presta_id: int) -> bytes:
+    # Une seule requête : un dépôt simultané ne peut pas mêler deux plans.
+    lignes = (
+        await db.execute(
+            select(
+                PlanMvr.chemin,
+                ObjetPlan.uuid,
+                ObjetPlan.genre,
+                ObjetPlan.nom,
+                ObjetPlan.quantite,
+            )
+            .outerjoin(ObjetPlan, ObjetPlan.plan_id == PlanMvr.id)
+            .where(PlanMvr.presta_id == presta_id)
+        )
+    ).all()
+    # Rend la connexion à la base pendant le calcul.
+    await db.commit()
+    if not lignes:
+        raise introuvable(SANS_PLAN)
+    objets = [ligne for ligne in lignes if ligne.uuid is not None]
+    return await _lire_seul(lambda: _construire_scene(lignes[0].chemin, objets))
+
+
+@router.get("/scene", response_class=Response)
+async def lire_scene(presta_id: int, _user: CurrentUser, db: DbSession) -> Response:
+    """La structure du plan en 3D : un glTF binaire, un nœud par objet du plan."""
+    try:
+        try:
+            glb = await _scene(db, presta_id)
+        except FileNotFoundError:
+            # Un dépôt vient peut-être de remplacer le fichier : on relit le plan une fois.
+            glb = await _scene(db, presta_id)
+    except FileNotFoundError as err:
+        raise introuvable(FICHIER_PERDU) from err
+    except MvrInvalide as err:
+        raise invalide(str(err)) from err
+    return Response(glb, media_type="model/gltf-binary")
 
 
 async def _verifier_reference(db: DbSession, ref: ReferenceIn) -> None:

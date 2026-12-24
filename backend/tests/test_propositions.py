@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.services import propositions
 from app.services.propositions import (
     Article,
     Comparateur,
@@ -161,3 +162,14 @@ def test_la_declinaison_passe_avant_le_nom():
     nomme = _article(1, "Poutre M29S longueur 1 m noire")
     fiche = _article(2, "Poutres M29S alu", declinaisons=(Declinaison(20, "M29S-L100", "1 m"),))
     assert [p[0] for p in _lu([nomme, fiche], "M29S-L100")] == [2, 1]
+
+
+def test_un_mot_courant_ne_fait_pas_relire_tout_le_catalogue(monkeypatch):
+    comparateur = Comparateur(
+        _article(i, f"Projecteur led n{i}", marque="Marque") for i in range(500)
+    )
+    lus = []
+    vrai = propositions._mots
+    monkeypatch.setattr(propositions, "_mots", lambda *a: lus.append(a) or vrai(*a))
+    assert [p.article_id for p in comparateur.proposer("Projecteur led n7 lyre")] == [7]
+    assert len(lus) == 1

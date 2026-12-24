@@ -66,7 +66,7 @@ async def test_les_types_d_une_meme_reference_s_additionnent_par_rubrique(api_im
         )
 
     demande = await _demande(api_import, plan, f)
-    assert (demande["prestation"], demande["fournisseur"]) == ("Halloween", f.nom)
+    assert (demande["prestation"], demande["fournisseur"]) == ("Soirée", f.nom)
     assert (demande["date_debut"], demande["date_fin"]) == ("2033-11-01", None)
     assert (demande["responsable"], demande["contact"]) == (None, "Camille Exemple")
     assert [r["nom"] for r in demande["rubriques"]] == ["Structure › Poutres", SANS_RUBRIQUE]

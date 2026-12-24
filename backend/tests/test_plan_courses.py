@@ -30,7 +30,8 @@ from app.services.unites_modele import verrouiller
 class Banc:
     """Une prestation, un modèle à deux unités, et l'API avec une session par requête.
 
-    Une requête portant l'en-tête `x-pause` s'arrête juste avant son premier commit.
+    Une requête portant l'en-tête `x-pause` s'arrête juste avant son premier commit
+    qui écrit : un autre ne fait que rendre la connexion.
     """
 
     def __init__(self) -> None:
@@ -45,8 +46,10 @@ class Banc:
                 commit = db.commit
 
                 async def commit_retenu():
-                    self.au_commit.set()
-                    await self.reprendre.wait()
+                    ecrit = "SELECT pg_current_xact_id_if_assigned() IS NOT NULL"
+                    if await db.scalar(text(ecrit)):
+                        self.au_commit.set()
+                        await self.reprendre.wait()
                     await commit()
 
                 db.commit = commit_retenu

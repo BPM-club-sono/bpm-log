@@ -126,6 +126,7 @@ function lazyRoute(element: React.ReactNode) {
 
 /** Écran qui profite de la place d'un ordinateur. */
 const LARGE: OptionsEcran = { large: true };
+const PLEIN: OptionsEcran = { plein: true };
 
 const router = createBrowserRouter([
   { path: "/login", element: lazyRoute(<LoginPage />) },
@@ -153,7 +154,7 @@ const router = createBrowserRouter([
           { path: "/prestations/:id", element: lazyRoute(<PrestationDetailPage />) },
           { path: "/prestations/:id/ajouter", element: lazyRoute(<AjoutPage />) },
           { path: "/prestations/:id/modifier", element: lazyRoute(<PrestaEditPage />) },
-          { path: "/prestations/:id/plan", element: lazyRoute(<PlanPage />), handle: LARGE },
+          { path: "/prestations/:id/plan", element: lazyRoute(<PlanPage />), handle: PLEIN },
           {
             path: "/prestations/:id/plan/demande/:fournisseurId",
             element: lazyRoute(<DemandePage />),

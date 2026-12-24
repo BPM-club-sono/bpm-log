@@ -25,11 +25,12 @@ from app.models.enums import (
     StatutPrestation,
     TypePrestation,
 )
+from app.routers import plans
 from app.services.plan_mvr import ecrire_fichier
 
 
 async def _presta(db, **kw) -> Prestation:
-    p = Prestation(nom="Halloween", type=TypePrestation.INTERNE, **kw)
+    p = Prestation(nom="Soirée", type=TypePrestation.INTERNE, **kw)
     db.add(p)
     await db.flush()
     return p
@@ -332,3 +333,69 @@ def test_ecriture_interrompue_ne_laisse_rien(monkeypatch):
     with pytest.raises(OSError):
         ecrire_fichier(b"x")
     assert set(Path(settings.plans_dir).iterdir()) == avant
+
+
+async def test_scene_3d_du_plan(db_session, api_import):
+    p = await _presta(db_session)
+    nom = _nom("Pont")
+    assert (await api_import.get(f"prestations/{p.id}/plan/scene")).status_code == 404
+    await _deposer(api_import, p, mvr(*_ponts(nom, 2)))
+    r = await api_import.get(f"prestations/{p.id}/plan/scene")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "model/gltf-binary"
+    assert r.content.startswith(b"glTF")
+    assert r.content.count(nom.encode()) == 2
+
+    # Fichier perdu : la scène manque, le plan reste.
+    for chemin in Path(settings.plans_dir).iterdir():
+        chemin.unlink()
+    r = await api_import.get(f"prestations/{p.id}/plan/scene")
+    assert (r.status_code, "dépose-le à nouveau" in r.json()["detail"]) == (404, True)
+    assert len((await api_import.get(f"prestations/{p.id}/plan")).json()["lignes"]) == 1
+
+
+async def test_scene_calculee_une_fois_par_fichier_et_hors_transaction(
+    db_session, api_import, monkeypatch
+):
+    p = await _presta(db_session)
+    calculs = []
+    vraie = plans.scene3d.construire
+
+    def construire(contenu, objets):
+        calculs.append(db_session.in_transaction())
+        return vraie(contenu, objets)
+
+    monkeypatch.setattr(plans.scene3d, "construire", construire)
+    url = f"prestations/{p.id}/plan/scene"
+    await _deposer(api_import, p, mvr(*_ponts("Avant", 1)))
+    assert (await api_import.get(url)).content == (await api_import.get(url)).content
+    assert calculs == [False]
+    await _deposer(api_import, p, mvr(*_ponts("Apres", 1)))
+    assert b"Apres" in (await api_import.get(url)).content
+    assert calculs == [False, False]
+
+
+async def test_scene_relue_une_fois_si_un_depot_remplace_le_fichier(
+    db_session, api_import, monkeypatch
+):
+    p = await _presta(db_session)
+    await _deposer(api_import, p, mvr(*_ponts("Avant", 1)))
+    essais = []
+    vraie = plans._construire_scene
+
+    def remplacee(chemin, objets):
+        essais.append(chemin)
+        if len(essais) == 1:
+            raise FileNotFoundError
+        return vraie(chemin, objets)
+
+    monkeypatch.setattr(plans, "_construire_scene", remplacee)
+    assert (await api_import.get(f"prestations/{p.id}/plan/scene")).status_code == 200
+    assert len(essais) == 2
+
+
+async def test_scene_d_un_plan_vide(db_session, api_import):
+    p = await _presta(db_session)
+    await _deposer(api_import, p, mvr())
+    r = await api_import.get(f"prestations/{p.id}/plan/scene")
+    assert (r.status_code, r.content[:4]) == (200, b"glTF")

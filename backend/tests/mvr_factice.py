@@ -58,3 +58,54 @@ def emballer(fichiers: dict[str, bytes]) -> bytes:
         for nom, contenu in fichiers.items():
             z.writestr(nom, contenu)
     return tampon.getvalue()
+
+
+#: Un triangle par défaut : coins (m) en glTF, donc Y vers le haut.
+TRIANGLE = ((0, 0, 0), (1, 0, 0), (0, 2, 0))
+
+
+def glb_plein(
+    sommets: tuple[tuple[float, float, float], ...] = TRIANGLE,
+    indices: tuple[int, ...] = (0, 1, 2),
+    noeuds: list[dict] | None = None,
+    **extra: object,
+) -> bytes:
+    """glTF binaire complet, géométrie comprise. `extra` remplace des clés du JSON."""
+    positions = b"".join(struct.pack("<3f", *s) for s in sommets)
+    numeros = struct.pack(f"<{len(indices)}H", *indices)
+    numeros += b"\0" * (-len(numeros) % 4)
+    gltf = {
+        "asset": {"version": "2.0"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": noeuds or [{"mesh": 0}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+        "accessors": [
+            {
+                "bufferView": 0,
+                "componentType": 5126,
+                "type": "VEC3",
+                "count": len(sommets),
+                "min": [min(s[k] for s in sommets) for k in range(3)],
+                "max": [max(s[k] for s in sommets) for k in range(3)],
+            },
+            {
+                "bufferView": 1,
+                "componentType": 5123,
+                "type": "SCALAR",
+                "count": len(indices),
+            },
+        ],
+        "bufferViews": [
+            {"buffer": 0, "byteLength": len(positions)},
+            {"buffer": 0, "byteOffset": len(positions), "byteLength": len(numeros)},
+        ],
+        "buffers": [{"byteLength": len(positions) + len(numeros)}],
+        **extra,
+    }
+    brut = json.dumps(gltf).encode()
+    brut += b" " * (-len(brut) % 4)
+    blocs = struct.pack("<I4s", len(brut), b"JSON") + brut
+    donnees = positions + numeros
+    blocs += struct.pack("<I4s", len(donnees), b"BIN\0") + donnees
+    return struct.pack("<4sII", b"glTF", 2, 12 + len(blocs)) + blocs

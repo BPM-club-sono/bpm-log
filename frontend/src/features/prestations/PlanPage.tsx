@@ -34,6 +34,8 @@ import {
 } from "./planMvr";
 import { Propositions, type Actions } from "./Propositions";
 import { SelectionPlanProvider, useSelectionPlan } from "./selectionPlan";
+import { StructurePlan } from "./structure/StructurePlan";
+import { useStructure } from "./structure/useStructure";
 import { usePrestation } from "./usePrestation";
 
 const message = (err: unknown) =>
@@ -179,7 +181,7 @@ function Plan({ detail }: { detail: PrestationDetail }) {
   const alerte = (echec ?? (!enLigne && "Il faut du réseau pour le plan.")) || null;
 
   return (
-    <div className="space-y-3">
+    <div className="flex h-full flex-col gap-3">
       <Entete
         retour={retour(id, detail)}
         titre={TITRE}
@@ -211,9 +213,11 @@ function Plan({ detail }: { detail: PrestationDetail }) {
           <p className="text-sm text-fg-muted">Cette prestation n'a pas de plan.</p>
         ))}
       {plan && (
-        <div className="space-y-3">
-          <Bilan plan={plan} />
-          {gere && <Demandes presta={id} plan={plan} />}
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Bilan plan={plan} />
+            {gere && <Demandes presta={id} plan={plan} />}
+          </div>
           {gere && terminee && (
             <p className="text-sm text-fg-muted">
               Prestation clôturée : rouvre-la pour ajouter du matériel.
@@ -226,22 +230,32 @@ function Plan({ detail }: { detail: PrestationDetail }) {
           )}
           <Ecarts ecarts={plan.ecarts} />
           <SelectionPlanProvider lignes={plan.lignes}>
-            <Choix plan={plan} envoyer={gere ? envoyer : undefined} />
+            <Choix
+              presta={id}
+              plan={plan}
+              enLigne={enLigne}
+              envoyer={gere ? envoyer : undefined}
+            />
           </SelectionPlanProvider>
-        </div>
+        </>
       )}
     </div>
   );
 }
 
-/** L'écran de choix : les types à gauche, les propositions du type sélectionné à droite.
+/** L'écran de choix : les types et la structure à gauche, les propositions du type sélectionné
+ *  à droite. Chaque zone défile pour soi : la structure reste sous les yeux.
  *  Clavier : ↑ ↓ changent de type, ← → de proposition, Entrée la retient et passe au
  *  prochain « à choisir ». */
 function Choix({
+  presta,
   plan,
+  enLigne,
   envoyer,
 }: {
+  presta: number;
   plan: PlanMvr;
+  enLigne: boolean;
   envoyer?: (chemin: string, body: object, optimiste?: LignePlan) => void;
 }) {
   const { lignes, courante, selectionner } = useSelectionPlan();
@@ -250,6 +264,7 @@ function Choix({
   const liste = useRef<HTMLDivElement>(null);
   const panneau = useRef<HTMLDivElement>(null);
   const ecran = useRef<HTMLDivElement>(null);
+  const structure = useStructure(presta, plan.importe_le, enLigne);
   const [marque, setMarque] = useState<{ ligne: string; reference: string } | null>(null);
 
   const cle = courante && cleLigne(courante);
@@ -270,12 +285,38 @@ function Choix({
     courante?.reference && !courante.reference.retiree ? cleReference(courante.reference) : null;
   const surlignee = designee ?? retenue;
 
+  const noeud = (c: string) =>
+    [...(liste.current?.querySelectorAll<HTMLElement>("[data-cle]") ?? [])].find(
+      (n) => n.dataset.cle === c,
+    );
   const aller = (suivante: string) => {
     selectionner(suivante);
-    [...(liste.current?.querySelectorAll<HTMLElement>("[data-cle]") ?? [])]
-      .find((n) => n.dataset.cle === suivante)
-      ?.focus();
+    noeud(suivante)?.focus();
   };
+  /** Une pièce choisie dans la structure : sa ligne vient à l'écran, filtre compris. */
+  const [montrer, setMontrer] = useState<string | null>(null);
+  const choisirDansLaVue = useCallback(
+    (choisie: string) => {
+      selectionner(choisie);
+      setMontrer(choisie);
+    },
+    [selectionner],
+  );
+  useEffect(() => {
+    if (montrer === null) return;
+    noeud(montrer)?.scrollIntoView({ block: "nearest" });
+    setMontrer(null);
+  }, [montrer]);
+  // La ligne ouverte d'office se montre aussi, mais sans faire défiler la page.
+  useEffect(() => {
+    const [cadre, ligne] = [
+      liste.current,
+      liste.current?.querySelector("[data-cle][aria-current]"),
+    ];
+    if (!cadre || !ligne) return;
+    const [c, l] = [cadre.getBoundingClientRect(), ligne.getBoundingClientRect()];
+    if (l.bottom > c.bottom) cadre.scrollTop += (l.top + l.bottom - c.top - c.bottom) / 2;
+  }, []);
   useFocusGarde(ecran, panneau, liste);
 
   const actions: Actions | undefined =
@@ -364,13 +405,11 @@ function Choix({
   const voir = (choisir: boolean) =>
     setParams(choisir ? { voir: "choisir" } : {}, { replace: true });
 
+  const disposition = structure.etat === "absente" || !courante ? "sans" : "structure";
+
   return (
-    <div
-      ref={ecran}
-      className="grid grid-cols-[minmax(0,25rem)_minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]"
-    >
-      {/* La vue de la structure se placera dans cette colonne ; elle lit `useSelectionPlan`. */}
-      <div ref={liste} className="space-y-4">
+    <div ref={ecran} className={`grid gap-x-6 gap-y-3 ${GRILLES[disposition]}`}>
+      <div className="flex min-h-0 flex-col gap-2 [grid-area:liste]">
         <div className="space-y-1">
           <Puces label="Pièces affichées" toutVoir>
             <Puce active={!seulementAChoisir} onClick={() => voir(false)}>
@@ -401,7 +440,10 @@ function Choix({
             Tout est choisi.
           </p>
         )}
-        <ListePlan lignes={visibles} />
+        <div ref={liste} className="min-h-0 flex-1 space-y-4 overflow-y-auto">
+          <ListePlan lignes={visibles} />
+          <Notes plan={plan} />
+        </div>
         {/* Les flèches gauche et droite ne déplacent pas le focus : on le dit. */}
         <p aria-live="polite" className="sr-only">
           {designee &&
@@ -410,15 +452,24 @@ function Choix({
               courante,
             )}
         </p>
-        <Notes plan={plan} />
       </div>
+      {courante && (
+        <div className="min-h-0 [grid-area:structure]">
+          <StructurePlan
+            structure={structure}
+            lignes={lignes}
+            courante={courante}
+            onChoisir={choisirDansLaVue}
+          />
+        </div>
+      )}
       {courante && (
         <div
           key={cle}
           ref={panneau}
           role="region"
           aria-label="Propositions"
-          className="sticky top-4 max-h-[calc(100dvh-6rem)] overflow-y-auto p-1"
+          className="min-h-0 overflow-y-auto p-1 [grid-area:propositions]"
         >
           <Propositions
             ligne={courante}
@@ -433,6 +484,16 @@ function Choix({
     </div>
   );
 }
+
+/** L'écran remplit la fenêtre, sans jamais descendre sous une hauteur où l'on travaille :
+ *  en dessous, c'est la page qui défile. */
+const GRILLES = {
+  // Trois colonnes s'il y a la place ; sinon la structure au-dessus des propositions, et la
+  // liste garde sa hauteur.
+  structure:
+    "flex-1 min-h-[36rem] grid-cols-[19rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_minmax(0,1fr)] [grid-template-areas:'liste_structure'_'liste_propositions'] xl:min-h-[30rem] xl:grid-cols-[19rem_minmax(0,1fr)_minmax(0,26rem)] xl:grid-rows-[minmax(0,1fr)] xl:[grid-template-areas:'liste_structure_propositions']",
+  sans: "flex-1 min-h-[30rem] grid-cols-[minmax(0,25rem)_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] [grid-template-areas:'structure_structure'_'liste_propositions'] xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]",
+};
 
 /** Une action du panneau peut faire disparaître le bouton qu'on vient d'utiliser : le focus
  *  revient à lui s'il existe encore, sinon à la ligne courante, jamais en haut de la page. */
