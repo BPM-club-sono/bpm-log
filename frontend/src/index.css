@@ -297,12 +297,12 @@ body:has(.bandeau) .zone-toasts {
   }
 
   /* N'imprime que la feuille d'étiquettes. */
-  body * {
+  body:has(.label-sheet) * {
     visibility: hidden;
   }
 
-  .label-sheet,
-  .label-sheet * {
+  body:has(.label-sheet) .label-sheet,
+  body:has(.label-sheet) .label-sheet * {
     visibility: visible;
   }
 
@@ -327,4 +327,51 @@ body:has(.bandeau) .zone-toasts {
   .label-cell[data-selected="false"] {
     display: none !important;
   }
+}
+
+/* La demande de devis, seule sur ses pages A4 : tout ce qui ne mène pas à la feuille
+   disparaît, et ce qui l'enveloppe cesse de défiler, sinon une seule page sortirait. */
+@media print {
+  @page demande {
+    size: A4;
+    margin: 16mm 15mm 18mm;
+
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      font-size: 9pt;
+    }
+  }
+
+  body:has(.feuille-demande)
+    *:not(:has(.feuille-demande), .feuille-demande, .feuille-demande *) {
+    display: none !important;
+  }
+
+  html:has(.feuille-demande),
+  :has(.feuille-demande) {
+    display: block !important;
+    height: auto !important;
+    max-width: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .feuille-demande {
+    page: demande;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+}
+
+.feuille-demande .lien-fiche {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  color: var(--accent-fg);
+  text-decoration: underline;
 }

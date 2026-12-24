@@ -12,7 +12,9 @@ Comment l'app est rangée, pourquoi, et comment ça a été vérifié (décembre
 | **Parc** | Liste, recherche, filtres, ajout ; et derrière **Gérer** : Étiquettes, Rangement, Lieux, Modèles, Catégories et champs, Connecteurs, Fournisseurs |
 | **Pannes** | Déclarer, ouvertes, sans responsable, par avancement |
 
-Les URL n'ont pas changé ; `/gestion`, `/prestations/nouvelle`, `/prestations/:id/ajouter` et `/prestations/:id/modifier` sont nouvelles. `shared/onglets.ts` dit à quel onglet appartient chaque écran.
+Les URL n'ont pas changé ; `/gestion`, `/prestations/nouvelle`, `/prestations/:id/ajouter`, `/prestations/:id/modifier`, `/prestations/:id/plan` et `/fournisseurs/:id/catalogue` sont nouvelles. `shared/onglets.ts` dit à quel onglet appartient chaque écran.
+
+`/prestations/:id/plan` (plan Vectorworks) est réservé aux ordinateurs (1024 px et plus) : sur téléphone, la prestation n'y mène pas, et l'adresse dit de l'ouvrir sur un ordinateur.
 
 ## Les règles suivies
 

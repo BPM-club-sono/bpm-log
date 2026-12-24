@@ -9,7 +9,7 @@ import { useToast } from "@/shared/Toast";
 const inputCls =
   "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base focus:border-accent-fg";
 
-/** Création ou édition des infos d'un modèle (nom, marque, catégorie). */
+/** Création ou édition des infos d'un modèle (nom, marque, catégorie, description). */
 export function ModeleForm({
   initial,
   categories,
@@ -26,6 +26,7 @@ export function ModeleForm({
   const [nomCourt, setNomCourt] = useState(initial?.nom_court ?? "");
   const [marque, setMarque] = useState(initial?.marque ?? "");
   const [categorieId, setCategorieId] = useState<number | "">(initial?.categorie_id ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -42,6 +43,7 @@ export function ModeleForm({
         nom_court: nomCourt.trim() || null,
         marque: marque.trim() || null,
         categorie_id: categorieId === "" ? null : categorieId,
+        description: description.trim() || null,
       };
       const m = initial
         ? await api<Modele>(`/modeles/${initial.id}`, { method: "PATCH", body })
@@ -99,6 +101,17 @@ export function ModeleForm({
             S'applique aux {initial.nb_unites} unités de ce modèle.
           </span>
         )}
+      </label>
+      <label className="block space-y-1">
+        <span className="text-xs font-medium text-fg-muted">
+          Description <span className="font-normal">(facultatif)</span>
+        </span>
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          rows={4}
+          className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-base focus:border-accent-fg"
+        />
       </label>
       {err && <p className="text-sm text-danger-fg">{err}</p>}
       <div className="flex gap-2">

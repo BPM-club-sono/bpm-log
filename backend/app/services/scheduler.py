@@ -11,9 +11,11 @@ import logging
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import select
 
+from app.config import settings
 from app.database import async_session_factory
 from app.models import AllocationPresta, Prestation
 from app.models.enums import StatutAllocation, StatutPrestation
+from app.services.catalogue import maj as catalogue
 from app.services.push import notify_membre
 
 logger = logging.getLogger("bpm.scheduler")
@@ -87,12 +89,17 @@ def start_scheduler() -> None:
         replace_existing=True,
         max_instances=1,
     )
+    if settings.catalogue_sync:
+        _scheduler.add_job(
+            catalogue.nuit, trigger="cron", hour=3, id="catalogue", replace_existing=True
+        )
     _scheduler.start()
     logger.info("Planificateur démarré (presta_overdue toutes les heures).")
 
 
 def shutdown_scheduler() -> None:
     global _scheduler
+    catalogue.arreter()
     if _scheduler is not None:
         _scheduler.shutdown(wait=False)
         _scheduler = None

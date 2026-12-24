@@ -35,6 +35,7 @@ import { Entete } from "@/shared/Entete";
 import { Feuille } from "@/shared/Feuille";
 import { Squelette } from "@/shared/Squelette";
 import { Field } from "@/shared/Field";
+import { ProduitEnLigne } from "@/features/fournisseurs/ProduitEnLigne";
 import { QuantiteBlock } from "./QuantiteBlock";
 import { CaseOption, QuantiteFields } from "./QuantiteFields";
 
@@ -218,6 +219,8 @@ export function EquipmentDetailPage() {
           )}
         </dl>
       </div>
+
+      {eq.modele_id && <ProduitEnLigne key={eq.modele_id} modeleId={eq.modele_id} />}
 
       {eq.quantite && <QuantiteBlock equipmentId={equipmentId} quantite={eq.quantite} />}
 

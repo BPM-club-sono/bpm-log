@@ -35,6 +35,13 @@ class Settings(BaseSettings):
     # Stockage photos
     photos_dir: str = "/var/bpm/photos"
 
+    # Plans Vectorworks (MVR). Jamais servis en statique, contrairement aux photos.
+    plans_dir: str = "/var/bpm/plans"
+
+    # Recopie du catalogue en ligne des fournisseurs. Éteinte par défaut : il faut leur
+    # accord écrit (les mentions légales d'Impact interdisent la réutilisation).
+    catalogue_sync: bool = False
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def split_cors(cls, value: str | list[str]) -> list[str]:

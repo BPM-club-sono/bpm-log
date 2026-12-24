@@ -118,6 +118,7 @@ export interface Modele {
   categorie_nom?: string | null;
   categorie_chemin?: string | null;
   nb_unites?: number;
+  description?: string | null;
 }
 
 /** Réponse de la création en série (Parc ou prestation). */
@@ -146,6 +147,118 @@ export interface ModeleDispo {
   retirables_libres: number;
   /** Toutes les allocations retirables (reçues/sorties ou en flight : `force`). */
   retirables: number;
+}
+
+export type GenreObjetPlan =
+  | "pont"
+  | "projecteur"
+  | "ecran"
+  | "praticable"
+  | "son"
+  | "decor"
+  | "autre";
+
+/** Un type d'objet d'un plan Vectorworks, face au Parc et à la prestation. */
+export interface LignePlan {
+  genre: GenreObjetPlan;
+  nom: string;
+  objets: number;
+  /** Unités à prévoir : comme `objets`, sauf un écran, compté en dalles. */
+  prevu: number;
+  /** Écrans aux dimensions illisibles, absents de `prevu`. */
+  illisibles: number;
+  ignore: boolean;
+  /** Modèle choisi (ou type ignoré) à la main, et non proposé par une règle. */
+  memorise: boolean;
+  modele_id: number | null;
+  modele_nom: string | null;
+  /** Répartition : `bpm` (= `deja` + `a_ajouter`), `loue` déjà dans la prestation et
+   *  `a_louer` font `prevu`. */
+  bpm: number;
+  /** Le plus que BPM puisse fournir. */
+  bpm_max: number;
+  /** Unités du modèle que BPM possède, libres ou non. */
+  bpm_parc: number;
+  deja: number;
+  /** Unités BPM libres que l'ajout prendra. */
+  a_ajouter: number;
+  loue: number;
+  a_louer: number;
+  /** Unités de la prestation au-delà de ce que le plan demande. */
+  en_trop: number;
+  loueurs: string[];
+  repartition_manuelle: boolean;
+  /** Un nouvel export a changé la quantité : le choix à la main est annulé. */
+  repartition_perimee: boolean;
+  /** Référence retenue : choisie à la main, sinon la première « sûre ». */
+  reference: ReferencePlan | null;
+  reference_choisie: boolean;
+  propositions: ReferencePlan[];
+  a_choisir: boolean;
+}
+
+/** Une référence chez un loueur ; `article_id` nul = ligne libre, sous le nom du plan. */
+export interface ReferencePlan {
+  fournisseur_id: number;
+  fournisseur_nom: string;
+  article_id: number | null;
+  article_nom: string | null;
+  marque: string | null;
+  declinaison_id: number | null;
+  declinaison_code: string | null;
+  declinaison_libelle: string | null;
+  url: string | null;
+  rubrique: string | null;
+  confiance: "sur" | "probable" | null;
+  motif: "modele" | "code" | "nom" | "proche" | "equivalent" | null;
+  retiree: boolean;
+}
+
+/** Ce que le dernier export change pour un type d'objet. */
+export interface EcartPlan {
+  genre: GenreObjetPlan;
+  nom: string;
+  ajoutes: number;
+  retires: number;
+  deplaces: number;
+}
+
+export interface PlanMvr {
+  nom_fichier: string;
+  source: string;
+  importe_le: string;
+  importe_par: string | null;
+  presta_datee: boolean;
+  lignes: LignePlan[];
+  decor: number;
+  /** Null au premier import, vide si le nouvel export est identique. */
+  ecarts: EcartPlan[] | null;
+  catalogue_vide: boolean;
+}
+
+/** La demande de devis à un loueur, calculée à partir des choix du plan. */
+export interface Demande {
+  prestation: string;
+  date_debut: string | null;
+  date_fin: string | null;
+  responsable: string | null;
+  fournisseur: string;
+  contact: string | null;
+  rubriques: {
+    nom: string;
+    articles: {
+      nom: string;
+      declinaison: string | null;
+      code: string | null;
+      url: string | null;
+      quantite: number;
+    }[];
+  }[];
+  libres: { genre: GenreObjetPlan; nom: string; quantite: number }[];
+  retirees: { nom: string; quantite: number }[];
+  a_choisir: number;
+  /** Écrans du plan aux dimensions illisibles, donc comptés nulle part. */
+  illisibles: number;
 }
 
 export interface Emplacement {
@@ -430,6 +543,67 @@ export interface Fournisseur {
   code?: string | null;
   contact: string | null;
   favori?: boolean;
+  /** Clé du lecteur de son site ; absent = pas de catalogue en ligne. */
+  catalogue?: string | null;
+}
+
+// --- Catalogues en ligne des fournisseurs ---
+
+export interface EtatCatalogue {
+  fournisseur_id: number;
+  catalogue: string | null;
+  sync_active: boolean;
+  en_cours: boolean;
+  debut: string | null;
+  fin: string | null;
+  dernier_succes: string | null;
+  nb_a_lire: number;
+  nb_lus: number;
+  erreur: string | null;
+  nb_articles: number;
+}
+
+export interface ArticleResume {
+  id: number;
+  fournisseur_id: number;
+  nom: string;
+  marque: string | null;
+  sous_titre: string | null;
+  rubrique: string | null;
+  retire_le: string | null;
+}
+
+export interface Declinaison {
+  id: number;
+  code: string;
+  libelle: string;
+  retire_le: string | null;
+}
+
+export interface ArticleDetail extends ArticleResume {
+  fournisseur_nom: string;
+  url: string;
+  description: string | null;
+  infos: string | null;
+  poids: number | null;
+  longueur: number | null;
+  largeur: number | null;
+  hauteur: number | null;
+  lu_le: string;
+  declinaisons: Declinaison[];
+  modeles: { modele_id: number; modele_nom: string; declinaison_id: number | null }[];
+}
+
+export interface ReferenceFournisseur {
+  fournisseur_id: number;
+  fournisseur_nom: string;
+  article_id: number;
+  article_nom: string;
+  url: string;
+  retire_le: string | null;
+  declinaison_id: number | null;
+  declinaison_code: string | null;
+  declinaison_libelle: string | null;
 }
 
 // --- Tableau de bord d'accueil ---

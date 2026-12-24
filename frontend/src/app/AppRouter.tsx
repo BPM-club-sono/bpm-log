@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
-import { AppLayout } from "./AppLayout";
+import { AppLayout, type OptionsEcran } from "./AppLayout";
 import { ProtectedRoute } from "./ProtectedRoute";
 
 // Pages chargées en lazy → code-splitting par route (bundle initial réduit,
@@ -74,6 +74,12 @@ const PrestaEditPage = lazy(() =>
 const AjoutPage = lazy(() =>
   import("@/features/prestations/AjoutPage").then((m) => ({ default: m.AjoutPage })),
 );
+const DemandePage = lazy(() =>
+  import("@/features/prestations/DemandePage").then((m) => ({ default: m.DemandePage })),
+);
+const PlanPage = lazy(() =>
+  import("@/features/prestations/PlanPage").then((m) => ({ default: m.PlanPage })),
+);
 const EmplacementsPage = lazy(() =>
   import("@/features/emplacements/EmplacementsPage").then((m) => ({
     default: m.EmplacementsPage,
@@ -83,6 +89,9 @@ const FournisseursPage = lazy(() =>
   import("@/features/fournisseurs/FournisseursPage").then((m) => ({
     default: m.FournisseursPage,
   })),
+);
+const CataloguePage = lazy(() =>
+  import("@/features/fournisseurs/CataloguePage").then((m) => ({ default: m.CataloguePage })),
 );
 const GestionPage = lazy(() =>
   import("@/features/gestion/GestionPage").then((m) => ({ default: m.GestionPage })),
@@ -115,6 +124,10 @@ function lazyRoute(element: React.ReactNode) {
   return <Suspense fallback={<PageFallback />}>{element}</Suspense>;
 }
 
+/** Écran qui profite de la place d'un ordinateur. */
+const LARGE: OptionsEcran = { large: true };
+const PLEIN: OptionsEcran = { plein: true };
+
 const router = createBrowserRouter([
   { path: "/login", element: lazyRoute(<LoginPage />) },
   { path: "/auth/callback", element: lazyRoute(<AuthCallbackPage />) },
@@ -141,8 +154,15 @@ const router = createBrowserRouter([
           { path: "/prestations/:id", element: lazyRoute(<PrestationDetailPage />) },
           { path: "/prestations/:id/ajouter", element: lazyRoute(<AjoutPage />) },
           { path: "/prestations/:id/modifier", element: lazyRoute(<PrestaEditPage />) },
+          { path: "/prestations/:id/plan", element: lazyRoute(<PlanPage />), handle: PLEIN },
+          {
+            path: "/prestations/:id/plan/demande/:fournisseurId",
+            element: lazyRoute(<DemandePage />),
+            handle: LARGE,
+          },
           { path: "/emplacements", element: lazyRoute(<EmplacementsPage />) },
           { path: "/fournisseurs", element: lazyRoute(<FournisseursPage />) },
+          { path: "/fournisseurs/:id/catalogue", element: lazyRoute(<CataloguePage />) },
           { path: "/modeles", element: lazyRoute(<ModelesPage />) },
           { path: "/modeles/:id", element: lazyRoute(<ModeleDetailPage />) },
           { path: "/referentiel", element: lazyRoute(<ReferentielPage />) },

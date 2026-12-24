@@ -25,7 +25,7 @@ Le domaine est en français — modèles, routes, enums et interface.
 | | |
 |---|---|
 | Backend | FastAPI · SQLAlchemy 2 async · PostgreSQL 16 · Alembic |
-| Frontend | React 18 · TypeScript · Vite · Tailwind · Dexie (IndexedDB) · vite-plugin-pwa |
+| Frontend | React 19 · TypeScript · Vite · Tailwind · Dexie (IndexedDB) · vite-plugin-pwa |
 | Auth | OIDC via [authentik](docs/authentik-sso.md), lui-même adossé à Google |
 | Déploiement | Docker Compose derrière le nginx de la VM, TLS certbot |
 

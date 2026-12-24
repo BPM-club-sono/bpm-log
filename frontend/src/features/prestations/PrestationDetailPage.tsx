@@ -5,6 +5,7 @@ import { formatNombre, formatPrix } from "@/features/specs/format";
 import { api, ApiError } from "@/lib/api";
 import { formatPeriode } from "@/lib/prestationDate";
 import type { Allocation, PrestationDetail } from "@/lib/types";
+import { useOrdinateur } from "@/lib/useOrdinateur";
 import { Badge } from "@/shared/Badge";
 import { Button } from "@/shared/Button";
 import { Entete } from "@/shared/Entete";
@@ -31,6 +32,7 @@ export function PrestationDetailPage() {
   const id = Number(useParams().id);
   const { user } = useAuth();
   const { toast } = useToast();
+  const ordinateur = useOrdinateur();
   const presta = usePrestation(id);
   const { detail, allocs, load, oublierScan } = presta;
   const [params, setParams] = useSearchParams();
@@ -171,6 +173,14 @@ export function PrestationDetailPage() {
       <section className="space-y-2">
         <h2 className="titre-section">Infos</h2>
         <ul className="liste">
+          {ordinateur && !presta.offline && (
+            <Rangee
+              to={`/prestations/${id}/plan`}
+              icon="account_tree"
+              label="Plan Vectorworks"
+              hint="Comparer un plan MVR au Parc"
+            />
+          )}
           {peutGerer && (
             <Rangee
               to={`/prestations/${id}/modifier`}

@@ -12,12 +12,14 @@ from app.config import settings
 from app.database import engine
 from app.routers import (
     auth,
+    catalogue,
     dashboard,
     equipment,
     fournisseurs,
     membres,
     modeles,
     notifications,
+    plans,
     prestations,
     referentiel,
     specs,
@@ -54,12 +56,14 @@ app.add_middleware(
 )
 
 app.include_router(auth.router, prefix="/api")
+app.include_router(catalogue.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(equipment.router, prefix="/api")
 app.include_router(fournisseurs.router, prefix="/api")
 app.include_router(membres.router, prefix="/api")
 app.include_router(modeles.router, prefix="/api")
 app.include_router(notifications.router, prefix="/api")
+app.include_router(plans.router, prefix="/api")
 app.include_router(prestations.router, prefix="/api")
 app.include_router(referentiel.router, prefix="/api")
 app.include_router(specs.router, prefix="/api")

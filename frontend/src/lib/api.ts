@@ -17,10 +17,12 @@ interface RequestOptions {
   body?: unknown;
   auth?: boolean;
   retry?: boolean;
+  /** La réponse est un fichier : rendue telle quelle, en `ArrayBuffer`. */
+  binaire?: boolean;
 }
 
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, auth = true, retry = true } = opts;
+  const { method = "GET", body, auth = true, retry = true, binaire = false } = opts;
   const headers: Record<string, string> = {};
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
@@ -57,5 +59,5 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   }
 
   if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  return (await (binaire ? res.arrayBuffer() : res.json())) as T;
 }

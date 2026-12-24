@@ -184,6 +184,9 @@ export function ModeleDetailPage() {
             <Info label="Marque" value={modele.marque} />
             <Info label="Unités" value={nb} />
           </dl>
+          {modele.description && (
+            <p className="mt-3 whitespace-pre-line break-words text-sm">{modele.description}</p>
+          )}
         </div>
       )}
 

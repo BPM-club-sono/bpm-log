@@ -80,3 +80,15 @@ class TypeChampSpec(enum.StrEnum):
 class SensConnectique(enum.StrEnum):
     ENTREE = "entree"
     SORTIE = "sortie"
+
+
+class GenreObjetPlan(enum.StrEnum):
+    """Ce qu'est un objet d'un plan Vectorworks (services/mvr.py)."""
+
+    PONT = "pont"
+    PROJECTEUR = "projecteur"
+    ECRAN = "ecran"
+    PRATICABLE = "praticable"
+    SON = "son"  # indicatif : le vrai modèle se choisit plus tard
+    DECOR = "decor"  # murs, radiateurs… : pas du matériel
+    AUTRE = "autre"
