@@ -32,6 +32,21 @@ describe("Repliable", () => {
     expect(screen.getByText("Contenu")).toBeInTheDocument();
   });
 
+  it("rend le contenu inerte tant qu'il est replié", () => {
+    render(
+      <Repliable entete="Titre">
+        <p>Contenu</p>
+      </Repliable>,
+    );
+    const bouton = screen.getByRole("button", { name: /Titre/ });
+    const contenu = document.getElementById(bouton.getAttribute("aria-controls")!);
+    expect(contenu).toHaveAttribute("inert");
+    fireEvent.click(bouton);
+    expect(contenu).not.toHaveAttribute("inert");
+    fireEvent.click(bouton);
+    expect(contenu).toHaveAttribute("inert");
+  });
+
   it("respecte defautOuvert", () => {
     render(
       <Repliable entete="Titre" defautOuvert>

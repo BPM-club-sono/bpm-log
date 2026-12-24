@@ -67,7 +67,7 @@ export function Repliable({
           ouvert ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
         }`}
         // Contenu replié : hors tabulation et hors lecteurs d'écran.
-        {...(ouvert ? {} : ({ inert: "" } as object))}
+        inert={!ouvert}
       >
         <div className="min-h-0 overflow-hidden">{dejaOuvert && children}</div>
       </div>
